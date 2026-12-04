@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"bongkey/backend/internal/coupons"
 	"bongkey/backend/internal/delivery"
 
 	"github.com/lib/pq"
@@ -50,11 +51,11 @@ func (p postgresCheckoutTx) FindIdempotentOrder(ctx context.Context, keyHash str
 	var receipt CheckoutReceipt
 	var requestHash string
 	err := p.Tx.QueryRowContext(ctx, `
-		SELECT o.id, o.order_number, i.invoice_number, o.subtotal, o.delivery_fee, o.total, o.payment_method, o.idempotency_request_hash
+		SELECT o.id, o.order_number, i.invoice_number, o.subtotal, o.discount, o.delivery_fee, o.total, o.payment_method, o.idempotency_request_hash
 		FROM orders o
 		JOIN invoices i ON i.order_id = o.id
 		WHERE o.idempotency_key_hash = $1
-	`, keyHash).Scan(&receipt.ID, &receipt.OrderNumber, &receipt.InvoiceNumber, &receipt.Subtotal, &receipt.DeliveryFee, &receipt.Total, &receipt.PaymentMethod, &requestHash)
+	`, keyHash).Scan(&receipt.ID, &receipt.OrderNumber, &receipt.InvoiceNumber, &receipt.Subtotal, &receipt.Discount, &receipt.DeliveryFee, &receipt.Total, &receipt.PaymentMethod, &requestHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return CheckoutReceipt{}, "", false, nil
 	}
@@ -68,6 +69,15 @@ func (p postgresCheckoutTx) FindIdempotentOrder(ctx context.Context, keyHash str
 func (p postgresCheckoutTx) DeliveryFee(ctx context.Context, district string) (int, error) {
 	service := delivery.Service{Store: delivery.PostgresRepository{DB: p.Tx}}
 	return service.DeliveryFee(ctx, district)
+}
+
+// Coupon applies the coupon rules on the checkout connection; the coupon row stays locked until commit or rollback.
+func (p postgresCheckoutTx) Coupon(ctx context.Context, code, phone string, subtotal int) (AppliedCoupon, error) {
+	coupon, discount, err := coupons.ForCheckout(ctx, coupons.PostgresRepository{DB: p.Tx}, code, phone, subtotal, time.Now())
+	if err != nil {
+		return AppliedCoupon{}, err
+	}
+	return AppliedCoupon{ID: coupon.ID, Code: coupon.Code, Discount: discount}, nil
 }
 
 // ReserveProduct atomically rejects an inactive or insufficiently stocked product.
@@ -103,17 +113,18 @@ func (p postgresCheckoutTx) LensForProduct(ctx context.Context, packageID, produ
 }
 
 // InsertOrder allocates its final unique number before inserting the order row.
-func (p postgresCheckoutTx) InsertOrder(ctx context.Context, request CheckoutRequest, subtotal, deliveryFee, total int, tokenHash, idempotencyKeyHash, requestHash string, terms PaymentTerms) (int, string, error) {
+func (p postgresCheckoutTx) InsertOrder(ctx context.Context, request CheckoutRequest, subtotal, deliveryFee, total int, tokenHash, idempotencyKeyHash, requestHash string, terms PaymentTerms, coupon AppliedCoupon) (int, string, error) {
 	var id int
 	if err := p.Tx.QueryRowContext(ctx, `SELECT nextval(pg_get_serial_sequence('orders', 'id'))`).Scan(&id); err != nil {
 		return 0, "", err
 	}
 	number := fmt.Sprintf("ORD-%06d", id)
 	_, err := p.Tx.ExecContext(ctx, `
-		INSERT INTO orders (id, order_number, customer_name, customer_phone, customer_email, email_verified, shipping_address, city, delivery_note, subtotal, delivery_fee, total, guest_token_hash, idempotency_key_hash, idempotency_request_hash, payment_method, payment_status, advance_mode, advance_value, advance_required, customer_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NULLIF($21::bigint, 0))
+		INSERT INTO orders (id, order_number, customer_name, customer_phone, customer_email, email_verified, shipping_address, city, delivery_note, subtotal, delivery_fee, total, guest_token_hash, idempotency_key_hash, idempotency_request_hash, payment_method, payment_status, advance_mode, advance_value, advance_required, customer_id, coupon_id, coupon_code, discount)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NULLIF($21::bigint, 0), NULLIF($22::int, 0), $23, $24)
 	`, id, number, request.CustomerName, request.CustomerPhone, request.CustomerEmail, request.EmailVerified, request.ShippingAddress, request.City, request.DeliveryNote, subtotal, deliveryFee, total, tokenHash, idempotencyKeyHash, requestHash,
-		terms.Method, terms.Status, terms.AdvanceMode, terms.AdvanceValue, terms.AdvanceRequired, request.CustomerID)
+		terms.Method, terms.Status, terms.AdvanceMode, terms.AdvanceValue, terms.AdvanceRequired, request.CustomerID,
+		coupon.ID, coupon.Code, coupon.Discount)
 	if err != nil {
 		return 0, "", err
 	}
@@ -144,16 +155,16 @@ func (p postgresCheckoutTx) InsertItem(ctx context.Context, orderID int, item Ch
 }
 
 // InsertInvoice allocates a unique invoice number inside the checkout transaction.
-func (p postgresCheckoutTx) InsertInvoice(ctx context.Context, orderID int, request CheckoutRequest, subtotal, deliveryFee, total int) (string, error) {
+func (p postgresCheckoutTx) InsertInvoice(ctx context.Context, orderID int, request CheckoutRequest, subtotal, discount, deliveryFee, total int) (string, error) {
 	var id int
 	if err := p.Tx.QueryRowContext(ctx, `SELECT nextval(pg_get_serial_sequence('invoices', 'id'))`).Scan(&id); err != nil {
 		return "", err
 	}
 	number := fmt.Sprintf("INV-%06d", id)
 	_, err := p.Tx.ExecContext(ctx, `
-		INSERT INTO invoices (id, invoice_number, order_id, customer_name, customer_phone, customer_email, billing_address, subtotal, delivery_fee, total)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-	`, id, number, orderID, request.CustomerName, request.CustomerPhone, request.CustomerEmail, request.ShippingAddress, subtotal, deliveryFee, total)
+		INSERT INTO invoices (id, invoice_number, order_id, customer_name, customer_phone, customer_email, billing_address, subtotal, discount, delivery_fee, total)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+	`, id, number, orderID, request.CustomerName, request.CustomerPhone, request.CustomerEmail, request.ShippingAddress, subtotal, discount, deliveryFee, total)
 	return number, err
 }
 
