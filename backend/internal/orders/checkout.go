@@ -11,10 +11,10 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"bongkey/backend/internal/coupons"
 	"bongkey/backend/internal/delivery"
+	"bongkey/backend/internal/lensquotes"
 	"bongkey/backend/internal/security"
 )
 
@@ -26,9 +26,8 @@ const frameOnlyLens = "Frame only"
 // Lens kinds and power choices accepted on an order line.
 const (
 	LensKindPackage = "package"
-	LensKindCustom  = "custom"
-	// maxLensRequest matches the database limit on a custom lens description.
-	maxLensRequest = 500
+	// LensKindCustom is a customized lens priced by a staff lens quote code.
+	LensKindCustom = "custom"
 	LensNoPower    = "no_power"
 	LensWithPower  = "with_power"
 )
@@ -90,8 +89,8 @@ type CheckoutItem struct {
 	// SPH values are hundredths of a diopter (-150 = -1.50); nil means the customer is not sure.
 	SPHRight *int `json:",omitempty"`
 	SPHLeft  *int `json:",omitempty"`
-	// LensRequest is the customer's own description of a custom lens; required for custom, empty otherwise.
-	LensRequest string `json:",omitempty"`
+	// LensQuoteCode is the staff lens quote for a custom lens; required for custom, empty otherwise.
+	LensQuoteCode string `json:",omitempty"`
 	// Prescription is the uploaded file; it is stored privately and never fingerprinted.
 	Prescription []byte `json:"-"`
 }
@@ -106,10 +105,12 @@ type LensChoice struct {
 
 // OrderLine is the priced snapshot of one accepted item.
 type OrderLine struct {
-	LensName           string
-	LensRequest        string
-	LensPrice          int
-	LensPriceFinal     bool
+	LensName       string
+	LensRequest    string
+	LensPrice      int
+	LensPriceFinal bool
+	// LensQuoteID is the lens quote a custom line was priced from; 0 for every other line.
+	LensQuoteID        int64
 	PrescriptionFile   string
 	PrescriptionStatus string
 	LineTotal          int
@@ -168,6 +169,13 @@ type AppliedCoupon struct {
 	Discount int
 }
 
+// QuotedLens is the agreed lens and price a lens quote code stands for.
+type QuotedLens struct {
+	ID          int64
+	Description string
+	Price       int
+}
+
 // ReservedProduct contains the server-authoritative name and price of a reserved product.
 type ReservedProduct struct {
 	Name  string
@@ -188,6 +196,8 @@ type CheckoutTx interface {
 	// Coupon locks the coupon row for the rest of the transaction and returns this order's discount.
 	Coupon(ctx context.Context, code, phone string, subtotal int) (AppliedCoupon, error)
 	InsertOrder(ctx context.Context, request CheckoutRequest, subtotal, deliveryFee, total int, tokenHash, keyHash, requestHash string, terms PaymentTerms, coupon AppliedCoupon) (int, string, error)
+	// LensQuote locks the quote row for the rest of the transaction and checks it for this phone and frame.
+	LensQuote(ctx context.Context, code, phone string, productID int) (QuotedLens, error)
 	InsertItem(context.Context, int, CheckoutItem, ReservedProduct, OrderLine) error
 	InsertInvoice(ctx context.Context, orderID int, request CheckoutRequest, subtotal, discount, deliveryFee, total int) (string, error)
 }
@@ -229,10 +239,17 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 		return CheckoutReceipt{}, err
 	}
 	quantities := make(map[int]int, len(request.Items))
+	quoteCodes := make(map[string]bool)
 	hasLens, prescriptions := false, 0
-	for _, item := range request.Items {
-		if item.ProductID <= 0 || item.Quantity <= 0 || item.Quantity > maxOrderAmount-quantities[item.ProductID] || !validLensRequest(item) {
+	for i, item := range request.Items {
+		request.Items[i].LensQuoteCode = lensquotes.NormalizeCode(item.LensQuoteCode)
+		item = request.Items[i]
+		// One quote is one lens: the same code twice would pass the "unused" check twice inside one transaction.
+		if item.ProductID <= 0 || item.Quantity <= 0 || item.Quantity > maxOrderAmount-quantities[item.ProductID] || !validLensRequest(item) || quoteCodes[item.LensQuoteCode] {
 			return CheckoutReceipt{}, ErrInvalidCheckout
+		}
+		if item.LensQuoteCode != "" {
+			quoteCodes[item.LensQuoteCode] = true
 		}
 		quantities[item.ProductID] += item.Quantity
 		hasLens = hasLens || item.LensKind != ""
@@ -317,7 +334,8 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 		}
 
 		lines := make([]OrderLine, len(request.Items))
-		subtotal := 0
+		// quoted sums lens prices from quotes: a quote is already a special price, so coupons count everything else.
+		subtotal, quoted := 0, 0
 		for i, item := range request.Items {
 			// A frame-only line has no lens price to confirm, so it starts final; lens branches below decide their own.
 			line := OrderLine{LensPriceFinal: true}
@@ -331,7 +349,15 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 				}
 				line = priceLensLine(item, choice)
 			} else if item.LensKind == LensKindCustom {
-				line = OrderLine{LensName: "Custom lens", LensRequest: strings.TrimSpace(item.LensRequest), PrescriptionStatus: "pending"}
+				// Staff agreed the lens and price with the customer and saw the prescription in that chat, so the line is
+				// final and its prescription starts accepted; staff can still attach the file on the order page.
+				quote, err := tx.LensQuote(ctx, item.LensQuoteCode, request.CustomerPhone, item.ProductID)
+				if err != nil {
+					return err
+				}
+				line = OrderLine{LensName: "Custom lens", LensRequest: quote.Description, LensPrice: quote.Price, LensPriceFinal: true,
+					LensQuoteID: quote.ID, PrescriptionStatus: "accepted"}
+				quoted += quote.Price * item.Quantity
 			}
 			lineTotal := (int64(products[item.ProductID].Price) + int64(line.LensPrice)) * int64(item.Quantity)
 			if lineTotal > int64(maxOrderAmount)-int64(deliveryFee)-int64(subtotal) {
@@ -344,7 +370,7 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 		// The coupon is checked after stock is reserved because its discount depends on the server's subtotal.
 		var coupon AppliedCoupon
 		if request.CouponCode != "" {
-			if coupon, err = tx.Coupon(ctx, request.CouponCode, request.CustomerPhone, subtotal); err != nil {
+			if coupon, err = tx.Coupon(ctx, request.CouponCode, request.CustomerPhone, subtotal-quoted); err != nil {
 				return err
 			}
 			if coupon.Discount != *request.ExpectedDiscount {
@@ -411,9 +437,9 @@ func validLensRequest(item CheckoutItem) bool {
 	switch item.LensKind {
 	case "":
 		// The frame-only label is checked after the retry lookup, so accepted legacy retries keep their receipt.
-		return item.LensPackageID == 0 && item.LensPower == "" && item.SPHRight == nil && item.SPHLeft == nil && item.Prescription == nil && item.LensRequest == ""
+		return item.LensPackageID == 0 && item.LensPower == "" && item.SPHRight == nil && item.SPHLeft == nil && item.Prescription == nil && item.LensQuoteCode == ""
 	case LensKindPackage:
-		if item.LensPackageID <= 0 || item.LensOption != "" || item.LensRequest != "" {
+		if item.LensPackageID <= 0 || item.LensOption != "" || item.LensQuoteCode != "" {
 			return false
 		}
 		if item.LensPower == LensNoPower {
@@ -421,10 +447,9 @@ func validLensRequest(item CheckoutItem) bool {
 		}
 		return item.LensPower == LensWithPower && item.Prescription != nil && validSPH(item.SPHRight) && validSPH(item.SPHLeft)
 	case LensKindCustom:
-		// The customer describes the lens; powers and price are agreed by phone or chat, and a prescription file is optional.
-		request := strings.TrimSpace(item.LensRequest)
-		return request != "" && utf8.RuneCountInString(request) <= maxLensRequest &&
-			item.LensPackageID == 0 && item.LensPower == "" && item.LensOption == "" && item.SPHRight == nil && item.SPHLeft == nil
+		// One quote is one pair; staff already have the prescription from the chat, so no file is sent.
+		return item.LensQuoteCode != "" && item.Quantity == 1 && item.LensPackageID == 0 && item.LensPower == "" && item.LensOption == "" &&
+			item.SPHRight == nil && item.SPHLeft == nil && item.Prescription == nil
 	default:
 		return false
 	}
@@ -460,7 +485,7 @@ func lensLabel(item CheckoutItem, line OrderLine) string {
 		}
 		return line.LensName + " · no power"
 	case LensKindCustom:
-		return "Custom lens · price confirmed by call"
+		return "Custom lens · quote " + item.LensQuoteCode
 	default:
 		return frameOnlyLens
 	}

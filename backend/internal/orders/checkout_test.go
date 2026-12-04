@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"bongkey/backend/internal/delivery"
+	"bongkey/backend/internal/lensquotes"
 	"bongkey/backend/internal/security"
 )
 
@@ -87,6 +88,23 @@ type checkoutTxStub struct {
 	couponSubtotal int
 	saved          AppliedCoupon
 	invoiceTotals  [4]int
+	// quotes are the lens quotes by code; quoteErr is returned instead when set. quotePhone is the phone checked.
+	quotes     map[string]QuotedLens
+	quoteErr   error
+	quotePhone string
+}
+
+// LensQuote returns the prepared quote for a code; an unknown code behaves like a switched-off one.
+func (tx *checkoutTxStub) LensQuote(_ context.Context, code, phone string, _ int) (QuotedLens, error) {
+	tx.quotePhone = phone
+	if tx.quoteErr != nil {
+		return QuotedLens{}, tx.quoteErr
+	}
+	quote, ok := tx.quotes[code]
+	if !ok {
+		return QuotedLens{}, lensquotes.ErrNotFound
+	}
+	return quote, nil
 }
 
 // Coupon returns the prepared coupon result and notes the server subtotal it was priced on.
