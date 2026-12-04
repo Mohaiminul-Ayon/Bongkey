@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"bongkey/backend/internal/delivery"
+
 	"github.com/lib/pq"
 )
 
@@ -60,6 +62,12 @@ func (p postgresCheckoutTx) FindIdempotentOrder(ctx context.Context, keyHash str
 		return CheckoutReceipt{}, "", false, err
 	}
 	return receipt, requestHash, true, nil
+}
+
+// DeliveryFee reuses the checkout connection so a full pool cannot block its own transactions.
+func (p postgresCheckoutTx) DeliveryFee(ctx context.Context, district string) (int, error) {
+	service := delivery.Service{Store: delivery.PostgresRepository{DB: p.Tx}}
+	return service.DeliveryFee(ctx, district)
 }
 
 // ReserveProduct atomically rejects an inactive or insufficiently stocked product.

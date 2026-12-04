@@ -37,7 +37,7 @@ func lensCheckout(t *testing.T, item CheckoutItem) (*checkoutTxStub, *prescripti
 		},
 	}
 	saver := &prescriptionSaverStub{}
-	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: fixedDeliveryFee(80), Prescriptions: saver}
+	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, Prescriptions: saver}
 	receipt, err := service.Place(context.Background(), verifiedCheckoutRequest(t, CheckoutRequest{
 		IdempotencyKey: "checkout-lens-test-0001", CustomerName: "QA", CustomerPhone: "01712345678", ShippingAddress: "Local", City: "Dhaka",
 		Items: []CheckoutItem{item},
@@ -133,7 +133,7 @@ func TestCheckoutRemovesFilesWhenOrderFails(t *testing.T) {
 		failInvoice: true,
 	}
 	saver := &prescriptionSaverStub{}
-	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: fixedDeliveryFee(80), Prescriptions: saver}
+	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, Prescriptions: saver}
 	_, err := service.Place(context.Background(), verifiedCheckoutRequest(t, CheckoutRequest{
 		IdempotencyKey: "checkout-lens-cleanup-0001", CustomerName: "QA", CustomerPhone: "01712345678", ShippingAddress: "Local", City: "Dhaka",
 		Items: []CheckoutItem{{ProductID: 1, Quantity: 1, LensKind: LensKindPackage, LensPackageID: 7, LensPower: LensWithPower, SPHRight: power(-100), SPHLeft: power(-100), Prescription: []byte("%PDF-1.7")}},
@@ -211,7 +211,7 @@ func TestCheckoutPaymentChoice(t *testing.T) {
 			items = append(items, lensLine)
 		}
 		store := &checkoutStoreStub{tx: tx}
-		service := CheckoutService{Store: store, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: fixedDeliveryFee(80), PaymentOptions: tc.options}
+		service := CheckoutService{Store: store, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, PaymentOptions: tc.options}
 		_, err := service.Place(context.Background(), verifiedCheckoutRequest(t, CheckoutRequest{
 			IdempotencyKey: "checkout-pay-choice-01", CustomerName: "QA", CustomerPhone: "01712345678", ShippingAddress: "Local", City: "Dhaka",
 			PaymentMethod: tc.choice, Items: items,

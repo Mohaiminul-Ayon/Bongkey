@@ -163,6 +163,7 @@ type ReservedProduct struct {
 // CheckoutTx persists all pieces of an order inside one transaction.
 type CheckoutTx interface {
 	FindIdempotentOrder(context.Context, string) (CheckoutReceipt, string, bool, error)
+	DeliveryFee(context.Context, string) (int, error)
 	// PhoneHistory reads earlier orders with the same phone for the red flags.
 	PhoneHistory(ctx context.Context, phone, name string, dayStart time.Time) (PhoneHistory, error)
 	// FlagOrder saves the red flags staff see in the order list.
@@ -179,18 +180,12 @@ type CheckoutStore interface {
 	InTransaction(context.Context, func(CheckoutTx) error) error
 }
 
-// DeliveryFeeProvider supplies the server-authoritative delivery charge.
-type DeliveryFeeProvider interface {
-	DeliveryFee(context.Context, string) (int, error)
-}
-
-// CheckoutService enforces verified email, retry, stock, and total rules.
+// CheckoutService enforces input, retry, stock, and total rules.
 type CheckoutService struct {
-	Store               CheckoutStore
-	EmailProofSecret    string
-	OrderTokenSecret    string
-	DeliveryFeeProvider DeliveryFeeProvider
-	Prescriptions       PrescriptionSaver
+	Store            CheckoutStore
+	EmailProofSecret string
+	OrderTokenSecret string
+	Prescriptions    PrescriptionSaver
 	// PaymentOptions may be nil; then no online payment can be chosen for a frame-only order.
 	PaymentOptions PaymentOptions
 	// Notifier may be nil; it queues the order-placed email after the order commits.
@@ -277,10 +272,7 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 		if request.CustomerEmail != "" && !plainEmail(request.CustomerEmail) {
 			return ErrInvalidEmail
 		}
-		if s.DeliveryFeeProvider == nil {
-			return ErrDeliveryUnavailable
-		}
-		deliveryFee, err := s.DeliveryFeeProvider.DeliveryFee(ctx, request.City)
+		deliveryFee, err := tx.DeliveryFee(ctx, request.City)
 		if errors.Is(err, delivery.ErrInvalidDistrict) {
 			return ErrInvalidCheckout
 		}

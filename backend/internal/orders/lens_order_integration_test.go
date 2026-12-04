@@ -69,7 +69,7 @@ func TestLensOrderLifecyclePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := lens.PrescriptionStore{Dir: t.TempDir()}
-	checkout := CheckoutService{Store: PostgresCheckoutStore{DB: db}, EmailProofSecret: emailSecret, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: settings, Prescriptions: files,
+	checkout := CheckoutService{Store: PostgresCheckoutStore{DB: db}, EmailProofSecret: emailSecret, OrderTokenSecret: testOrderTokenSecret, Prescriptions: files,
 		PaymentOptions: paymentOptionsStub{on: true}}
 	high := -1600
 	receipt, err := checkout.Place(ctx, CheckoutRequest{
