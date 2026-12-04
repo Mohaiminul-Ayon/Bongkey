@@ -81,6 +81,18 @@ type checkoutTxStub struct {
 	flags                        []string
 	configuredFee                int
 	deliveryErr                  error
+	// coupon is what Coupon returns (couponErr instead, when set); couponSubtotal is the subtotal it was given.
+	coupon         AppliedCoupon
+	couponErr      error
+	couponSubtotal int
+	saved          AppliedCoupon
+	invoiceTotals  [4]int
+}
+
+// Coupon returns the prepared coupon result and notes the server subtotal it was priced on.
+func (tx *checkoutTxStub) Coupon(_ context.Context, _, _ string, subtotal int) (AppliedCoupon, error) {
+	tx.couponSubtotal = subtotal
+	return tx.coupon, tx.couponErr
 }
 
 // DeliveryFee supplies the transaction's configured fee or simulates a failed settings read.
@@ -122,7 +134,7 @@ func (tx *checkoutTxStub) FindIdempotentOrder(_ context.Context, keyHash string)
 	if !tx.invoiceSaved || tx.idempotencyKeyHash != keyHash {
 		return CheckoutReceipt{}, "", false, nil
 	}
-	return CheckoutReceipt{ID: 7, OrderNumber: "ORD-000007", InvoiceNumber: "INV-000009", Subtotal: tx.subtotal, DeliveryFee: tx.deliveryFee, Total: tx.total, PaymentMethod: tx.paymentMethod}, tx.idempotencyRequestHash, true, nil
+	return CheckoutReceipt{ID: 7, OrderNumber: "ORD-000007", InvoiceNumber: "INV-000009", Subtotal: tx.subtotal, Discount: tx.saved.Discount, DeliveryFee: tx.deliveryFee, Total: tx.total, PaymentMethod: tx.paymentMethod}, tx.idempotencyRequestHash, true, nil
 }
 
 // ReserveProduct simulates an atomic availability check for service tests.
@@ -136,8 +148,9 @@ func (tx *checkoutTxStub) ReserveProduct(_ context.Context, id, quantity int) (R
 }
 
 // InsertOrder notes when all stock checks allowed order persistence.
-func (tx *checkoutTxStub) InsertOrder(_ context.Context, request CheckoutRequest, subtotal, deliveryFee, total int, _ string, keyHash, requestHash string, terms PaymentTerms) (int, string, error) {
+func (tx *checkoutTxStub) InsertOrder(_ context.Context, request CheckoutRequest, subtotal, deliveryFee, total int, _ string, keyHash, requestHash string, terms PaymentTerms, coupon AppliedCoupon) (int, string, error) {
 	tx.orderSaved = true
+	tx.saved = coupon
 	tx.paymentMethod, tx.paymentStatus, tx.terms = terms.Method, terms.Status, terms
 	tx.request = request
 	tx.idempotencyKeyHash = keyHash
@@ -200,7 +213,8 @@ func (tx *checkoutTxStub) InsertItem(_ context.Context, _ int, item CheckoutItem
 }
 
 // InsertInvoice notes when the order has a complete invoice.
-func (tx *checkoutTxStub) InsertInvoice(_ context.Context, _ int, _ CheckoutRequest, _, _, _ int) (string, error) {
+func (tx *checkoutTxStub) InsertInvoice(_ context.Context, _ int, _ CheckoutRequest, subtotal, discount, deliveryFee, total int) (string, error) {
+	tx.invoiceTotals = [4]int{subtotal, discount, deliveryFee, total}
 	if tx.failInvoice {
 		return "", errors.New("invoice write failed")
 	}

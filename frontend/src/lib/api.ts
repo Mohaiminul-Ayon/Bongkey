@@ -48,6 +48,9 @@ export type OrderPayload = {
   expected_delivery_fee: number;
   /** payment_method is sent only for frame-only carts; lens orders always pay an advance. */
   payment_method?: "cash_on_delivery" | "bkash";
+  /** coupon_code is sent only with an applied coupon, together with the discount the customer saw. */
+  coupon_code?: string;
+  expected_discount?: number;
   items: OrderItemPayload[];
   /** website is the hidden honeypot field (empty for people); fill_ms is how long the form was open. */
   website?: string;
@@ -80,6 +83,9 @@ export type AdminOrderDetail = {
   city: string;
   delivery_note: string;
   subtotal: number;
+  /** discount and coupon_code are the coupon saved at checkout; 0 and "" without one. */
+  discount: number;
+  coupon_code: string;
   delivery_fee: number;
   total: number;
   order_status: string;
@@ -140,6 +146,8 @@ export type TrackedOrder = {
   tracking: OrderTracking;
   items: { name: string; option: string; quantity: number; total_price: number }[];
   subtotal: number;
+  discount: number;
+  coupon_code: string;
   delivery_fee: number;
   total: number;
   advance_required: number;
@@ -214,10 +222,10 @@ export function clearAdminToken() {
 }
 
 /** requestError builds a failed call's error; a server error carries its request ID so the owner can find it in the logs. */
-function requestError(response: Response, data: { error?: string }, fallback: string) {
+function requestError(response: Response, data: { error?: string; coupon_changed?: boolean }, fallback: string) {
   const ref = response.status >= 500 ? response.headers.get("X-Request-ID") : null;
-  // status lets callers treat a missing resource differently from an outage.
-  return Object.assign(new Error(`${data.error || fallback}${ref ? ` (ref ${ref})` : ""}`), { status: response.status });
+  // status lets callers treat a missing resource differently from an outage; couponChanged tells checkout to re-check the coupon.
+  return Object.assign(new Error(`${data.error || fallback}${ref ? ` (ref ${ref})` : ""}`), { status: response.status, couponChanged: data.coupon_changed === true });
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -432,6 +440,42 @@ export async function updateDeliverySettings(deliveryFee: number, outsideDhakaFe
   });
 }
 
+/** Coupon is one admin-defined code. Dates are inclusive Bangladesh dates (YYYY-MM-DD); zero limits mean "no limit". */
+export type Coupon = {
+  id: number;
+  code: string;
+  kind: "percent" | "amount";
+  value: number;
+  max_discount: number;
+  min_subtotal: number;
+  starts_on: string;
+  ends_on: string;
+  usage_limit: number;
+  per_phone_limit: number;
+  active: boolean;
+  /** used counts orders that are not cancelled. */
+  used: number;
+};
+
+/** checkCoupon previews a code's discount on the bag subtotal; placing the order checks it again on the server. */
+export async function checkCoupon(code: string, subtotal: number) {
+  return request<{ code: string; discount: number }>("/api/coupons/check", { method: "POST", body: JSON.stringify({ code, subtotal }), cache: "no-store" });
+}
+
+export async function fetchCoupons() {
+  return adminRequest<Coupon[]>("/api/admin/coupons", { cache: "no-store" });
+}
+
+/** saveCoupon creates (no id) or edits a coupon and returns it as saved. */
+export async function saveCoupon(coupon: Omit<Coupon, "id" | "used">, id?: number) {
+  return adminRequest<Coupon>(id ? `/api/admin/coupons/${id}` : "/api/admin/coupons", { method: id ? "PUT" : "POST", body: JSON.stringify(coupon) });
+}
+
+/** deleteCoupon removes a coupon no order has used; the server refuses a used one. */
+export async function deleteCoupon(id: number) {
+  await adminRequest<void>(`/api/admin/coupons/${id}`, { method: "DELETE" });
+}
+
 /** createOrder submits one retry-safe checkout attempt and receives its guest access token. */
 /** LensPackage is one fixed-price lens type; max_power is hundredths (600 = ±6.00); category_ids is only sent to the owner. */
 export type LensPackage = {
@@ -544,6 +588,8 @@ export async function fetchOrder(id: string, token: string) {
     shipping_address: string;
     city: string;
     subtotal: number;
+    discount: number;
+    coupon_code: string;
     delivery_fee: number;
     total: number;
     order_status: string;
