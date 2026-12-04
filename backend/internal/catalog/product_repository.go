@@ -115,7 +115,8 @@ func (r PostgresProductRepository) CreateVariant(ctx context.Context, rootID int
 	return scanProduct(r.DB.QueryRowContext(ctx, productSelectSQL+` WHERE p.id = $1`, id))
 }
 
-// Save inserts or updates one product, then returns the stored owner view.
+// Save inserts or updates one product, then returns the stored owner view. A nil gallery is stored as an empty list,
+// because pq sends a nil slice as NULL and gallery_urls is NOT NULL.
 func (r PostgresProductRepository) Save(ctx context.Context, id int, input ProductInput) (models.Product, error) {
 	if r.DB == nil {
 		return models.Product{}, ErrUnavailable
@@ -127,7 +128,7 @@ func (r PostgresProductRepository) Save(ctx context.Context, id int, input Produ
 				material, color, size, lens_width, bridge_width, temple_length, stock_quantity,
 				image_url, try_on_image_url, is_featured, is_active, sku, low_stock_threshold, gallery_urls
 			)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,COALESCE(NULLIF($21,''), 'BK-' || UPPER(SUBSTR(REPLACE(gen_random_uuid()::text, '-', ''), 1, 12))),$22,$23)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,COALESCE(NULLIF($21,''), 'BK-' || UPPER(SUBSTR(REPLACE(gen_random_uuid()::text, '-', ''), 1, 12))),$22,COALESCE($23::text[], '{}'))
 			RETURNING id
 		`, input.CategoryID, input.Name, input.Slug, input.Description, input.Price, input.OldPrice, input.BrandTier, input.FrameType, input.Gender, input.Material, input.Color, input.Size, input.LensWidth, input.BridgeWidth, input.TempleLength, input.StockQuantity, input.ImageURL, input.TryOnImageURL, input.IsFeatured, input.IsActive, input.SKU, input.LowStockThreshold, pq.Array(input.GalleryURLs)).Scan(&id)
 		if err != nil {
@@ -161,7 +162,7 @@ func (r PostgresProductRepository) update(ctx context.Context, id int, input Pro
 			brand_tier=$7, frame_type=$8, gender=$9, material=$10, color=$11, size=$12,
 			lens_width=$13, bridge_width=$14, temple_length=$15, stock_quantity=$16,
 			image_url=$17, try_on_image_url=$18, is_featured=$19, is_active=$20, sku=COALESCE(NULLIF($23,''),sku),
-			low_stock_threshold=$24, gallery_urls=$25, updated_at=NOW()
+			low_stock_threshold=$24, gallery_urls=COALESCE($25::text[], '{}'), updated_at=NOW()
 		WHERE id=$21 AND stock_quantity=$22
 	`, input.CategoryID, input.Name, input.Slug, input.Description, input.Price, input.OldPrice, input.BrandTier, input.FrameType, input.Gender, input.Material, input.Color, input.Size, input.LensWidth, input.BridgeWidth, input.TempleLength, input.StockQuantity, input.ImageURL, input.TryOnImageURL, input.IsFeatured, input.IsActive, id, *input.ExpectedStockQuantity, input.SKU, input.LowStockThreshold, pq.Array(input.GalleryURLs))
 	if err != nil {
