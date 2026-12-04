@@ -171,9 +171,11 @@ func stockHistory(t *testing.T, db *sql.DB, productID int) string {
 	return strings.Join(parts, "|")
 }
 
-// TestCheckoutOrderPostgres verifies one accepted order and a rejected repeat use real transactions.
+// TestCheckoutOrderPostgres verifies checkout, rejected writes and receipt replay with one database connection.
 func TestCheckoutOrderPostgres(t *testing.T) {
 	db := localCheckoutDB(t)
+	// One connection makes a nested pooled lookup fail deterministically at the request deadline.
+	db.SetMaxOpenConns(1)
 	id := checkoutFixtureProduct(t, db, 2)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -187,7 +189,7 @@ func TestCheckoutOrderPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not load the saved local delivery setting")
 	}
-	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, EmailProofSecret: emailSecret, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: settings}
+	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, EmailProofSecret: emailSecret, OrderTokenSecret: testOrderTokenSecret}
 	request := CheckoutRequest{
 		IdempotencyKey: "checkout-postgres-0001", CustomerName: "QA", CustomerPhone: "01712345678", ShippingAddress: "Local", City: "Dhaka",
 		CustomerEmail: "qa-buyer@example.invalid", EmailProof: proof, ExpectedDeliveryFee: &fee,
@@ -245,11 +247,9 @@ func TestCheckoutOrderPostgres(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT stock_quantity FROM products WHERE id = $1`, id).Scan(&remaining); err != nil || remaining != 1 {
 		t.Fatal("identical retry changed stock")
 	}
-	// A later admin fee change applies to new orders only; the accepted replay keeps its saved snapshot.
-	changedService := service
-	changedService.DeliveryFeeProvider = fixedDeliveryFee(fee + 50)
+	// A changed displayed fee cannot alter the accepted replay's saved snapshot.
 	request.ExpectedDeliveryFee = &changedFee
-	if replay, err := changedService.Place(ctx, request); err != nil || replay != receipt {
+	if replay, err := service.Place(ctx, request); err != nil || replay != receipt {
 		t.Fatalf("replay after fee change altered the order: replay=%+v err=%v", replay, err)
 	}
 	request.ExpectedDeliveryFee = &fee
@@ -381,8 +381,11 @@ func TestConcurrentIdempotentCheckoutPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: fixedDeliveryFee(80)}
-	fee := 80
+	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret}
+	fee, err := (delivery.Service{Store: delivery.PostgresRepository{DB: db}}).DeliveryFee(ctx, "Dhaka")
+	if err != nil {
+		t.Fatal("could not load the saved local delivery setting")
+	}
 	request := CheckoutRequest{
 		IdempotencyKey: fmt.Sprintf("checkout-concurrent-%d-%d", os.Getpid(), time.Now().UnixNano()), CustomerName: "QA", CustomerPhone: "01712345678", ShippingAddress: "Local", City: "Dhaka",
 		CustomerEmail: "qa-buyer@example.invalid", EmailProof: proof, ExpectedDeliveryFee: &fee,
@@ -476,7 +479,7 @@ func TestSignedInCheckoutLinksCustomerPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not load the saved local delivery setting")
 	}
-	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: settings}
+	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, OrderTokenSecret: testOrderTokenSecret}
 	receipt, err := service.Place(ctx, CheckoutRequest{
 		IdempotencyKey: "checkout-signed-in-0001", CustomerID: customerID, CustomerName: "QA", CustomerPhone: "01712345678", CustomerEmail: "qa@example.test",
 		ShippingAddress: "Local", City: "Dhaka", ExpectedDeliveryFee: &fee, Items: []CheckoutItem{{ProductID: id, Quantity: 1}},
@@ -506,7 +509,7 @@ func TestOptionalEmailAndOrderNumbersPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not load the saved local delivery setting")
 	}
-	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: settings}
+	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, OrderTokenSecret: testOrderTokenSecret}
 	numbers := map[string]string{}
 	for key, email := range map[string]string{"checkout-no-email-0001": "", "checkout-numbers-0001": " QA-Numbers@Example.test "} {
 		receipt, err := service.Place(ctx, CheckoutRequest{
