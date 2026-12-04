@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"bongkey/backend/internal/delivery"
 	"bongkey/backend/internal/security"
 )
 
@@ -37,8 +38,11 @@ func TestVariantStockCheckoutAndCancelPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: fixedDeliveryFee(80)}
-	fee := 80
+	service := CheckoutService{Store: PostgresCheckoutStore{DB: db}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret}
+	fee, err := (delivery.Service{Store: delivery.PostgresRepository{DB: db}}).DeliveryFee(ctx, "Dhaka")
+	if err != nil {
+		t.Fatal("could not load the saved local delivery setting")
+	}
 	request := func(key string, quantity int) CheckoutRequest {
 		return CheckoutRequest{
 			IdempotencyKey: key, CustomerName: "QA", CustomerPhone: "01712345678", ShippingAddress: "Local", City: "Dhaka",
