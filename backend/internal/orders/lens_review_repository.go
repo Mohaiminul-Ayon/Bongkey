@@ -114,8 +114,11 @@ func (s PostgresLensReviewStore) SetLensPrice(ctx context.Context, orderID, item
 		}
 		var mode string
 		var value, total, deliveryFee int
+		// The coupon discount was fixed at checkout and stays; it only shrinks if the new subtotal is smaller than it,
+		// so the total never drops below the delivery charge. Both SET expressions read the old discount.
 		if err := tx.QueryRowContext(ctx, `
-			UPDATE orders o SET subtotal = s.sum, total = s.sum + o.delivery_fee, updated_at = NOW()
+			UPDATE orders o SET subtotal = s.sum, discount = LEAST(o.discount, s.sum),
+				total = s.sum - LEAST(o.discount, s.sum) + o.delivery_fee, updated_at = NOW()
 			FROM (SELECT SUM(total_price)::INTEGER AS sum FROM order_items WHERE order_id = $1) s
 			WHERE o.id = $1
 			RETURNING o.advance_mode, o.advance_value, o.total, o.delivery_fee`, orderID).Scan(&mode, &value, &total, &deliveryFee); err != nil {
@@ -131,7 +134,7 @@ func (s PostgresLensReviewStore) SetLensPrice(ctx context.Context, orderID, item
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `
-			UPDATE invoices i SET subtotal = o.subtotal, total = o.total
+			UPDATE invoices i SET subtotal = o.subtotal, discount = o.discount, total = o.total
 			FROM orders o WHERE o.id = $1 AND i.order_id = o.id`, orderID)
 		return err
 	})

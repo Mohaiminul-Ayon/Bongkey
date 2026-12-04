@@ -134,6 +134,7 @@ export default function TrackOrderPage() {
               <h2 className="text-xl font-black">Summary</h2>
               <div className="mt-3 grid gap-2">
                 <div className="flex justify-between"><span>Subtotal</span><strong>{formatPrice(order.subtotal)}</strong></div>
+                {order.discount > 0 ? <div className="flex justify-between text-green-800"><span>Coupon {order.coupon_code}</span><strong>−{formatPrice(order.discount)}</strong></div> : null}
                 <div className="flex justify-between"><span>Delivery</span><strong>{formatPrice(order.delivery_fee)}</strong></div>
                 <div className="flex justify-between border-t pt-2 text-base"><span className="font-black">Total</span><strong>{formatPrice(order.total)}</strong></div>
                 <div className="flex justify-between text-green-800"><span>Paid</span><strong>{formatPrice(order.amount_paid)}</strong></div>

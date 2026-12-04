@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import { CheckoutSteps } from "@/components/CheckoutSteps";
 import { ProductVisual } from "@/components/ProductVisual";
-import { createOrder, fetchLensPackages, fetchPaymentOptions, fetchProduct, fetchProducts, type LensPackage, type OrderPayload } from "@/lib/api";
+import { checkCoupon, createOrder, fetchLensPackages, fetchPaymentOptions, fetchProduct, fetchProducts, type LensPackage, type OrderPayload } from "@/lib/api";
 import { useCart, type CartItem } from "@/lib/cart";
 import { useCustomer } from "@/lib/customer";
 import { formatPower, lensPayload, lensPrice, lensPriceKnown, lensSummary, needsPrescription } from "@/lib/lens";
@@ -77,7 +77,11 @@ export default function CheckoutPage() {
   const { items, ready, subtotal, deliverySettings, refreshDeliverySettings, clearCart, refreshProducts } = useCart();
   const [district, setDistrict] = useState("");
   const deliveryFee = deliverySettings && district ? (district === "Dhaka" ? deliverySettings.delivery_fee : deliverySettings.outside_dhaka_fee) : null;
-  const total = deliveryFee === null ? null : subtotal + deliveryFee;
+  // coupon is the code the server accepted for this bag's subtotal; the order is priced again when it is placed.
+  const [coupon, setCoupon] = useState<{ code: string; discount: number } | null>(null);
+  const [couponNote, setCouponNote] = useState("");
+  const discount = coupon?.discount ?? 0;
+  const total = deliveryFee === null ? null : subtotal - discount + deliveryFee;
   const [priceCheck, setPriceCheck] = useState<"checking" | "ready" | "failed">("checking");
   const [priceChanges, setPriceChanges] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -128,6 +132,25 @@ export default function CheckoutPage() {
     // If this fails, only cash on delivery is offered; the server refuses bKash while it is off anyway.
     fetchPaymentOptions().then((options) => setBkashOn(options.bkash)).catch(() => setBkashOn(false));
   }, []);
+
+  /** applyCoupon asks the server for a code's discount on the current subtotal; a refusal removes the coupon. */
+  async function applyCoupon(code: string) {
+    try {
+      setCoupon(await checkCoupon(code, subtotal));
+      setCouponNote("");
+      return true;
+    } catch (err) {
+      setCoupon(null);
+      setCouponNote(err instanceof Error ? err.message : "Could not check this coupon.");
+      return false;
+    }
+  }
+
+  // A percentage or a minimum order depends on the subtotal, so a changed bag re-checks the applied coupon.
+  useEffect(() => {
+    if (coupon) void applyCoupon(coupon.code);
+    // Only the subtotal matters; applyCoupon itself updates the coupon.
+  }, [subtotal]);
 
   useEffect(() => {
     if (ready) void checkCurrentPrices();
@@ -189,6 +212,7 @@ export default function CheckoutPage() {
         delivery_note: String(form.get("note") ?? ""),
         expected_delivery_fee: deliveryFee,
         ...(hasLens ? {} : { payment_method: bkashOn ? payWith : "cash_on_delivery" }),
+        ...(coupon ? { coupon_code: coupon.code, expected_discount: coupon.discount } : {}),
         items: items.map((item) => ({
           product_id: item.product.id!,
           quantity: item.quantity,
@@ -219,6 +243,12 @@ export default function CheckoutPage() {
       router.push(`/order-success/${order.id}`);
     } catch (err) {
       void refreshDeliverySettings().catch(() => undefined);
+      // The coupon changed since "Apply" (new discount, expired, used up): show its current state before a retry.
+      // Prices are refreshed too: a changed price moves the subtotal, and the subtotal effect re-checks with it.
+      if (coupon && (err as { couponChanged?: boolean }).couponChanged) {
+        void checkCurrentPrices();
+        void applyCoupon(coupon.code);
+      }
       showError(err instanceof Error ? err.message : "Could not place your order. Please try again.");
     } finally {
       setLoading(false);
@@ -248,7 +278,7 @@ export default function CheckoutPage() {
         <summary className="flex cursor-pointer items-center justify-between gap-3 p-4 text-sm font-semibold">
           <span>Order summary ({items.length} {items.length === 1 ? "item" : "items"})</span><span>{total === null ? `${formatPrice(subtotal)} + delivery` : totalLabel}</span>
         </summary>
-        <div className="border-t border-[var(--border)] p-4"><OrderSummary items={items} subtotal={subtotal} deliveryFee={deliveryFee} total={total} pricePending={pricePending} /></div>
+        <div className="border-t border-[var(--border)] p-4"><OrderSummary items={items} subtotal={subtotal} coupon={coupon} deliveryFee={deliveryFee} total={total} pricePending={pricePending} /></div>
       </details>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -288,6 +318,7 @@ export default function CheckoutPage() {
           ) : null}
 
           <CheckoutSection number={needsFiles ? 4 : 3} title="Payment">
+            <CouponField coupon={coupon} note={couponNote} onApply={applyCoupon} onRemove={() => { setCoupon(null); setCouponNote(""); }} />
             {hasLens ? (
               <div className="grid gap-2 rounded-md border border-[var(--border)] p-4 text-sm leading-6">
                 <p className="font-black">bKash before we make your lenses (no cash on delivery)</p>
@@ -321,7 +352,7 @@ export default function CheckoutPage() {
 
         <aside className="hidden content-start gap-4 rounded-[var(--radius)] border border-[var(--border)] p-5 lg:sticky lg:top-24 lg:grid">
           <h2 className="text-lg font-semibold">Order summary</h2>
-          <OrderSummary items={items} subtotal={subtotal} deliveryFee={deliveryFee} total={total} pricePending={pricePending} />
+          <OrderSummary items={items} subtotal={subtotal} coupon={coupon} deliveryFee={deliveryFee} total={total} pricePending={pricePending} />
         </aside>
       </div>
 
@@ -350,10 +381,10 @@ function CheckoutSection({ number, title, children }: { number: number; title: s
   );
 }
 
-type OrderSummaryProps = { items: CartItem[]; subtotal: number; deliveryFee: number | null; total: number | null; pricePending: boolean };
+type OrderSummaryProps = { items: CartItem[]; subtotal: number; coupon: { code: string; discount: number } | null; deliveryFee: number | null; total: number | null; pricePending: boolean };
 
 /** OrderSummary lists the bag with photos and the totals; shown in the side column on wide screens and folded on phones. */
-function OrderSummary({ items, subtotal, deliveryFee, total, pricePending }: OrderSummaryProps) {
+function OrderSummary({ items, subtotal, coupon, deliveryFee, total, pricePending }: OrderSummaryProps) {
   return (
     <div className="grid gap-4 text-sm">
       {items.length === 0 ? <p className="text-neutral-600">Your bag is empty.</p> : items.map((item) => (
@@ -370,10 +401,46 @@ function OrderSummary({ items, subtotal, deliveryFee, total, pricePending }: Ord
       ))}
       <div className="grid gap-2 border-t border-[var(--border)] pt-4">
         <div className="flex justify-between"><span className="text-neutral-600">Subtotal</span><span className="font-semibold">{formatPrice(subtotal)}</span></div>
+        {coupon ? <div className="flex justify-between text-green-800"><span>Coupon {coupon.code}</span><span className="font-semibold">−{formatPrice(coupon.discount)}</span></div> : null}
         <div className="flex justify-between"><span className="text-neutral-600">Delivery</span><span className="font-semibold">{deliveryFee === null ? "Select district" : formatPrice(deliveryFee)}</span></div>
         <div className="flex justify-between text-lg"><span className="font-semibold">{pricePending ? "Estimated total" : "Total"}</span><span className="font-semibold">{total === null ? "—" : formatPrice(total)}</span></div>
         {pricePending ? <p className="text-[#7b531c]">The final total is confirmed by phone before you pay.</p> : null}
       </div>
+    </div>
+  );
+}
+
+type CouponFieldProps = { coupon: { code: string; discount: number } | null; note: string; onApply: (code: string) => Promise<boolean>; onRemove: () => void };
+
+/** CouponField applies one coupon code. It sits inside the order form, so Enter applies the code instead of placing the order. */
+function CouponField({ coupon, note, onApply, onRemove }: CouponFieldProps) {
+  const [code, setCode] = useState("");
+  const [checking, setChecking] = useState(false);
+  async function apply() {
+    if (!code.trim() || checking) return;
+    setChecking(true);
+    if (await onApply(code)) setCode("");
+    setChecking(false);
+  }
+  if (coupon) {
+    return (
+      <p role="status" className="flex items-center justify-between gap-3 rounded-md bg-green-50 p-3 text-sm text-green-800">
+        <span><strong>{coupon.code}</strong> applied: {formatPrice(coupon.discount)} off</span>
+        <button type="button" onClick={onRemove} className="font-bold underline">Remove</button>
+      </p>
+    );
+  }
+  return (
+    <div className="grid gap-2">
+      <label htmlFor="coupon-code" className="text-sm font-black">Coupon code (optional)</label>
+      <div className="flex gap-2">
+        <input id="coupon-code" value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" autoCapitalize="characters"
+          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void apply(); } }}
+          aria-describedby={note ? "coupon-note" : undefined}
+          className="min-w-0 flex-1 rounded-md border border-neutral-300 px-4 py-3 uppercase outline-none focus:border-[#173c34]" placeholder="EID10" />
+        <button type="button" onClick={() => void apply()} disabled={!code.trim() || checking} className="site-button button-secondary shrink-0">{checking ? "Checking..." : "Apply"}</button>
+      </div>
+      {note ? <p id="coupon-note" role="alert" className="text-sm font-semibold text-red-700">{note}</p> : null}
     </div>
   );
 }

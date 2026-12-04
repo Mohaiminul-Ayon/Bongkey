@@ -35,12 +35,13 @@ func RenderSlip(order orders.AdminDetail, siteURL string) ([]byte, error) {
 			size int
 		}{fmt.Sprintf("%s (%s) x%d = BDT %d", item.ProductName, item.LensOption, item.Quantity, item.TotalPrice), 10})
 	}
-	for _, entry := range []string{
-		fmt.Sprintf("Subtotal: BDT %d", order.Subtotal),
-		fmt.Sprintf("Delivery: BDT %d", order.DeliveryFee),
-		fmt.Sprintf("Total: BDT %d", order.Total),
-		"Payment: " + label(paymentMethodLabel, order.PaymentMethod),
-	} {
+	totals := []string{fmt.Sprintf("Subtotal: BDT %d", order.Subtotal)}
+	if order.Discount > 0 {
+		totals = append(totals, fmt.Sprintf("Discount%s: BDT %d", couponLabel(order.CouponCode), order.Discount))
+	}
+	totals = append(totals, fmt.Sprintf("Delivery: BDT %d", order.DeliveryFee), fmt.Sprintf("Total: BDT %d", order.Total),
+		"Payment: "+label(paymentMethodLabel, order.PaymentMethod))
+	for _, entry := range totals {
 		lines = append(lines, struct {
 			text string
 			size int

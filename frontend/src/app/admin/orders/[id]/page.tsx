@@ -190,6 +190,7 @@ function OrderDetails({ id }: { id: string }) {
             <h2 className="text-xl font-black">{openPrices ? "Total (lens price open)" : "Accepted total"}</h2>
             <div className="mt-4 grid gap-2">
               <p className="flex justify-between"><span>Items</span><strong>{formatPrice(order.subtotal)}</strong></p>
+              {order.discount > 0 ? <p className="flex justify-between text-green-800"><span>Coupon {order.coupon_code}</span><strong>−{formatPrice(order.discount)}</strong></p> : null}
               <p className="flex justify-between"><span>Delivery</span><strong>{formatPrice(order.delivery_fee)}</strong></p>
               <p className="flex justify-between border-t pt-3 text-xl"><span>Total</span><strong>{formatPrice(order.total)}</strong></p>
             </div>

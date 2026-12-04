@@ -56,7 +56,7 @@ func Render(order orders.AdminDetail) ([]byte, error) {
 	}
 	for _, entry := range []string{
 		fmt.Sprintf("Subtotal: BDT %d", order.Subtotal),
-		"Discount: BDT 0",
+		fmt.Sprintf("Discount%s: BDT %d", couponLabel(order.CouponCode), order.Discount),
 		fmt.Sprintf("Delivery: BDT %d", order.DeliveryFee),
 		fmt.Sprintf("Total: BDT %d", order.Total),
 		"Payment method: " + label(paymentMethodLabel, order.PaymentMethod),
@@ -124,4 +124,12 @@ func label(labels map[string]string, value string) string {
 		return word
 	}
 	return value
+}
+
+// couponLabel names the coupon next to the discount, as in "Discount (EID10)"; empty without a coupon.
+func couponLabel(code string) string {
+	if code == "" {
+		return ""
+	}
+	return " (" + code + ")"
 }

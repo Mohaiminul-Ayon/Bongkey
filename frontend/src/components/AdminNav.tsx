@@ -17,6 +17,7 @@ const links = [
   ["/admin/products/new", "Add product"],
   ["/admin/categories", "Categories"],
   ["/admin/lens", "Lens types"],
+  ["/admin/coupons", "Coupons"],
   ["/admin/audit", "Audit log"],
 ];
 

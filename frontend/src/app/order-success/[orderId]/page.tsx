@@ -20,6 +20,8 @@ type Order = {
   shipping_address: string;
   city: string;
   subtotal: number;
+  discount: number;
+  coupon_code: string;
   delivery_fee: number;
   total: number;
   order_status: string;
@@ -124,6 +126,7 @@ export default function OrderSuccessPage() {
             <p><strong>Address:</strong> {order.shipping_address}, {order.city}</p>
             <div className="mt-3 border-t pt-4">
               <div className="flex justify-between"><span>Subtotal</span><strong>{formatPrice(order.subtotal)}</strong></div>
+              {order.discount > 0 ? <div className="mt-2 flex justify-between text-green-800"><span>Coupon {order.coupon_code}</span><strong>−{formatPrice(order.discount)}</strong></div> : null}
               <div className="mt-2 flex justify-between"><span>Delivery</span><strong>{formatPrice(order.delivery_fee)}</strong></div>
               <div className="mt-2 flex justify-between text-xl"><span className="font-black">Total</span><strong>{formatPrice(order.total)}</strong></div>
             </div>
