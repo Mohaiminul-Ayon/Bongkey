@@ -1,29 +1,30 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronRight, Eye, MessageSquareText, Monitor, PhoneCall, Upload, X } from "lucide-react";
-import { fetchLensPackages, requestCallback, type LensPackage } from "@/lib/api";
+import { ArrowLeft, Check, ChevronRight, Eye, KeyRound, MessageSquareText, Monitor, PhoneCall, Upload, X } from "lucide-react";
+import { checkLensQuote, fetchLensPackages, requestCallback, type LensPackage } from "@/lib/api";
 import { useCustomer } from "@/lib/customer";
-import { formatPower, lensFromPackage, lensPrice, lensPriceKnown, maxLensRequest, sphOptions, type CartLens } from "@/lib/lens";
+import { formatPower, lensFromPackage, lensPrice, lensPriceKnown, maxLensRequest, normalizeLensCode, sphOptions, type CartLens } from "@/lib/lens";
 import { acceptedPrescriptionTypes, keepPrescription, prescriptionProblem } from "@/lib/prescriptionFiles";
 import { formatPrice } from "@/lib/products";
 import { whatsAppLink, whatsAppNumber } from "@/lib/whatsapp";
 
-type Step = "type" | "package" | "power" | "custom" | "review";
+type Step = "type" | "package" | "power" | "custom" | "code" | "review";
 type Power = "no_power" | "with_power";
-type TypeKind = Power | "custom";
+type TypeKind = Power | "custom" | "code";
 
 const titles: Record<Step, string> = {
   type: "Choose lens type",
   package: "Choose your lens",
   power: "Your eye power",
   custom: "Talk to us about your lens",
+  code: "Enter your lens code",
   review: "Review your glasses",
 };
 
 // The step bar shows three stages; picking the lens, the eye power and a custom request all belong to "Your lens".
 const stages = ["Lens type", "Your lens", "Review"];
-const stageOf: Record<Step, number> = { type: 0, package: 1, power: 1, custom: 1, review: 2 };
+const stageOf: Record<Step, number> = { type: 0, package: 1, power: 1, custom: 1, code: 1, review: 2 };
 
 const cardClass = "group flex w-full items-center gap-4 rounded-[2px] border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--foreground)]";
 const iconButtonClass = "grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-[var(--surface-raised)]";
@@ -42,7 +43,8 @@ type LensPanelProps = {
 };
 
 /** LensPanel walks the shopper through lens type, lens package, eye power with the prescription file and a review,
- * one step at a time, over the product page. A custom lens is a call-back request instead of a bag line. */
+ * one step at a time, over the product page. A custom lens starts as a call-back request; after the call, staff send a
+ * lens code whose agreed lens and price go in the bag. */
 export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: LensPanelProps) {
   const [packages, setPackages] = useState<LensPackage[] | null>(null);
   const [steps, setSteps] = useState<Step[]>(["type"]);
@@ -60,6 +62,11 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
   const [phone, setPhone] = useState(customer?.phone ?? "");
   const [callback, setCallback] = useState<"idle" | "sending" | "sent">("idle");
   const [callbackError, setCallbackError] = useState("");
+  // code is what the shopper typed; quote is the lens the server confirmed for it on this frame.
+  const [code, setCode] = useState("");
+  const [quote, setQuote] = useState<CartLens | null>(null);
+  const [codeState, setCodeState] = useState<"idle" | "checking">("idle");
+  const [codeError, setCodeError] = useState("");
   // The profile loads after the panel opens; fill only what the shopper has not typed.
   useEffect(() => {
     if (!customer) return;
@@ -109,6 +116,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
 
   // pick selects one lens and moves on; power lenses need both eye powers first.
   function pick(pkg: LensPackage, kind: Power) {
+    setQuote(null);
     setSelected(pkg);
     setSphRight("");
     setSphLeft("");
@@ -119,13 +127,30 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
   // chooseType starts the call-back request or opens the lens list (skipped when only one lens fits).
   function chooseType(kind: TypeKind) {
     if (kind === "custom") return go("custom");
+    if (kind === "code") return go("code");
     setPower(kind);
     const list = listFor(kind);
     if (list.length === 1) pick(list[0], kind);
     else go("package");
   }
 
-  const choice: CartLens | null = selected ? lensFromPackage(selected, power, parse(sphRight), parse(sphLeft)) : null;
+  const choice: CartLens | null = quote ?? (selected ? lensFromPackage(selected, power, parse(sphRight), parse(sphLeft)) : null);
+  const withPower = choice?.kind === "package" && power === "with_power";
+
+  // checkCode asks the server what the code stands for on this frame, then shows it for review.
+  async function checkCode() {
+    setCodeState("checking");
+    setCodeError("");
+    try {
+      const found = await checkLensQuote(normalizeLensCode(code), slug);
+      setQuote({ kind: "custom", code: found.code, description: found.description, price: found.price });
+      go("review");
+    } catch (reason) {
+      setCodeError(reason instanceof Error ? reason.message : "Could not check the code. Please try again.");
+    } finally {
+      setCodeState("idle");
+    }
+  }
 
   // chooseFile keeps one prescription for this lens after a size check; the server checks the content again.
   function chooseFile(next: File | undefined) {
@@ -136,7 +161,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
 
   // addToBag remembers the prescription for checkout under the same line the cart creates, then adds the pair.
   function addToBag(lens: CartLens) {
-    if (power === "with_power") keepPrescription(slug, lens, file ?? undefined);
+    if (withPower) keepPrescription(slug, lens, file ?? undefined);
     onAdd(lens);
     close();
   }
@@ -160,6 +185,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
     { kind: "with_power" as const, icon: Eye, title: "With power", tag: "Prescription", hint: "Made to your eye prescription. Upload it here or at checkout.", count: packages?.length ?? 0 },
     { kind: "no_power" as const, icon: Monitor, title: "Without power", tag: "No prescription", hint: "Zero power lenses for screens, style or sun.", count: noPowerList.length },
     { kind: "custom" as const, icon: MessageSquareText, title: "Customized lens", tag: "We call you", hint: "High or complex power, progressive or special needs. Tell us and we call or chat with you.", count: 1 },
+    { kind: "code" as const, icon: KeyRound, title: "I have a lens code", tag: "From our team", hint: "After your call or chat we send a code with your agreed lens and price. Enter it here.", count: 1 },
   ].filter((option) => option.count > 0);
 
   // 129 powers: the phone's own picker scrolls a list this long better than a custom menu.
@@ -175,6 +201,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
 
   const footer: Partial<Record<Step, { label: string; ready: boolean; action: () => void }>> = {
     power: { label: "Continue", ready: sphRight !== "" && sphLeft !== "", action: () => go("review") },
+    code: { label: codeState === "checking" ? "Checking..." : "Check code", ready: normalizeLensCode(code).length === 10 && codeState === "idle", action: () => void checkCode() },
     ...(callback === "sent" ? {} : { custom: { label: callback === "sending" ? "Sending..." : "Request a call", ready: callbackReady && callback === "idle", action: () => void sendCallback() } }),
     review: { label: "Add to bag", ready: choice !== null, action: () => { if (choice) addToBag(choice); } },
   };
@@ -269,7 +296,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
             <div role="status" className="grid justify-items-center gap-3 rounded-[2px] border border-[var(--border)] p-6 text-center">
               <span className="grid size-12 place-items-center rounded-full bg-[var(--surface-raised)]"><PhoneCall aria-hidden="true" className="size-5" /></span>
               <strong className="text-base font-semibold">Thanks, {name.trim()}. We will call you soon.</strong>
-              <span className="text-sm text-[var(--muted)]">Our team calls {phone.trim()} to talk through your lens and the price. Nothing is added to your bag and you pay nothing yet.</span>
+              <span className="text-sm text-[var(--muted)]">Our team calls {phone.trim()} to talk through your lens and the price. Nothing is added to your bag and you pay nothing yet. When you agree, we send you a lens code to order with.</span>
             </div>
           ) : null}
           {step === "custom" && callback !== "sent" ? (
@@ -286,8 +313,19 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
                   <input className="product-select font-normal" type="tel" inputMode="tel" autoComplete="tel" placeholder="01XXXXXXXXX" value={phone} onChange={(event) => setPhone(event.target.value)} />
                 </label>
               </div>
-              <p className="text-sm text-[var(--muted)]">Our team calls you to understand your lens and tell you the price. Nothing is ordered until you agree.</p>
+              <p className="text-sm text-[var(--muted)]">Our team calls you to understand your lens and tell you the price. When you agree, we send you a lens code to order with; nothing is ordered before that.</p>
               {callbackError ? <p role="alert" className="text-sm text-red-700">{callbackError}</p> : null}
+            </>
+          ) : null}
+
+          {step === "code" ? (
+            <>
+              <label className="grid gap-1 text-sm font-semibold">Lens code
+                <input className="product-select font-normal uppercase tracking-[.2em]" autoComplete="off" autoCapitalize="characters" maxLength={16} placeholder="LQ7K3P9XAB"
+                  value={code} onChange={(event) => setCode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && normalizeLensCode(code).length === 10) void checkCode(); }} />
+              </label>
+              <p className="text-sm text-[var(--muted)]">The code works once, with the mobile number you gave us, until the date we told you.</p>
+              {codeError ? <p role="alert" className="text-sm text-red-700">{codeError}</p> : null}
             </>
           ) : null}
 
@@ -295,9 +333,9 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
             <>
               <dl className="grid gap-3 rounded-[2px] border border-[var(--border)] p-4 text-sm">
                 <div className="flex justify-between gap-3"><dt className="text-[var(--muted)]">Frame: {productName}</dt><dd>{formatPrice(framePrice)}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-[var(--muted)]">Lens: {choice.kind === "package" ? `${choice.name} · ${choice.power === "no_power" ? "no power" : "with power"}` : "Custom lens"}</dt>
+                <div className="flex justify-between gap-3"><dt className="text-[var(--muted)]">Lens: {choice.kind === "package" ? `${choice.name} · ${choice.power === "no_power" ? "no power" : "with power"}` : `Custom lens (${choice.code}): ${choice.description}`}</dt>
                   <dd>{formatPrice(lensPrice(choice))}</dd></div>
-                {power === "with_power" ? <div className="flex justify-between gap-3"><dt className="text-[var(--muted)]">Prescription</dt><dd className="min-w-0 truncate">{file ? file.name : "Add at checkout"}</dd></div> : null}
+                {withPower ? <div className="flex justify-between gap-3"><dt className="text-[var(--muted)]">Prescription</dt><dd className="min-w-0 truncate">{file ? file.name : "Add at checkout"}</dd></div> : null}
                 <div className="flex items-baseline justify-between gap-3 border-t border-[var(--border)] pt-3 font-semibold"><dt>Total</dt>
                   <dd className="text-xl">{formatPrice(framePrice + lensPrice(choice))}</dd></div>
               </dl>

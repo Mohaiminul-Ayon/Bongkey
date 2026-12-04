@@ -17,6 +17,7 @@ import (
 	"bongkey/backend/internal/emailotp"
 	"bongkey/backend/internal/handlers"
 	"bongkey/backend/internal/lens"
+	"bongkey/backend/internal/lensquotes"
 	"bongkey/backend/internal/mail"
 	"bongkey/backend/internal/middleware"
 	"bongkey/backend/internal/notifications"
@@ -79,6 +80,8 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 		Limiter: auth.PostgresLoginLimiter{DB: database.DB},
 	}}
 	// Same shared limiter table as tracking, with its own "coupon-check-ip" key kind.
+	// Same shared limiter table as coupons, with its own "lens-quote-ip" key kind.
+	lensQuotes := handlers.LensQuoteHandler{Service: lensquotes.Service{Store: lensquotes.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, KeySecret: cfg.JWTSecret}}
 	couponHandler := handlers.CouponHandler{Service: coupons.Service{Store: coupons.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, KeySecret: cfg.JWTSecret}}
 	deliverySettings := handlers.DeliverySettingsHandler{Service: delivery.Service{Store: delivery.PostgresRepository{DB: database.DB}}}
 	emailCodes := handlers.EmailOTPHandler{Service: emailotp.Service{
@@ -126,6 +129,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	router.POST("/api/orders", middleware.OptionalCustomer(customerService), checkout.CreateOrder)
 	router.POST("/api/track", orderAccess.TrackOrder)
 	router.POST("/api/coupons/check", couponHandler.Check)
+	router.POST("/api/lens-quotes/check", lensQuotes.Check)
 	router.POST("/api/track/order-numbers", orderAccess.SendOrderNumbers)
 	router.POST("/api/callback-requests", callbackHandler.Create)
 	router.POST("/api/orders/:id/returns", returnsHandler.CreateFromOrderPage)
@@ -205,6 +209,9 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.POST("/returns/:id/refund", returnsHandler.RecordRefund)
 	admin.GET("/returns/:id/photos/:index", returnsHandler.Photo)
 	admin.POST("/callback-requests/:id/done", callbackHandler.MarkDone)
+	admin.GET("/lens-quotes", lensQuotes.AdminList)
+	admin.POST("/lens-quotes", lensQuotes.Create)
+	admin.POST("/lens-quotes/:id/off", lensQuotes.SwitchOff)
 	admin.PUT("/payment-methods/:code", paymentHandler.SavePaymentMethod)
 
 	return router

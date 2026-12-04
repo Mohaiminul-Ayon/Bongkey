@@ -59,7 +59,7 @@ type orderItemRequest struct {
 	LensPower     string `json:"lens_power"`
 	SPHRight      *int   `json:"sph_right"`
 	SPHLeft       *int   `json:"sph_left"`
-	LensRequest   string `json:"lens_request"`
+	LensQuoteCode string `json:"lens_quote_code"`
 }
 
 // CheckoutHandler maps order input and checkout decisions to HTTP.
@@ -111,7 +111,7 @@ func (h CheckoutHandler) CreateOrder(c *gin.Context) {
 		items[i] = orders.CheckoutItem{
 			ProductID: item.ProductID, Quantity: item.Quantity, LensOption: item.LensOption,
 			LensKind: item.LensKind, LensPackageID: item.LensPackageID, LensPower: item.LensPower,
-			SPHRight: item.SPHRight, SPHLeft: item.SPHLeft, LensRequest: item.LensRequest, Prescription: files[i],
+			SPHRight: item.SPHRight, SPHLeft: item.SPHLeft, LensQuoteCode: item.LensQuoteCode, Prescription: files[i],
 		}
 	}
 	// OptionalCustomer sets "customer" only for a verified session; a guest has none and gets ID 0.
@@ -158,6 +158,11 @@ func (h CheckoutHandler) CreateOrder(c *gin.Context) {
 			// A coupon that stopped working since "Apply" is a conflict with what the customer saw, whatever the reason.
 			if _, message, known := couponProblem(err); known {
 				c.JSON(http.StatusConflict, gin.H{"error": message, "coupon_changed": true})
+				return
+			}
+			// A lens code that stopped working since it was added to the bag; checkout names the problem.
+			if _, message, known := lensQuoteProblem(err); known {
+				c.JSON(http.StatusConflict, gin.H{"error": message})
 				return
 			}
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create order"})

@@ -9,10 +9,9 @@ import { ProductVisual } from "@/components/ProductVisual";
 import { checkCoupon, createOrder, fetchLensPackages, fetchPaymentOptions, fetchProduct, fetchProducts, type LensPackage, type OrderPayload } from "@/lib/api";
 import { useCart, type CartItem } from "@/lib/cart";
 import { useCustomer } from "@/lib/customer";
-import { formatPower, lensPayload, lensPrice, lensPriceKnown, lensSummary, needsPrescription } from "@/lib/lens";
+import { formatPower, lensPayload, lensPrice, lensPriceKnown, lensSummary, needsPrescription, quotedLensPrice } from "@/lib/lens";
 import { acceptedPrescriptionTypes, keepPrescription, prescriptionFor, prescriptionProblem } from "@/lib/prescriptionFiles";
 import { formatPrice, type Product } from "@/lib/products";
-import { whatsAppLink, whatsAppNumber } from "@/lib/whatsapp";
 
 const checkoutAttemptStorageKey = "bongkey_checkout_attempt";
 let volatileCheckoutAttempt: { key: string; signature: string } | null = null;
@@ -133,10 +132,13 @@ export default function CheckoutPage() {
     fetchPaymentOptions().then((options) => setBkashOn(options.bkash)).catch(() => setBkashOn(false));
   }, []);
 
-  /** applyCoupon asks the server for a code's discount on the current subtotal; a refusal removes the coupon. */
+  // A lens from a lens code is already a special price, so the server leaves it out of the coupon; so does the preview.
+  const couponSubtotal = subtotal - items.reduce((sum, item) => sum + quotedLensPrice(item.lens) * item.quantity, 0);
+
+  /** applyCoupon asks the server for a code's discount on the bag total without quoted lenses; a refusal removes the coupon. */
   async function applyCoupon(code: string) {
     try {
-      setCoupon(await checkCoupon(code, subtotal));
+      setCoupon(await checkCoupon(code, couponSubtotal));
       setCouponNote("");
       return true;
     } catch (err) {
@@ -149,8 +151,8 @@ export default function CheckoutPage() {
   // A percentage or a minimum order depends on the subtotal, so a changed bag re-checks the applied coupon.
   useEffect(() => {
     if (coupon) void applyCoupon(coupon.code);
-    // Only the subtotal matters; applyCoupon itself updates the coupon.
-  }, [subtotal]);
+    // Only the coupon's subtotal matters; applyCoupon itself updates the coupon.
+  }, [couponSubtotal]);
 
   useEffect(() => {
     if (ready) void checkCurrentPrices();
@@ -255,7 +257,7 @@ export default function CheckoutPage() {
     }
   }
 
-  const needsFiles = items.some((item) => item.lens?.kind === "custom" || needsPrescription(item.lens));
+  const needsFiles = items.some((item) => needsPrescription(item.lens));
   const totalLabel = total === null ? "Select district" : formatPrice(total);
   const fieldClass = "rounded-md border border-neutral-300 px-4 py-3 font-normal outline-none focus:border-[#173c34]";
 
@@ -311,7 +313,7 @@ export default function CheckoutPage() {
           {needsFiles ? (
             <CheckoutSection number={3} title="Prescriptions">
               <p className="-mt-1 text-sm text-neutral-600">Upload one file for each item below: a PDF or a clear photo, up to 5 MB.</p>
-              {items.filter((item) => item.lens?.kind === "custom" || needsPrescription(item.lens)).map((item) => (
+              {items.filter((item) => needsPrescription(item.lens)).map((item) => (
                 <PrescriptionCard key={item.lineId} item={item} file={fileFor(item)} onChoose={(file) => choosePrescription(item, file)} />
               ))}
             </CheckoutSection>
@@ -394,7 +396,7 @@ function OrderSummary({ items, subtotal, coupon, deliveryFee, total, pricePendin
           <div className="min-w-0">
             <p className="font-semibold">{item.product.name}</p>
             <p className="text-neutral-500">{[item.product.color, item.product.size].filter(Boolean).join(" · ")} · {lensSummary(item.lens)}</p>
-            {item.lens && !lensPriceKnown(item.lens) ? <p className="text-[#7b531c]">Lens price {item.lens.kind === "custom" ? "agreed in chat" : "confirmed after prescription check"}</p> : null}
+            {item.lens && !lensPriceKnown(item.lens) ? <p className="text-[#7b531c]">Lens price confirmed after prescription check</p> : null}
           </div>
           <p className="font-semibold">{formatPrice((item.product.price + lensPrice(item.lens)) * item.quantity)}</p>
         </div>
@@ -457,7 +459,7 @@ function PrescriptionCard({ item, file, onChoose }: PrescriptionCardProps) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-black">{item.product.name}</p>
-          <p className="mt-1 text-sm text-neutral-600">{lens?.kind === "package" ? lens.name : "Custom lens"}</p>
+          <p className="mt-1 text-sm text-neutral-600">{lens?.kind === "package" ? lens.name : ""}</p>
         </div>
         {item.quantity > 1 ? <span className="shrink-0 rounded-full bg-neutral-100 px-3 py-1 text-xs font-black">{item.quantity} pairs</span> : null}
       </div>
@@ -465,13 +467,6 @@ function PrescriptionCard({ item, file, onChoose }: PrescriptionCardProps) {
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
           <span className="rounded-md bg-neutral-100 px-2 py-1"><span className="text-neutral-500">Right</span> <strong>{eye(lens.sphRight)}</strong></span>
           <span className="rounded-md bg-neutral-100 px-2 py-1"><span className="text-neutral-500">Left</span> <strong>{eye(lens.sphLeft)}</strong></span>
-        </div>
-      ) : null}
-      {lens?.kind === "custom" ? (
-        <div className="mt-2 grid gap-2 text-sm">
-          <p className="rounded-md bg-neutral-100 px-3 py-2"><span className="text-neutral-500">You asked for:</span> {lens.request}</p>
-          <p className="text-neutral-600">The lens price is not fixed yet. We call you with the price before you pay; it can change after we check your prescription.</p>
-          {whatsAppNumber ? <a className="font-bold text-green-800 underline" target="_blank" rel="noopener noreferrer" href={whatsAppLink(`Hi Bongkey, I'm ordering ${item.product.name} with a custom lens. My needs: ${lens.request}`)}>Questions? Chat with us on WhatsApp</a> : null}
         </div>
       ) : null}
       <label className={`mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-md border-2 border-dashed px-4 py-3 text-sm focus-within:ring-2 focus-within:ring-[#173c34] ${file ? "border-green-600 bg-green-50" : "border-neutral-300 hover:border-[#173c34]"}`}>
