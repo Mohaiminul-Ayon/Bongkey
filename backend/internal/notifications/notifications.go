@@ -76,7 +76,11 @@ func (s Service) OrderPlaced(ctx context.Context, orderID int) {
 	for _, item := range order.Items {
 		fmt.Fprintf(&b, "- %s (%s) x%d: %s\n", item.ProductName, item.LensOption, item.Quantity, taka(item.TotalPrice))
 	}
-	fmt.Fprintf(&b, "Subtotal: %s\nDelivery: %s\nTotal: %s\n\nWhat happens next: %s\n\n", taka(order.Subtotal), taka(order.DeliveryFee), taka(order.Total), nextStep(order))
+	fmt.Fprintf(&b, "Subtotal: %s\n", taka(order.Subtotal))
+	if order.Discount > 0 {
+		fmt.Fprintf(&b, "Coupon %s: -%s\n", order.CouponCode, taka(order.Discount))
+	}
+	fmt.Fprintf(&b, "Delivery: %s\nTotal: %s\n\nWhat happens next: %s\n\n", taka(order.DeliveryFee), taka(order.Total), nextStep(order))
 	fmt.Fprintf(&b, "Track your order any time at %s/track with your order number and phone number.\n\nIf you did not place this order, you can ignore this email.\n\nBongkey", s.SiteURL)
 	s.enqueue(ctx, Outgoing{Key: event("order_placed", orderID), To: order.CustomerEmail, Subject: "Bongkey order " + order.OrderNumber + " received", Text: b.String()})
 }

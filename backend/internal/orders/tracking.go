@@ -87,6 +87,8 @@ type TrackView struct {
 	Tracking         Tracking    `json:"tracking"`
 	Items            []TrackItem `json:"items"`
 	Subtotal         int         `json:"subtotal"`
+	Discount         int         `json:"discount"`
+	CouponCode       string      `json:"coupon_code"`
 	DeliveryFee      int         `json:"delivery_fee"`
 	Total            int         `json:"total"`
 	AdvanceRequired  int         `json:"advance_required"`
@@ -127,7 +129,7 @@ func (s AccessService) Track(ctx context.Context, orderNumber, phone, clientIP s
 	}
 	view := TrackView{
 		ID: record.ID, OrderNumber: record.OrderNumber, Status: record.Status, Tracking: record.Tracking,
-		Subtotal: record.Subtotal, DeliveryFee: record.DeliveryFee, Total: record.Total,
+		Subtotal: record.Subtotal, Discount: record.Discount, CouponCode: record.CouponCode, DeliveryFee: record.DeliveryFee, Total: record.Total,
 		AdvanceRequired: record.AdvanceRequired, AmountPaid: record.AmountPaid, PaymentMethod: record.PaymentMethod,
 		LensPricePending: record.LensPricePending, Customer: maskName(record.CustomerName), City: record.City,
 		Items: make([]TrackItem, len(items)),

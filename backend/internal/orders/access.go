@@ -24,9 +24,12 @@ type Summary struct {
 	ShippingAddress string
 	City            string
 	Subtotal        int
-	DeliveryFee     int
-	Total           int
-	Status          string
+	// Discount and CouponCode are the coupon saved at checkout; zero and empty without one.
+	Discount    int
+	CouponCode  string
+	DeliveryFee int
+	Total       int
+	Status      string
 	// LensOrder means the order has at least one lens line; such orders never use cash on delivery.
 	LensOrder bool
 	// PayInAdvance means something must be paid by bKash before the order is confirmed.

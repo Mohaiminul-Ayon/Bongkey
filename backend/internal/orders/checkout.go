@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"bongkey/backend/internal/coupons"
 	"bongkey/backend/internal/delivery"
 	"bongkey/backend/internal/security"
 )
@@ -56,6 +57,8 @@ var (
 	ErrInvalidEmail = errors.New("invalid email")
 	// ErrCheckoutLimited means one phone or client placed too many orders in a short time.
 	ErrCheckoutLimited = errors.New("too many orders")
+	// ErrCouponChanged requires customer consent when the coupon's discount differs from the one shown.
+	ErrCouponChanged = errors.New("coupon discount changed")
 )
 
 // Checkout floods are limited per phone and per client in the shared 15-minute window.
@@ -136,6 +139,10 @@ type CheckoutRequest struct {
 	City                string
 	DeliveryNote        string
 	ExpectedDeliveryFee *int
+	// CouponCode is optional; ExpectedDiscount is the discount the customer saw and is required with a code.
+	// Like the expected fee it is only a consent check: the server always calculates the discount itself.
+	CouponCode       string
+	ExpectedDiscount *int
 	// PaymentMethod is the customer's choice: "", PayCashOnDelivery or PayBkash.
 	PaymentMethod string
 	Items         []CheckoutItem
@@ -147,10 +154,18 @@ type CheckoutReceipt struct {
 	OrderNumber      string
 	InvoiceNumber    string
 	Subtotal         int
+	Discount         int
 	DeliveryFee      int
 	Total            int
 	GuestAccessToken string
 	PaymentMethod    string
+}
+
+// AppliedCoupon is the coupon an order was accepted with; an order without a coupon has the zero value.
+type AppliedCoupon struct {
+	ID       int
+	Code     string
+	Discount int
 }
 
 // ReservedProduct contains the server-authoritative name and price of a reserved product.
@@ -170,9 +185,11 @@ type CheckoutTx interface {
 	FlagOrder(ctx context.Context, orderID int, flags []string) error
 	ReserveProduct(context.Context, int, int) (ReservedProduct, error)
 	LensForProduct(ctx context.Context, packageID, productID int) (LensChoice, error)
-	InsertOrder(ctx context.Context, request CheckoutRequest, subtotal, deliveryFee, total int, tokenHash, keyHash, requestHash string, terms PaymentTerms) (int, string, error)
+	// Coupon locks the coupon row for the rest of the transaction and returns this order's discount.
+	Coupon(ctx context.Context, code, phone string, subtotal int) (AppliedCoupon, error)
+	InsertOrder(ctx context.Context, request CheckoutRequest, subtotal, deliveryFee, total int, tokenHash, keyHash, requestHash string, terms PaymentTerms, coupon AppliedCoupon) (int, string, error)
 	InsertItem(context.Context, int, CheckoutItem, ReservedProduct, OrderLine) error
-	InsertInvoice(context.Context, int, CheckoutRequest, int, int, int) (string, error)
+	InsertInvoice(ctx context.Context, orderID int, request CheckoutRequest, subtotal, discount, deliveryFee, total int) (string, error)
 }
 
 // CheckoutStore supplies one atomic database transaction for a checkout.
@@ -224,6 +241,10 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 		}
 	}
 	if prescriptions > maxPrescriptionLines {
+		return CheckoutReceipt{}, ErrInvalidCheckout
+	}
+	request.CouponCode = coupons.NormalizeCode(request.CouponCode)
+	if request.CouponCode != "" && (request.ExpectedDiscount == nil || *request.ExpectedDiscount < 0) {
 		return CheckoutReceipt{}, ErrInvalidCheckout
 	}
 	terms, err := s.paymentFor(ctx, request.PaymentMethod, hasLens)
@@ -320,14 +341,24 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 			lines[i] = line
 			subtotal += int(lineTotal)
 		}
-		total := subtotal + deliveryFee
+		// The coupon is checked after stock is reserved because its discount depends on the server's subtotal.
+		var coupon AppliedCoupon
+		if request.CouponCode != "" {
+			if coupon, err = tx.Coupon(ctx, request.CouponCode, request.CustomerPhone, subtotal); err != nil {
+				return err
+			}
+			if coupon.Discount != *request.ExpectedDiscount {
+				return ErrCouponChanged
+			}
+		}
+		total := subtotal - coupon.Discount + deliveryFee
 		terms := terms.withAmount(total, deliveryFee)
 		// Read the phone's history before inserting, so this order does not count itself.
 		history, err := tx.PhoneHistory(ctx, request.CustomerPhone, request.CustomerName, startOfDhakaDay(time.Now()))
 		if err != nil {
 			return err
 		}
-		orderID, orderNumber, err := tx.InsertOrder(ctx, request, subtotal, deliveryFee, total, tokenHash, idempotencyKeyHash, requestHash, terms)
+		orderID, orderNumber, err := tx.InsertOrder(ctx, request, subtotal, deliveryFee, total, tokenHash, idempotencyKeyHash, requestHash, terms, coupon)
 		if err != nil {
 			return err
 		}
@@ -354,11 +385,11 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 				return err
 			}
 		}
-		invoiceNumber, err := tx.InsertInvoice(ctx, orderID, request, subtotal, deliveryFee, total)
+		invoiceNumber, err := tx.InsertInvoice(ctx, orderID, request, subtotal, coupon.Discount, deliveryFee, total)
 		if err != nil {
 			return err
 		}
-		receipt = CheckoutReceipt{ID: orderID, OrderNumber: orderNumber, InvoiceNumber: invoiceNumber, Subtotal: subtotal, DeliveryFee: deliveryFee, Total: total, PaymentMethod: terms.Method}
+		receipt = CheckoutReceipt{ID: orderID, OrderNumber: orderNumber, InvoiceNumber: invoiceNumber, Subtotal: subtotal, Discount: coupon.Discount, DeliveryFee: deliveryFee, Total: total, PaymentMethod: terms.Method}
 		return nil
 	})
 	if err != nil {
@@ -482,7 +513,7 @@ func startOfDhakaDay(now time.Time) time.Time {
 	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, local.Location())
 }
 
-// checkoutRequestHash excludes proof and expected fee so accepted retries retain the original receipt after either changes.
+// checkoutRequestHash excludes proof, expected fee and expected discount so accepted retries retain the original receipt after either changes.
 func checkoutRequestHash(request CheckoutRequest) (string, error) {
 	// PrescriptionFileURL stays empty in the fingerprint so retries of orders accepted before it was removed still match.
 	payload := struct {
@@ -491,12 +522,15 @@ func checkoutRequestHash(request CheckoutRequest) (string, error) {
 		Items                                                                                                []CheckoutItem
 		// PaymentMethod is left out when empty so retries of orders placed before the choice existed still match.
 		PaymentMethod string `json:",omitempty"`
+		// CouponCode is left out when empty so orders placed before coupons existed keep their fingerprint.
+		CouponCode string `json:",omitempty"`
 	}{
 		CustomerName: request.CustomerName, CustomerPhone: request.CustomerPhone, CustomerEmail: request.CustomerEmail,
 		ShippingAddress: request.ShippingAddress, City: request.City, DeliveryNote: request.DeliveryNote,
 		// The field once meant "email given" (every order needed a code); keeping that meaning keeps old fingerprints
 		// valid, and a retry with an expired proof still matches its accepted order.
 		EmailVerified: request.CustomerEmail != "", Items: request.Items, PaymentMethod: request.PaymentMethod,
+		CouponCode: request.CouponCode,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {

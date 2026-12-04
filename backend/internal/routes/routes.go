@@ -9,6 +9,7 @@ import (
 	"bongkey/backend/internal/callbacks"
 	"bongkey/backend/internal/catalog"
 	"bongkey/backend/internal/config"
+	"bongkey/backend/internal/coupons"
 	"bongkey/backend/internal/customers"
 	"bongkey/backend/internal/dashboard"
 	"bongkey/backend/internal/database"
@@ -77,6 +78,8 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 		// Same shared limiter table as tracking, with its own "checkout-phone" and "checkout-ip" key kinds.
 		Limiter: auth.PostgresLoginLimiter{DB: database.DB},
 	}}
+	// Same shared limiter table as tracking, with its own "coupon-check-ip" key kind.
+	couponHandler := handlers.CouponHandler{Service: coupons.Service{Store: coupons.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, KeySecret: cfg.JWTSecret}}
 	deliverySettings := handlers.DeliverySettingsHandler{Service: delivery.Service{Store: delivery.PostgresRepository{DB: database.DB}}}
 	emailCodes := handlers.EmailOTPHandler{Service: emailotp.Service{
 		Store:    emailotp.PostgresStore{DB: database.DB},
@@ -122,6 +125,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	// OptionalCustomer never blocks checkout; it only lets a signed-in customer's order show in "My orders".
 	router.POST("/api/orders", middleware.OptionalCustomer(customerService), checkout.CreateOrder)
 	router.POST("/api/track", orderAccess.TrackOrder)
+	router.POST("/api/coupons/check", couponHandler.Check)
 	router.POST("/api/track/order-numbers", orderAccess.SendOrderNumbers)
 	router.POST("/api/callback-requests", callbackHandler.Create)
 	router.POST("/api/orders/:id/returns", returnsHandler.CreateFromOrderPage)
@@ -183,6 +187,10 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.GET("/orders/:id/items/:itemId/prescription", lensReview.Prescription)
 	admin.POST("/orders/:id/items/:itemId/prescription", lensReview.AttachPrescription)
 	admin.PUT("/delivery-settings", deliverySettings.Update)
+	admin.GET("/coupons", couponHandler.AdminList)
+	admin.POST("/coupons", couponHandler.Create)
+	admin.PUT("/coupons/:id", couponHandler.Update)
+	admin.DELETE("/coupons/:id", couponHandler.Delete)
 	admin.GET("/lens-packages", lensPackages.AdminListPackages)
 	admin.POST("/lens-packages", lensPackages.CreatePackage)
 	admin.PUT("/lens-packages/:id", lensPackages.UpdatePackage)

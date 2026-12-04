@@ -34,6 +34,8 @@ type orderRequest struct {
 	DeliveryNote        string             `json:"delivery_note"`
 	ExpectedDeliveryFee *int               `json:"expected_delivery_fee"`
 	PaymentMethod       string             `json:"payment_method"`
+	CouponCode          string             `json:"coupon_code"`
+	ExpectedDiscount    *int               `json:"expected_discount"`
 	Items               []orderItemRequest `json:"items"`
 	// Website is a hidden honeypot field people never see; FillMS is how long the form was open.
 	Website string `json:"website"`
@@ -123,6 +125,7 @@ func (h CheckoutHandler) CreateOrder(c *gin.Context) {
 		CustomerEmail: req.CustomerEmail, EmailProof: req.EmailProof, ShippingAddress: req.ShippingAddress,
 		City: req.City, DeliveryNote: req.DeliveryNote,
 		ExpectedDeliveryFee: req.ExpectedDeliveryFee, PaymentMethod: req.PaymentMethod, Items: items,
+		CouponCode: req.CouponCode, ExpectedDiscount: req.ExpectedDiscount,
 		ClientIP: c.ClientIP(), FastSubmit: fast,
 	})
 	if err != nil {
@@ -149,7 +152,14 @@ func (h CheckoutHandler) CreateOrder(c *gin.Context) {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "delivery settings unavailable"})
 		case errors.Is(err, orders.ErrDeliveryFeeChanged):
 			c.JSON(http.StatusConflict, gin.H{"error": "delivery charge changed; review the updated total and submit again"})
+		case errors.Is(err, orders.ErrCouponChanged):
+			c.JSON(http.StatusConflict, gin.H{"error": "your coupon discount changed; review the updated total and submit again", "coupon_changed": true})
 		default:
+			// A coupon that stopped working since "Apply" is a conflict with what the customer saw, whatever the reason.
+			if _, message, known := couponProblem(err); known {
+				c.JSON(http.StatusConflict, gin.H{"error": message, "coupon_changed": true})
+				return
+			}
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create order"})
 		}
 		return
@@ -159,7 +169,7 @@ func (h CheckoutHandler) CreateOrder(c *gin.Context) {
 		"invoice_number": receipt.InvoiceNumber,
 		"customer_name":  req.CustomerName, "customer_phone": req.CustomerPhone,
 		"shipping_address": req.ShippingAddress, "city": req.City,
-		"subtotal": receipt.Subtotal, "delivery_fee": receipt.DeliveryFee,
+		"subtotal": receipt.Subtotal, "discount": receipt.Discount, "delivery_fee": receipt.DeliveryFee,
 		"total": receipt.Total, "payment_method": receipt.PaymentMethod,
 		"order_status": "pending", "guest_access_token": receipt.GuestAccessToken,
 	})
