@@ -68,13 +68,12 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	paymentService := payments.Service{Store: payments.PostgresStore{DB: database.DB}, Notifier: notifier}
 	paymentHandler := handlers.PaymentHandler{Service: paymentService, Orders: orderAccess.Service}
 	checkout := handlers.CheckoutHandler{Service: orders.CheckoutService{
-		Store:               orders.PostgresCheckoutStore{DB: database.DB},
-		EmailProofSecret:    cfg.JWTSecret,
-		OrderTokenSecret:    cfg.JWTSecret,
-		DeliveryFeeProvider: delivery.Service{Store: delivery.PostgresRepository{DB: database.DB}},
-		Prescriptions:       prescriptions,
-		PaymentOptions:      paymentService,
-		Notifier:            notifier,
+		Store:            orders.PostgresCheckoutStore{DB: database.DB},
+		EmailProofSecret: cfg.JWTSecret,
+		OrderTokenSecret: cfg.JWTSecret,
+		Prescriptions:    prescriptions,
+		PaymentOptions:   paymentService,
+		Notifier:         notifier,
 		// Same shared limiter table as tracking, with its own "checkout-phone" and "checkout-ip" key kinds.
 		Limiter: auth.PostgresLoginLimiter{DB: database.DB},
 	}}

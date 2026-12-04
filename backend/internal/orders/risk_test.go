@@ -19,7 +19,7 @@ func frameRequest(key string) CheckoutRequest {
 // TestCheckoutPhoneRules saves the local form of a Bangladesh mobile number and refuses anything else.
 func TestCheckoutPhoneRules(t *testing.T) {
 	tx := &checkoutTxStub{products: map[int]ReservedProduct{1: {Name: "A", Price: 100}}, stock: map[int]int{1: 5}}
-	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: fixedDeliveryFee(80)}
+	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, OrderTokenSecret: testOrderTokenSecret}
 	if _, err := service.Place(context.Background(), frameRequest("checkout-phone-ok-0001")); err != nil || tx.request.CustomerPhone != "01712345678" {
 		t.Fatalf("valid phone refused or not normalized: %v %q", err, tx.request.CustomerPhone)
 	}
@@ -37,7 +37,7 @@ func TestCheckoutPhoneRules(t *testing.T) {
 func TestCheckoutLimits(t *testing.T) {
 	limiter := countingLimiter{}
 	tx := &checkoutTxStub{products: map[int]ReservedProduct{1: {Name: "A", Price: 100}}, stock: map[int]int{1: 100}}
-	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: fixedDeliveryFee(80), Limiter: limiter}
+	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, Limiter: limiter}
 	place := func(n int, phone string) error {
 		request := frameRequest("checkout-limit-" + phone + "-" + string(rune('a'+n)) + "-0001")
 		request.CustomerPhone, request.ClientIP = phone, "192.0.2.10"
@@ -94,7 +94,7 @@ func TestCheckoutSavesFlags(t *testing.T) {
 	tx := &checkoutTxStub{products: map[int]ReservedProduct{1: {Name: "A", Price: 100}}, stock: map[int]int{1: 5}, history: PhoneHistory{OrdersToday: 3}}
 	request := frameRequest("checkout-flags-0001")
 	request.FastSubmit = true
-	if _, err := (CheckoutService{Store: &checkoutStoreStub{tx: tx}, OrderTokenSecret: testOrderTokenSecret, DeliveryFeeProvider: fixedDeliveryFee(80)}).Place(context.Background(), request); err != nil {
+	if _, err := (CheckoutService{Store: &checkoutStoreStub{tx: tx}, OrderTokenSecret: testOrderTokenSecret}).Place(context.Background(), request); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(tx.flags, []string{FlagRepeatPhone, FlagFastSubmit}) {

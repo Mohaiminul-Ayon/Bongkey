@@ -5,8 +5,13 @@ import (
 	"database/sql"
 )
 
+// settingsQueryer lets delivery settings use either a pool or an existing transaction.
+type settingsQueryer interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
 // PostgresRepository stores the singleton delivery setting in PostgreSQL.
-type PostgresRepository struct{ DB *sql.DB }
+type PostgresRepository struct{ DB settingsQueryer }
 
 // Get loads the current global delivery charge.
 func (r PostgresRepository) Get(ctx context.Context) (Settings, error) {
