@@ -12,7 +12,8 @@ export function BagLine({ item, onNavigate }: { item: CartItem; onNavigate?: () 
   const { updateQuantity, removeItem } = useCart();
   const { product, lens, quantity } = item;
   // The server checks stock again at checkout; this only stops obviously impossible quantities.
-  const atStock = product.stockQuantity !== undefined && quantity >= product.stockQuantity;
+  // A lens code covers one pair, so its line stays at one.
+  const atStock = (product.stockQuantity !== undefined && quantity >= product.stockQuantity) || lens?.kind === "custom";
 
   return (
     <article className="grid grid-cols-[80px_minmax(0,1fr)] gap-4 py-4 sm:grid-cols-[104px_minmax(0,1fr)]">
@@ -25,7 +26,7 @@ export function BagLine({ item, onNavigate }: { item: CartItem; onNavigate?: () 
         <p className="text-[var(--muted)]">{[product.color, product.size].filter(Boolean).join(" · ")}</p>
         <p className="text-[var(--muted)]">
           {lensSummary(lens)}
-          {lens ? ` · ${lens.kind === "custom" ? "price confirmed by call" : `${formatPrice(lensPrice(lens))}${lensPriceKnown(lens) ? "" : " (confirmed after prescription check)"}`}` : ""}
+          {lens ? ` · ${formatPrice(lensPrice(lens))}${lensPriceKnown(lens) ? "" : " (confirmed after prescription check)"}` : ""}
         </p>
         {needsPrescription(lens) ? <p className="text-[#7b531c]">Upload your prescription at checkout.</p> : null}
         <div className="mt-2 flex items-center justify-between gap-3">

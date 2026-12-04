@@ -67,7 +67,8 @@ export type OrderItemPayload = {
   lens_power?: "no_power" | "with_power";
   sph_right?: number;
   sph_left?: number;
-  lens_request?: string;
+  /** lens_quote_code is the staff lens quote for a custom line; the server takes its lens and price. */
+  lens_quote_code?: string;
 };
 
 export type DeliverySettings = { delivery_fee: number; outside_dhaka_fee: number; districts: string[] };
@@ -421,6 +422,41 @@ export async function fetchCallbackRequests(status: "" | "open" | "done") {
 /** markCallbackDone records that staff called the shopper. */
 export async function markCallbackDone(id: number) {
   return adminRequest(`/api/admin/callback-requests/${id}/done`, { method: "POST" });
+}
+
+/** LensQuote is a customized lens and price staff agreed with one customer, saved as a one-time code.
+ * product_id 0 means any frame; used_by is the order number that used it ("" while unused). */
+export type LensQuote = {
+  id: number;
+  code: string;
+  phone: string;
+  product_id: number;
+  product_name: string;
+  description: string;
+  price: number;
+  expires_on: string;
+  active: boolean;
+  created_at: string;
+  used_by: string;
+};
+
+/** checkLensQuote shows the lens and price behind a code for one frame; checkout checks it again with the phone. */
+export async function checkLensQuote(code: string, productSlug: string) {
+  return request<{ code: string; description: string; price: number }>("/api/lens-quotes/check", { method: "POST", body: JSON.stringify({ code, product_slug: productSlug }), cache: "no-store" });
+}
+
+export async function fetchLensQuotes() {
+  return adminRequest<LensQuote[]>("/api/admin/lens-quotes", { cache: "no-store" });
+}
+
+/** createLensQuote saves a quote; the server generates its code. product_slug "" means any frame, expires_on "" means 7 days. */
+export async function createLensQuote(input: { phone: string; product_slug: string; description: string; price: number; expires_on: string }) {
+  return adminRequest<LensQuote>("/api/admin/lens-quotes", { method: "POST", body: JSON.stringify(input) });
+}
+
+/** switchOffLensQuote stops a code from being used; an order already placed with it is unchanged. */
+export async function switchOffLensQuote(id: number) {
+  await adminRequest<void>(`/api/admin/lens-quotes/${id}/off`, { method: "POST" });
 }
 
 /** fetchPaymentOptions tells checkout whether bKash can be offered. */

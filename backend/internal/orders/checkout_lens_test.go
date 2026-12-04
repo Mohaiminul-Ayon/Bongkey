@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"bongkey/backend/internal/lensquotes"
 )
 
 type prescriptionSaverStub struct {
@@ -35,6 +37,7 @@ func lensCheckout(t *testing.T, item CheckoutItem) (*checkoutTxStub, *prescripti
 			7: {Name: "Blue-cut", Price: 2500, MaxPower: 600},
 			8: {Name: "Power tint", Price: 3000, MaxPower: 400, PrescriptionRequired: true},
 		},
+		quotes: map[string]QuotedLens{"LQ23456789": {ID: 3, Description: "-16 both eyes, thin lens", Price: 4200}},
 	}
 	saver := &prescriptionSaverStub{}
 	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret, Prescriptions: saver}
@@ -60,7 +63,7 @@ func TestCheckoutPricesLensLines(t *testing.T) {
 		"power within limit": {CheckoutItem{ProductID: 1, Quantity: 1, LensKind: LensKindPackage, LensPackageID: 7, LensPower: LensWithPower, SPHRight: power(-575), SPHLeft: power(600), Prescription: file}, 2500, true, "pending", "Blue-cut · with power", 1},
 		"power above limit":  {CheckoutItem{ProductID: 1, Quantity: 1, LensKind: LensKindPackage, LensPackageID: 7, LensPower: LensWithPower, SPHRight: power(-1600), SPHLeft: power(-200), Prescription: file}, 2500, false, "pending", "Blue-cut · with power", 1},
 		"power not sure":     {CheckoutItem{ProductID: 1, Quantity: 1, LensKind: LensKindPackage, LensPackageID: 7, LensPower: LensWithPower, SPHLeft: power(-200), Prescription: file}, 2500, false, "pending", "Blue-cut · with power", 1},
-		"custom lens":        {CheckoutItem{ProductID: 1, Quantity: 1, LensKind: LensKindCustom, LensRequest: "  -16 both eyes, thin lens  "}, 0, false, "pending", "Custom lens · price confirmed by call", 0},
+		"custom lens quote":  {CheckoutItem{ProductID: 1, Quantity: 1, LensKind: LensKindCustom, LensQuoteCode: " lq23456789 "}, 4200, true, "accepted", "Custom lens · quote LQ23456789", 0},
 	} {
 		tx, saver, receipt, err := lensCheckout(t, tc.item)
 		if err != nil {
@@ -73,8 +76,8 @@ func TestCheckoutPricesLensLines(t *testing.T) {
 		if line.LineTotal != 1000+tc.lensPrice || receipt.Total != 1000+tc.lensPrice+80 || len(saver.saved) != tc.savedFiles {
 			t.Fatalf("%s: total=%d line=%d files=%d", name, receipt.Total, line.LineTotal, len(saver.saved))
 		}
-		if tc.item.LensKind == LensKindCustom && line.LensRequest != "-16 both eyes, thin lens" {
-			t.Fatalf("%s: custom request stored as %q", name, line.LensRequest)
+		if tc.item.LensKind == LensKindCustom && (line.LensRequest != "-16 both eyes, thin lens" || line.LensQuoteID != 3 || tx.quotePhone != "01712345678") {
+			t.Fatalf("%s: quote stored as %+v, phone checked %q", name, line, tx.quotePhone)
 		}
 		if tx.paymentMethod != "advance" || tx.paymentStatus != "advance_due" || receipt.PaymentMethod != "advance" {
 			t.Fatalf("%s: lens order must ask for an advance, got %s/%s", name, tx.paymentMethod, tx.paymentStatus)
@@ -102,11 +105,12 @@ func TestCheckoutRejectsBadLensRequests(t *testing.T) {
 		"missing power choice":      {ProductID: 1, Quantity: 1, LensKind: LensKindPackage, LensPackageID: 7},
 		"unknown lens kind":         {ProductID: 1, Quantity: 1, LensKind: "free"},
 		"file on a frame-only line": {ProductID: 1, Quantity: 1, Prescription: file},
-		"custom with a package":     {ProductID: 1, Quantity: 1, LensKind: LensKindCustom, LensPackageID: 7, LensRequest: "thin"},
-		"custom without a request":  {ProductID: 1, Quantity: 1, LensKind: LensKindCustom, LensRequest: "   "},
-		"custom request too long":   {ProductID: 1, Quantity: 1, LensKind: LensKindCustom, LensRequest: strings.Repeat("x", 501)},
-		"request on a package line": {ProductID: 1, Quantity: 1, LensKind: LensKindPackage, LensPackageID: 7, LensPower: LensNoPower, LensRequest: "thin"},
-		"request on a frame line":   {ProductID: 1, Quantity: 1, LensRequest: "thin"},
+		"custom with a package":     {ProductID: 1, Quantity: 1, LensKind: LensKindCustom, LensPackageID: 7, LensQuoteCode: "LQ23456789"},
+		"custom without a code":     {ProductID: 1, Quantity: 1, LensKind: LensKindCustom, LensQuoteCode: "  "},
+		"two pairs on one quote":    {ProductID: 1, Quantity: 2, LensKind: LensKindCustom, LensQuoteCode: "LQ23456789"},
+		"quote with a file":         {ProductID: 1, Quantity: 1, LensKind: LensKindCustom, LensQuoteCode: "LQ23456789", Prescription: file},
+		"code on a package line":    {ProductID: 1, Quantity: 1, LensKind: LensKindPackage, LensPackageID: 7, LensPower: LensNoPower, LensQuoteCode: "LQ23456789"},
+		"code on a frame line":      {ProductID: 1, Quantity: 1, LensQuoteCode: "LQ23456789"},
 		"client-written lens label": {ProductID: 1, Quantity: 1, LensKind: LensKindPackage, LensPackageID: 7, LensPower: LensNoPower, LensOption: "Free lens"},
 	} {
 		tx, saver, _, err := lensCheckout(t, item)
@@ -254,5 +258,47 @@ func TestCheckoutHashKeepsPaymentChoice(t *testing.T) {
 	b, _ := checkoutRequestHash(withBkash)
 	if a == b {
 		t.Fatal("payment choice is missing from the retry fingerprint")
+	}
+}
+
+// TestCheckoutLensQuoteRules refuses a quote the store rejects or a code used twice, and keeps quoted lens prices
+// out of the coupon's base, because a quote is already a special price.
+func TestCheckoutLensQuoteRules(t *testing.T) {
+	quote := CheckoutItem{ProductID: 1, Quantity: 1, LensKind: LensKindCustom, LensQuoteCode: "LQ23456789"}
+	for _, quoteErr := range []error{lensquotes.ErrUsed, lensquotes.ErrWrongPhone, lensquotes.ErrExpired, lensquotes.ErrWrongFrame} {
+		tx := &checkoutTxStub{products: map[int]ReservedProduct{1: {Name: "Frame", Price: 1000}}, stock: map[int]int{1: 5}, quoteErr: quoteErr}
+		service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret}
+		_, err := service.Place(context.Background(), verifiedCheckoutRequest(t, CheckoutRequest{
+			IdempotencyKey: "checkout-quote-test-0001", CustomerName: "QA", CustomerPhone: "01712345678", ShippingAddress: "Local", City: "Dhaka",
+			Items: []CheckoutItem{quote},
+		}))
+		if !errors.Is(err, quoteErr) || tx.orderSaved {
+			t.Fatalf("quote error %v: got %v, saved=%v", quoteErr, err, tx.orderSaved)
+		}
+	}
+
+	tx := &checkoutTxStub{products: map[int]ReservedProduct{1: {Name: "Frame", Price: 1000}, 2: {Name: "Other", Price: 1500}}, stock: map[int]int{1: 5, 2: 5},
+		quotes: map[string]QuotedLens{"LQ23456789": {ID: 3, Description: "thin -16", Price: 4200}}}
+	service := CheckoutService{Store: &checkoutStoreStub{tx: tx}, EmailProofSecret: testEmailProofSecret, OrderTokenSecret: testOrderTokenSecret}
+	request := func(key string, items ...CheckoutItem) CheckoutRequest {
+		return verifiedCheckoutRequest(t, CheckoutRequest{IdempotencyKey: key, CustomerName: "QA", CustomerPhone: "01712345678", ShippingAddress: "Local", City: "Dhaka", Items: items})
+	}
+	second := quote
+	second.ProductID, second.LensQuoteCode = 2, "lq-2345-6789"
+	if _, err := service.Place(context.Background(), request("checkout-quote-test-0002", quote, second)); !errors.Is(err, ErrInvalidCheckout) || len(tx.reservedIDs) != 0 {
+		t.Fatalf("one code on two lines: %v", err)
+	}
+
+	tx.coupon = AppliedCoupon{ID: 9, Code: "EID10", Discount: 100}
+	discount := 100
+	withCoupon := request("checkout-quote-test-0003", quote, CheckoutItem{ProductID: 2, Quantity: 1})
+	withCoupon.CouponCode, withCoupon.ExpectedDiscount = "EID10", &discount
+	receipt, err := service.Place(context.Background(), withCoupon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Frames 1000 + 1500 count for the coupon; the 4200 quoted lens does not.
+	if tx.couponSubtotal != 2500 || receipt.Subtotal != 6700 || receipt.Total != 6700-100+80 {
+		t.Fatalf("coupon base=%d subtotal=%d total=%d", tx.couponSubtotal, receipt.Subtotal, receipt.Total)
 	}
 }

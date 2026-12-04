@@ -9,6 +9,7 @@ import (
 
 	"bongkey/backend/internal/coupons"
 	"bongkey/backend/internal/delivery"
+	"bongkey/backend/internal/lensquotes"
 
 	"github.com/lib/pq"
 )
@@ -80,6 +81,15 @@ func (p postgresCheckoutTx) Coupon(ctx context.Context, code, phone string, subt
 	return AppliedCoupon{ID: coupon.ID, Code: coupon.Code, Discount: discount}, nil
 }
 
+// LensQuote checks the quote on the checkout connection; its row stays locked until commit or rollback.
+func (p postgresCheckoutTx) LensQuote(ctx context.Context, code, phone string, productID int) (QuotedLens, error) {
+	quote, err := lensquotes.ForCheckout(ctx, lensquotes.PostgresRepository{DB: p.Tx}, code, phone, productID, time.Now())
+	if err != nil {
+		return QuotedLens{}, err
+	}
+	return QuotedLens{ID: quote.ID, Description: quote.Description, Price: quote.Price}, nil
+}
+
 // ReserveProduct atomically rejects an inactive or insufficiently stocked product.
 func (p postgresCheckoutTx) ReserveProduct(ctx context.Context, id, quantity int) (ReservedProduct, error) {
 	var product ReservedProduct
@@ -146,11 +156,11 @@ func (p postgresCheckoutTx) InsertItem(ctx context.Context, orderID int, item Ch
 	_, err := p.Tx.ExecContext(ctx, `
 		INSERT INTO order_items (order_id, product_id, product_name, sku, lens_option, quantity, unit_price, total_price,
 			lens_kind, lens_package_id, lens_name, lens_power, sph_right, sph_left, lens_price, lens_price_final,
-			prescription_file, prescription_status, lens_request)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+			prescription_file, prescription_status, lens_request, lens_quote_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, NULLIF($20::bigint, 0))
 	`, orderID, item.ProductID, product.Name, product.SKU, item.LensOption, item.Quantity, product.Price, line.LineTotal,
 		kind, packageID, line.LensName, item.LensPower, item.SPHRight, item.SPHLeft, line.LensPrice, line.LensPriceFinal,
-		line.PrescriptionFile, line.PrescriptionStatus, line.LensRequest)
+		line.PrescriptionFile, line.PrescriptionStatus, line.LensRequest, line.LensQuoteID)
 	return err
 }
 

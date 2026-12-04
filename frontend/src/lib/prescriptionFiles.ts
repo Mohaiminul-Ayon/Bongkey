@@ -10,7 +10,7 @@ const files = new Map<string, File>();
 
 /** lineKey names a bag line the way the cart merges lines: same frame, lens type, power and both SPH values. */
 function lineKey(slug: string, lens: CartLens) {
-  return lens.kind === "package" ? [slug, lens.packageId, lens.power, lens.sphRight, lens.sphLeft].join("|") : `${slug}|custom|${lens.request}`;
+  return lens.kind === "package" ? [slug, lens.packageId, lens.power, lens.sphRight, lens.sphLeft].join("|") : `${slug}|custom|${lens.code}`;
 }
 
 /** prescriptionProblem returns why a picked file cannot be used, or "" when it can. */
