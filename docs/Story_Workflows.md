@@ -1057,6 +1057,25 @@ Each entry is written in the same transaction as the change, so a failed or roll
 
 **Evidence (2026-12-05):** `gofmt`, `go vet ./...` and `go test ./...` passed. Unit tests cover the Bangladesh day and month start just after midnight and the average rounding. With `RUN_LOCAL_DB_QA=1`, `TestTotalsPostgres` added a delivered order with a coupon and a refund, a paid pending order and a cancelled order, and checked every number moved by the right amount in all three periods. The route is in the 401 table. Live against local PostgreSQL: 401 without login and all zeros with it, which is correct because the only December order was cancelled. Frontend `tsc` and `npm run build` passed. In Chrome the table showed the browser test order (1 order, ৳5,390 sales, ৳80 delivery, ৳5,470 to collect) in all three columns; the notes were nearly invisible in dark mode and now use the theme's muted colour.
 
+## BEST-01 — Best sellers on the dashboard
+
+**Status:** Built 2026-12-05 on `feat/best-sellers`.
+
+**Owner decisions (2026-12-05):** 1a, the same orders as TOTALS-01 (non-cancelled, placed in the period); 2a, colour options merge under their main frame, with the best colour shown; 3a, top 5 frames and top 5 lens packages for the last 30 days and this month, as two tabs; 4a, pairs sold and money, sorted by pairs. Lens codes are one row ("Customized lenses"), frame-only pairs get their own line, and the money is the frame or lens part of the lines before order coupons.
+
+**Request:** `GET /api/admin/best-sellers` with the owner's bearer token.
+
+1. The [dashboard](../frontend/src/app/admin/dashboard/page.tsx) calls [fetchBestSellers](../frontend/src/lib/api.ts:152) when it opens, and [BestSellerLists](../frontend/src/app/admin/dashboard/page.tsx:149) shows the period picked in the tabs (no second request).
+2. The route sits in the admin group ([routes.go:189](../backend/internal/routes/routes.go:189)), so `AdminAuth` runs first and answers 401 without a valid owner token.
+3. [BestSellersHandler.BestSellers](../backend/internal/handlers/todo_handler.go:59) passes the request context and `time.Now()` to [Reader.BestSellers](../backend/internal/dashboard/bestsellers.go:65). It uses `periodStarts` from TOTALS-01: the last 30 days start at midnight 29 days before today, Bangladesh time.
+4. For each period, [frameRows](../backend/internal/dashboard/bestsellers.go:88) sums pairs and `unit_price × quantity` per colour option. A colour option is grouped under `COALESCE(parent_product_id, id)`, and a deleted product keeps its saved name. [lensRows](../backend/internal/dashboard/bestsellers.go:114) sums pairs and `lens_price × quantity` per lens choice, using the package's current name.
+5. [topFrames](../backend/internal/dashboard/bestsellers.go:139) merges the colours, picks the best colour, sorts by pairs, then money, then name, and keeps 5. [summarizeLenses](../backend/internal/dashboard/bestsellers.go:179) keeps the top 5 packages and sets lens codes and frame-only pairs apart.
+6. The answer is 200 with `last_30_days` and `this_month`. Nothing is written.
+
+**Failure paths:** without login, `AdminAuth` returns 401. A database error returns 500 "could not load the best sellers", and the section shows "–".
+
+**Evidence (2026-12-05):** `go vet ./...` and `go test ./...` passed, and changed Go files were gofmt-checked with LF endings. Unit tests cover merging colours, a deleted frame, the best colour, stable tie order, top 5 only, lens codes and frame-only pairs set apart, and package order. With `RUN_LOCAL_DB_QA=1`, `TestBestSellerRowsPostgres` added a colour option bought frame-only and its main frame bought with a package, plus a cancelled copy, and checked the counts (3 pairs and ৳3,500 under the main frame, 1 package pair at ৳2,000, 2 frame-only pairs). The route is in the 401 table. Live API: 401 without login, real November orders with it. Frontend `tsc` and `npm run build` passed. In Chrome (2026-12-05) the section showed the last 30 days (Eid Edit Gold and Chattogram Metal 2 pairs each, Minimal Grey 1; two packages; 3 frame-only pairs), the This month tab correctly showed nothing sold, and "1 pairs" was fixed to "1 pair".
+
 ## Stories without a completed request flow
 
 - `BASE-01` is still open: documentation/test-baseline reconciliation and owner-led CI practice have no single completed customer request to trace yet. The baseline code paths above are observed implementation, not a claim that `BASE-01` is Done.

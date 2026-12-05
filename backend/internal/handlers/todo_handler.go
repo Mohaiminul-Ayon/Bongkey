@@ -46,3 +46,22 @@ func (h TotalsHandler) Totals(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, totals)
 }
+
+// bestSellersReader is the top-sellers query used by BestSellersHandler.
+type bestSellersReader interface {
+	BestSellers(ctx context.Context, now time.Time) (dashboard.BestSellerPeriods, error)
+}
+
+// BestSellersHandler gives staff the top frames and lens packages for the dashboard; routes put it behind AdminAuth.
+type BestSellersHandler struct{ Reader bestSellersReader }
+
+// BestSellers returns the last 30 days' and this month's top frames and lens packages.
+func (h BestSellersHandler) BestSellers(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	best, err := h.Reader.BestSellers(c.Request.Context(), time.Now())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the best sellers"})
+		return
+	}
+	c.JSON(http.StatusOK, best)
+}
