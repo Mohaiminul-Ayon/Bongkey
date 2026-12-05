@@ -139,6 +139,20 @@ export async function fetchAdminTotals() {
   return adminRequest<{ today: AdminTotals; last_7_days: AdminTotals; this_month: AdminTotals }>("/api/admin/totals", { cache: "no-store" });
 }
 
+/** BestSellers is the top frames (colour options merged) and lens packages of one period; money is the frame or
+ * lens part of the lines, before order coupons. */
+export type BestSellers = {
+  frames: { name: string; pairs: number; sales: number; colours: number; top_colour: string; top_colour_pairs: number }[];
+  lenses: { name: string; pairs: number; sales: number }[];
+  custom_lenses: { name: string; pairs: number; sales: number };
+  frame_only_pairs: number;
+};
+
+/** fetchBestSellers reads the last 30 days' and this month's best sellers. */
+export async function fetchBestSellers() {
+  return adminRequest<{ last_30_days: BestSellers; this_month: BestSellers }>("/api/admin/best-sellers", { cache: "no-store" });
+}
+
 /** saveOrderNote replaces the team's private note on an order; an empty note clears it. */
 export async function saveOrderNote(id: number, note: string) {
   return adminRequest(`/api/admin/orders/${id}/note`, { method: "PUT", body: JSON.stringify({ note }) });
