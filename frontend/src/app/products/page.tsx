@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { fetchProducts, type CatalogFilter } from "@/lib/api";
+import { fetchFrameShapes, fetchProducts, type CatalogFilter, type FrameShape } from "@/lib/api";
 import { formatPrice, type Product } from "@/lib/products";
 
 const frameTypes = [
@@ -50,12 +50,14 @@ function Catalog() {
   const searchParams = useSearchParams();
   const type = searchParams.get("type") ?? "";
   const current = frameTypes.find((item) => item.key === type) ?? frameTypes[0];
+  const shapeKey = searchParams.get("shape") ?? "";
   const minPrice = wholeTaka(searchParams.get("min"));
   const maxPrice = wholeTaka(searchParams.get("max"));
   const sortParam = searchParams.get("sort");
   const sort = sortParam === "price_asc" || sortParam === "price_desc" ? sortParam : undefined;
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [shapes, setShapes] = useState<FrameShape[]>([]);
   const [error, setError] = useState("");
   // topPrice is read once from the whole catalog, so the scale does not shrink as the list filters; a shared
   // link with a higher max still fits.
@@ -66,6 +68,7 @@ function Catalog() {
 
   useEffect(() => {
     fetchProducts().then((items) => setTopPrice(Math.max(0, ...items.map((item) => item.price)))).catch(() => setTopPrice(0));
+    fetchFrameShapes().then(setShapes).catch(() => setShapes([]));
   }, []);
 
   // Keep the handles in step when the URL changes from outside the slider (header links, back button, reset).
@@ -102,7 +105,9 @@ function Catalog() {
     go({ min: undefined, max: undefined, sort: undefined });
   }
 
-  const shown = products.filter((product) => matchesType(product, current.key));
+  const ofType = products.filter((product) => matchesType(product, current.key));
+  const shape = shapes.find((item) => item.key === shapeKey);
+  const shown = shape ? ofType.filter((product) => product.shapes?.includes(shape.key)) : ofType;
   const filtered = Boolean(minPrice || maxPrice || sort);
   const typeHref = (key: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -116,7 +121,7 @@ function Catalog() {
     <section className="catalog-page">
       <div className="catalog-intro">
         <p className="kicker">Shop</p>
-        <h1 className="display">{current.title}</h1>
+        <h1 className="display">{shape ? `${shape.name} ${current.key || "frames"}` : current.title}</h1>
         <p>Every frame lists its size, material and price up front. Pay cash when it arrives.</p>
       </div>
       <div className="catalog-toolbar">
@@ -125,7 +130,7 @@ function Catalog() {
             <Link key={item.key} aria-current={item.key === current.key ? "page" : undefined} className="filter-chip" href={typeHref(item.key)}>{item.label}</Link>
           ))}
         </nav>
-        <span className="catalog-count">{shown.length} frames</span>
+        <span className="catalog-count">{shown.length} {shown.length === 1 ? "frame" : "frames"}</span>
       </div>
 
       <div className="catalog-filters">
@@ -140,6 +145,21 @@ function Catalog() {
           )}
           {filtered ? <button className="price-reset" type="button" onClick={resetFilters}>Reset filters</button> : null}
         </div>
+        <div className="catalog-selects">
+        {shapes.length > 0 ? (
+          <div className="sort-select">
+            <span aria-hidden="true">Shape</span>
+            <Select value={shape?.key ?? "all"} onValueChange={(value) => go({ shape: value === "all" ? undefined : value })}>
+              <SelectTrigger aria-label="Shape" className="w-[200px] rounded-[2px] bg-[var(--surface)] text-sm font-normal text-foreground normal-case tracking-normal shadow-none data-[size=default]:h-[41px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper" align="start" className="rounded-[2px]">
+                <SelectItem value="all" className="rounded-[2px] py-2">All shapes</SelectItem>
+                {shapes.map((item) => <SelectItem key={item.key} value={item.key} className="rounded-[2px] py-2">{item.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
         <div className="sort-select">
           <span aria-hidden="true">Sort by</span>
           <Select value={sort ?? "newest"} onValueChange={(value) => go({ sort: value === "newest" ? undefined : value })}>
@@ -151,6 +171,7 @@ function Catalog() {
             </SelectContent>
           </Select>
         </div>
+        </div>
       </div>
 
       {error ? <p role="alert" className="empty-note">{error}</p> : null}
@@ -158,7 +179,7 @@ function Catalog() {
         <div className="empty-note">
           {minPrice || maxPrice
             ? `No ${current.key || "frames"} between ${formatPrice(minPrice ?? 0)} and ${maxPrice ? formatPrice(maxPrice) : "any price"}.`
-            : "No frames of this type yet."}
+            : shape ? `No ${shape.name.toLowerCase()} ${current.key || "frames"} yet.` : "No frames of this type yet."}
           {filtered ? <> <button className="price-reset" type="button" onClick={resetFilters}>Reset filters</button></> : null}
         </div>
       ) : null}

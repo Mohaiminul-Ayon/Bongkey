@@ -33,6 +33,7 @@ export type ApiProduct = {
   image_url: string;
   try_on_image_url: string;
   gallery_urls?: string[];
+  shapes?: string[];
   low_stock_threshold?: number;
   is_featured: boolean;
   is_active: boolean;
@@ -151,6 +152,30 @@ export type BestSellers = {
 /** fetchBestSellers reads the last 30 days' and this month's best sellers. */
 export async function fetchBestSellers() {
   return adminRequest<{ last_30_days: BestSellers; this_month: BestSellers }>("/api/admin/best-sellers", { cache: "no-store" });
+}
+
+/** FrameShape is one shape tile with its Eyeglasses-tab picture (image_url) and Sunglasses-tab picture
+ * (sunglass_image_url), set independently; "" means the site's drawing. */
+export type FrameShape = { key: string; name: string; image_url: string; sunglass_image_url: string };
+
+/** ShapeKind is the home page tab a shape picture belongs to. */
+export type ShapeKind = "eyeglasses" | "sunglasses";
+
+/** fetchFrameShapes reads the eight shapes in display order with their pictures. */
+export async function fetchFrameShapes() {
+  return request<FrameShape[]>("/api/frame-shapes");
+}
+
+/** shapePicture is the shape's own picture for a tab, or the site's drawing in /public/shapes. The two tabs are
+ * independent: a missing sunglasses picture never borrows the eyeglasses one. */
+export function shapePicture(shape: FrameShape, kind: ShapeKind = "eyeglasses") {
+  const own = kind === "sunglasses" ? shape.sunglass_image_url : shape.image_url;
+  return own ? assetUrl(own) : `/shapes/${shape.key}.svg`;
+}
+
+/** setFrameShapeImage saves one of a shape's pictures (an uploaded product image path); "" goes back to the drawing. */
+export async function setFrameShapeImage(key: string, kind: ShapeKind, imageUrl: string) {
+  return adminRequest(`/api/admin/frame-shapes/${key}`, { method: "PUT", body: JSON.stringify({ kind, image_url: imageUrl }) });
 }
 
 /** saveOrderNote replaces the team's private note on an order; an empty note clears it. */
@@ -880,6 +905,7 @@ export function toProduct(product: ApiProduct): Product {
     imageUrl: product.image_url,
     tryOnImageUrl: product.try_on_image_url,
     galleryUrls: product.gallery_urls ?? [],
+    shapes: product.shapes ?? [],
     lowStockThreshold: product.low_stock_threshold ?? 0,
     isFeatured: product.is_featured,
     isActive: product.is_active,

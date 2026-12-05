@@ -28,6 +28,8 @@ export type Product = {
   tryOnImageUrl?: string;
   /** galleryUrls are extra photos shown after imageUrl on the product page, in order. */
   galleryUrls?: string[];
+  /** shapes are the frame's shape keys (Round, Oval…); one frame can have several. */
+  shapes?: string[];
   /** lowStockThreshold is the owner's alert level; 0 means no alert. */
   lowStockThreshold?: number;
   isFeatured?: boolean;

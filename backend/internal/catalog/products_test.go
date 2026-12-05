@@ -27,6 +27,8 @@ func TestProductServiceRejectsInvalidEdits(t *testing.T) {
 		{"gallery path escape", 0, ProductInput{CategoryID: 1, Name: "Frame", Price: 100, GalleryURLs: []string{"/uploads/products/../try-on/a.png"}}, ErrInvalidGallery},
 		{"empty gallery entry", 0, ProductInput{CategoryID: 1, Name: "Frame", Price: 100, GalleryURLs: []string{" "}}, ErrInvalidGallery},
 		{"six uploaded photos reach storage", 0, ProductInput{CategoryID: 1, Name: "Frame", Price: 100, GalleryURLs: []string{"/uploads/products/1.jpg", "/uploads/products/2.jpg", "/uploads/products/3.jpg", "/uploads/products/4.jpg", "/uploads/products/5.jpg", "/uploads/products/6.jpg"}}, ErrUnavailable},
+		{"unknown shape", 0, ProductInput{CategoryID: 1, Name: "Frame", Price: 100, Shapes: []string{"round", "heart"}}, ErrInvalidShape},
+		{"two shapes reach storage", 0, ProductInput{CategoryID: 1, Name: "Frame", Price: 100, Shapes: []string{"oval", "round"}}, ErrUnavailable},
 		{"valid edit reaches storage", 7, base, ErrUnavailable},
 	} {
 		t.Run(test.name, func(t *testing.T) {

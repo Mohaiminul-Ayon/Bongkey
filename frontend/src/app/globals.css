@@ -212,6 +212,25 @@ html[data-theme="dark"] main a.underline { color: var(--link); }
 .shelf-tabs button:hover { color: var(--foreground); }
 .shelf-tabs button[aria-pressed="true"] { border-color: var(--foreground); color: var(--foreground); font-weight: 600; }
 .shelf-foot { display: flex; justify-content: center; margin-top: 48px; }
+/* Shop by shape: tabs reuse the shelf look; tiles keep a light card in both themes so the dark line drawings show. */
+.shape-tabs { display: flex; gap: 28px; margin-top: 20px; border-bottom: 1px solid var(--border); }
+.shape-tabs button { margin-bottom: -1px; padding: 8px 0; border-bottom: 2px solid transparent; color: var(--muted); font-size: 17px; }
+.shape-tabs button:hover { color: var(--foreground); }
+.shape-tabs button[aria-pressed="true"] { border-color: var(--foreground); color: var(--foreground); font-weight: 600; }
+.shape-row { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(140px, 14vw, 200px); justify-content: start; gap: 16px; margin: 32px 0 0; padding: 0 0 8px; overflow-x: auto; scroll-snap-type: x mandatory; list-style: none; }
+/* The arrows scroll for mouse users, so the bar itself is hidden; swipe and trackpad still work. */
+.shape-row { scrollbar-width: none; }
+.shape-row::-webkit-scrollbar { display: none; }
+.shape-row li { scroll-snap-align: start; }
+.shape-tile { display: grid; gap: 12px; color: var(--foreground); }
+.shape-tile-image { display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; background: #f4f1ea; }
+.shape-tile-image img { width: 100%; height: 100%; object-fit: cover; transition: transform .3s; }
+.shape-tile-image img[src$=".svg"] { width: 78%; height: auto; object-fit: contain; }
+.shape-tile:hover .shape-tile-image img { transform: scale(1.04); }
+.shape-tile-name { font-size: 12px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
+.shape-arrows { display: flex; justify-content: flex-end; gap: 16px; margin-top: 12px; }
+.shape-arrows button { color: var(--muted); font-size: 20px; }
+.shape-arrows button:hover { color: var(--foreground); }
 .home-story { display: grid; grid-template-columns: 1.1fr .9fr; align-items: center; background: var(--surface-raised); }
 .home-story-media { position: relative; min-height: 560px; overflow: hidden; background: var(--surface-raised); }
 .home-story-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -271,6 +290,7 @@ html[data-theme="dark"] main a.underline { color: var(--link); }
 .filter-chips .filter-chip[aria-current="page"] { border-color: var(--foreground); color: var(--foreground); font-weight: 600; }
 .catalog-count { color: var(--muted); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
 .catalog-filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin: 0 0 36px; }
+.catalog-selects { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
 /* The price slider takes the width a pair of boxes used to; the range it shows sits above the track. */
 .price-filter { display: grid; gap: 14px; width: min(100%, 340px); }
 .price-filter-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }

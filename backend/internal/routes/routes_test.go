@@ -122,6 +122,7 @@ func TestPaymentReviewRoutesRequireAdmin(t *testing.T) {
 		{http.MethodPut, "/api/admin/orders/1/note", http.StatusUnauthorized},
 		{http.MethodGet, "/api/admin/todo", http.StatusUnauthorized},
 		{http.MethodGet, "/api/admin/totals", http.StatusUnauthorized},
+		{http.MethodPut, "/api/admin/frame-shapes/round", http.StatusUnauthorized},
 		{http.MethodGet, "/api/admin/best-sellers", http.StatusUnauthorized},
 		{http.MethodGet, "/api/admin/stock/low", http.StatusUnauthorized},
 		{http.MethodGet, "/api/admin/products/1/stock-history", http.StatusUnauthorized},

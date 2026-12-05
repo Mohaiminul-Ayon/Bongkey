@@ -33,6 +33,7 @@ type productRequest struct {
 	ImageURL              string   `json:"image_url"`
 	TryOnImageURL         string   `json:"try_on_image_url"`
 	GalleryURLs           []string `json:"gallery_urls"`
+	Shapes                []string `json:"shapes"`
 	IsFeatured            bool     `json:"is_featured"`
 	IsActive              bool     `json:"is_active"`
 }
@@ -168,7 +169,7 @@ func (h ProductHandler) saveProduct(c *gin.Context, id int) {
 		BrandTier: req.BrandTier, FrameType: req.FrameType, Gender: req.Gender,
 		Material: req.Material, Color: req.Color, Size: req.Size,
 		LensWidth: req.LensWidth, BridgeWidth: req.BridgeWidth, TempleLength: req.TempleLength,
-		ImageURL: req.ImageURL, TryOnImageURL: req.TryOnImageURL, GalleryURLs: req.GalleryURLs,
+		ImageURL: req.ImageURL, TryOnImageURL: req.TryOnImageURL, GalleryURLs: req.GalleryURLs, Shapes: req.Shapes,
 		IsFeatured: req.IsFeatured, IsActive: req.IsActive,
 	})
 	if err != nil {
@@ -249,6 +250,8 @@ func productError(c *gin.Context, err error, fallback string) {
 		c.JSON(http.StatusConflict, gin.H{"error": "SKU or color/size is already in use"})
 	case errors.Is(err, catalog.ErrInvalidGallery):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "add up to 6 extra photos, uploaded here"})
+	case errors.Is(err, catalog.ErrInvalidShape):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "choose shapes from the list"})
 	case errors.Is(err, catalog.ErrHasVariants):
 		c.JSON(http.StatusConflict, gin.H{"error": "remove variants before deleting this product"})
 	default:

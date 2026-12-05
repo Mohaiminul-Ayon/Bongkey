@@ -39,6 +39,7 @@ type ProductInput struct {
 	LensWidth, BridgeWidth, TempleLength       string
 	ImageURL, TryOnImageURL                    string
 	GalleryURLs                                []string
+	Shapes                                     []string
 	IsFeatured, IsActive                       bool
 }
 
@@ -150,6 +151,9 @@ func (s ProductService) Save(ctx context.Context, id int, input ProductInput) (m
 		return models.Product{}, err
 	}
 	input.GalleryURLs = gallery
+	if input.Shapes, err = cleanShapes(input.Shapes); err != nil {
+		return models.Product{}, err
+	}
 	if input.Slug == "" {
 		input.Slug = Slugify(input.Name)
 	}

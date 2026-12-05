@@ -98,6 +98,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	stock := handlers.StockHandler{Service: catalog.StockService{Store: catalog.PostgresProductRepository{DB: database.DB}}}
 	lensPackages := handlers.LensHandler{Service: lens.Service{Repository: lens.PostgresRepository{DB: database.DB}}}
 	categories := handlers.CategoryHandler{Service: catalog.CategoryService{Repository: catalog.PostgresCategoryRepository{DB: database.DB}}}
+	shapes := handlers.ShapeHandler{Service: catalog.ShapeService{Store: catalog.PostgresShapeStore{DB: database.DB}}}
 	customerService := customers.Service{
 		Store: customers.PostgresStore{DB: database.DB},
 		// shortcut: shares the login limiter's table (HMAC keys with their own "customer-link" kind); split it if limits need separate tuning.
@@ -124,6 +125,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	router.GET("/api/products/:slug", products.GetProduct)
 	router.GET("/api/products/:slug/lens-packages", lensPackages.ListForProduct)
 	router.GET("/api/categories", categories.ListCategories)
+	router.GET("/api/frame-shapes", shapes.List)
 	router.GET("/api/delivery-settings", deliverySettings.Get)
 	// OptionalCustomer never blocks checkout; it only lets a signed-in customer's order show in "My orders".
 	router.POST("/api/orders", middleware.OptionalCustomer(customerService), checkout.CreateOrder)
@@ -175,6 +177,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.PATCH("/products/:id/status", products.PatchProductStatus)
 	admin.GET("/categories", categories.ListCategories)
 	admin.POST("/categories", categories.CreateCategory)
+	admin.PUT("/frame-shapes/:shape", shapes.SetImage)
 	admin.PUT("/categories/:id", categories.UpdateCategory)
 	admin.DELETE("/categories/:id", categories.DeleteCategory)
 	admin.GET("/orders", orderList.ListOrders)

@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
-import { assetUrl, fetchFeaturedProducts, fetchProducts } from "@/lib/api";
+import { ShapeShelf } from "@/components/ShapeShelf";
+import { assetUrl, fetchFeaturedProducts, fetchFrameShapes, fetchProducts, type FrameShape } from "@/lib/api";
 import { type Product } from "@/lib/products";
 
 type Shelf = "featured" | "eyeglasses" | "sunglasses";
@@ -26,15 +27,17 @@ function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link className="text-link" href={href}>{children} <span aria-hidden="true">→</span></Link>;
 }
 
-/** Home is an editorial storefront: a full-width hero, one shelf with Featured / Eyeglasses / Sunglasses, a photo story and the ordering steps. */
+/** Home is an editorial storefront: a full-width hero, shop by shape, one shelf with Featured / Eyeglasses / Sunglasses, a photo story and the ordering steps. */
 export default function Home() {
   const [featured, setFeatured] = useState<Product[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [shelf, setShelf] = useState<Shelf>("featured");
+  const [shapes, setShapes] = useState<FrameShape[]>([]);
 
   useEffect(() => {
     fetchFeaturedProducts().then(setFeatured).catch(() => setFeatured([]));
     fetchProducts().then(setCatalog).catch(() => setCatalog([]));
+    fetchFrameShapes().then(setShapes).catch(() => setShapes([]));
   }, []);
 
   // Every non-sunglass frame is an eyeglass, the same split the catalog page uses.
@@ -61,6 +64,8 @@ export default function Home() {
       <ul className="perk-strip" aria-label="Why shop with Bongkey">
         <li>Cash on delivery</li><li>Delivery across Bangladesh</li><li>Invoice with every order</li>
       </ul>
+
+      <ShapeShelf shapes={shapes} />
 
       <section className="home-section" aria-labelledby="shelf-title">
         <div className="shelf-head">

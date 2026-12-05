@@ -31,10 +31,12 @@ type Product struct {
 	ImageURL        string `json:"image_url"`
 	TryOnImageURL   string `json:"try_on_image_url"`
 	// GalleryURLs are extra photos shown after the cover photo, in display order.
-	GalleryURLs []string  `json:"gallery_urls"`
-	IsFeatured  bool      `json:"is_featured"`
-	IsActive    bool      `json:"is_active"`
-	Variants    []Product `json:"variants,omitempty"`
+	GalleryURLs []string `json:"gallery_urls"`
+	// Shapes are the frame's shape keys (catalog.FrameShapes); the shop lists main frames, so a main frame's shapes count.
+	Shapes     []string  `json:"shapes"`
+	IsFeatured bool      `json:"is_featured"`
+	IsActive   bool      `json:"is_active"`
+	Variants   []Product `json:"variants,omitempty"`
 	// OptionCount is how many active colour/size options hang off this frame, so a list card knows to send shoppers to the product page.
 	OptionCount int `json:"option_count"`
 	// LowStockThreshold puts the item on the owner's low-stock list once stock falls to it; 0 means no alert.
