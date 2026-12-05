@@ -3,7 +3,7 @@
 import { AdminGuard } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import Link from "next/link";
-import { adminRequest, fetchAdminTodo, fetchAdminTotals, fetchCategories, fetchDeliverySettings, fetchLowStock, updateDeliverySettings, type AdminTodo, type AdminTotals, type ApiProduct, type LowStockItem } from "@/lib/api";
+import { adminRequest, fetchAdminTodo, fetchAdminTotals, fetchBestSellers, fetchCategories, fetchDeliverySettings, fetchLowStock, updateDeliverySettings, type AdminTodo, type AdminTotals, type ApiProduct, type BestSellers, type LowStockItem } from "@/lib/api";
 import { formatPrice } from "@/lib/products";
 import { useEffect, useState } from "react";
 
@@ -22,7 +22,7 @@ const totalRows: { key: keyof AdminTotals; label: string; note?: string; money?:
   { key: "refunded", label: "Refunded", note: "Through return tickets on these orders", money: true },
 ];
 
-// AdminDashboardPage shows the waiting work, sales totals and catalog counts, and saves both district-derived delivery charges.
+// AdminDashboardPage shows the waiting work, sales totals, best sellers and catalog counts, and saves both district-derived delivery charges.
 export default function AdminDashboardPage() {
   const [deliveryFee, setDeliveryFee] = useState("");
   const [outsideDhakaFee, setOutsideDhakaFee] = useState("");
@@ -31,10 +31,13 @@ export default function AdminDashboardPage() {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [todo, setTodo] = useState<AdminTodo | null>(null);
   const [totals, setTotals] = useState<AdminTotals[] | null>(null);
+  const [best, setBest] = useState<{ last_30_days: BestSellers; this_month: BestSellers } | null>(null);
+  const [bestPeriod, setBestPeriod] = useState<"last_30_days" | "this_month">("last_30_days");
   const [lowStock, setLowStock] = useState<LowStockItem[] | null>(null);
 
   useEffect(() => {
     fetchAdminTodo().then(setTodo).catch(() => setTodo(null));
+    fetchBestSellers().then(setBest).catch(() => setBest(null));
     fetchAdminTotals().then((data) => setTotals([data.today, data.last_7_days, data.this_month])).catch(() => setTotals(null));
     Promise.all([adminRequest<ApiProduct[]>("/api/admin/products"), fetchCategories()])
       .then(([products, categories]) => setCounts({ products: products.length, categories: categories.length }))
@@ -98,6 +101,16 @@ export default function AdminDashboardPage() {
               </tbody>
             </table>
           </div>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-black">Best sellers</h2>
+            <div className="flex gap-2" role="tablist" aria-label="Best sellers period">
+              {([["last_30_days", "Last 30 days"], ["this_month", "This month"]] as const).map(([key, label]) => (
+                <button key={key} type="button" role="tab" aria-selected={bestPeriod === key} onClick={() => setBestPeriod(key)} className={`rounded-full border border-black/10 px-3 py-1 text-sm font-bold ${bestPeriod === key ? "bg-[#173c34] text-white" : ""}`}>{label}</button>
+              ))}
+            </div>
+          </div>
+          <p className="mt-1 text-sm text-neutral-600">Top 5 by pairs sold, same orders as the sales table. Money is the frame or lens part only, before coupons.</p>
+          <BestSellerLists best={best ? best[bestPeriod] : null} />
           <h2 className="mt-8 text-xl font-black">Catalog</h2>
           <div className="admin-cards mt-3">
             <Link className="admin-card" href="/admin/products"><span>Products</span><strong>{counts ? counts.products : "–"}</strong><em data-alert={lowStock && lowStock.length > 0 ? "" : undefined}>{lowStock ? `${lowStock.length} low on stock` : "Manage the catalog"}</em></Link>
@@ -129,5 +142,49 @@ export default function AdminDashboardPage() {
         </div>
       </section>
     </AdminGuard>
+  );
+}
+
+// pairs writes a count with "pair" or "pairs".
+function pairs(count: number) {
+  return `${count} ${count === 1 ? "pair" : "pairs"}`;
+}
+
+// BestSellerLists shows the top frames and lens packages side by side, with lens codes and frame-only pairs set apart.
+function BestSellerLists({ best }: { best: BestSellers | null }) {
+  if (!best) return <p className="mt-3 text-sm text-neutral-600">–</p>;
+  return (
+    <div className="mt-3 grid gap-4 md:grid-cols-2">
+      <div className="rounded-lg border border-black/10 p-4">
+        <h3 className="font-black">Frames</h3>
+        {best.frames.length === 0 ? <p className="mt-2 text-sm text-neutral-600">No frames sold yet.</p> : (
+          <ol className="mt-2 grid gap-2 text-sm">
+            {best.frames.map((frame, index) => (
+              <li key={`${index}-${frame.name}`} className="flex justify-between gap-3 border-b pb-2 last:border-0">
+                <span><strong>{index + 1}. {frame.name}</strong>{frame.colours > 1 ? <span className="block text-xs text-neutral-600">Best colour: {frame.top_colour} ({pairs(frame.top_colour_pairs)})</span> : null}</span>
+                <span className="text-right font-bold tabular-nums">{pairs(frame.pairs)}<span className="block text-xs font-normal text-neutral-600">{formatPrice(frame.sales)}</span></span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      <div className="rounded-lg border border-black/10 p-4">
+        <h3 className="font-black">Lens packages</h3>
+        {best.lenses.length === 0 ? <p className="mt-2 text-sm text-neutral-600">No lens packages sold yet.</p> : (
+          <ol className="mt-2 grid gap-2 text-sm">
+            {best.lenses.map((lens, index) => (
+              <li key={`${index}-${lens.name}`} className="flex justify-between gap-3 border-b pb-2 last:border-0">
+                <strong>{index + 1}. {lens.name}</strong>
+                <span className="text-right font-bold tabular-nums">{pairs(lens.pairs)}<span className="block text-xs font-normal text-neutral-600">{formatPrice(lens.sales)}</span></span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="mt-3 grid gap-1 border-t pt-3 text-sm">
+          <div className="flex justify-between"><span>{best.custom_lenses.name}</span><span className="font-bold tabular-nums">{pairs(best.custom_lenses.pairs)} · {formatPrice(best.custom_lenses.sales)}</span></div>
+          <div className="flex justify-between"><span>Frame only (no lens)</span><span className="font-bold tabular-nums">{pairs(best.frame_only_pairs)}</span></div>
+        </div>
+      </div>
+    </div>
   );
 }
