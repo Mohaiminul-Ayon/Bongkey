@@ -1076,6 +1076,36 @@ Each entry is written in the same transaction as the change, so a failed or roll
 
 **Evidence (2026-12-05):** `go vet ./...` and `go test ./...` passed, and changed Go files were gofmt-checked with LF endings. Unit tests cover merging colours, a deleted frame, the best colour, stable tie order, top 5 only, lens codes and frame-only pairs set apart, and package order. With `RUN_LOCAL_DB_QA=1`, `TestBestSellerRowsPostgres` added a colour option bought frame-only and its main frame bought with a package, plus a cancelled copy, and checked the counts (3 pairs and ৳3,500 under the main frame, 1 package pair at ৳2,000, 2 frame-only pairs). The route is in the 401 table. Live API: 401 without login, real November orders with it. Frontend `tsc` and `npm run build` passed. In Chrome (2026-12-05) the section showed the last 30 days (Eid Edit Gold and Chattogram Metal 2 pairs each, Minimal Grey 1; two packages; 3 frame-only pairs), the This month tab correctly showed nothing sold, and "1 pairs" was fixed to "1 pair".
 
+## SHAPES-01 — Shop by frame shape
+
+**Status:** Built 2026-12-05 on `feat/frame-shapes`. Browser check passed.
+
+**Owner decisions (2026-12-05):** a fixed list of 8 shapes (Round, Oval, Rectangle, Square, Cat-eye, Aviator, Geometric, Wayfarer), shown like categories; when making a product the admin ticks **one or more** shapes; the admin can change each shape's picture; a home page section with Eyeglasses/Sunglasses tabs and a Shape filter on the shop. Photos from other sites were not downloaded (unknown source and copyright), so each shape starts with the site's own line drawing (`frontend/public/shapes/*.svg`) until the owner uploads a photo or picks a frame photo.
+
+**Data:** migration `030_frame_shapes.sql` adds `products.shapes TEXT[]` (checked against the 8 keys) and the `frame_shapes` table, one row per shape with `image_url` for the Eyeglasses tab and `sunglass_image_url` for the Sunglasses tab (set independently; "" = the site's drawing; only `/uploads/products/…`). Picture changes are in the audit log.
+
+**Admin ticks shapes — request:** `PUT /api/admin/products/19` with the usual product fields plus `"shapes":["oval","round"]`.
+
+1. The [ProductForm](../frontend/src/components/ProductForm.tsx) shows a box per shape (from `GET /api/frame-shapes`) and sends the ticked keys; a colour option shows no boxes and keeps its saved shapes, because the shop lists main frames.
+2. `AdminAuth` runs first on the admin group. `ProductHandler` passes `Shapes` into `catalog.ProductInput`.
+3. [ProductService.Save](../backend/internal/catalog/products.go) calls [cleanShapes](../backend/internal/catalog/shapes.go:24): each known shape once, in display order, so `["oval","round","oval"]` becomes `["round","oval"]`; an unknown shape returns 400 "choose shapes from the list".
+4. The repository saves `shapes` with the rest of the product; [CreateVariant](../backend/internal/catalog/product_repository.go) copies the main frame's shapes to a new colour option. Every product read returns `shapes`.
+
+**Home page and shop — requests:** `GET /api/frame-shapes` and the existing `GET /api/products`.
+
+1. The home page loads both. [ShapeShelf](../frontend/src/components/ShapeShelf.tsx) always shows all 8 tiles for the chosen kind (eyeglasses or sunglasses), even without frames (owner's choice, 2026-12-05); an empty shape opens the shop with "No cat-eye eyeglasses yet." The row scrolls with arrows; the scrollbar is hidden.
+2. [ShapeHandler.List](../backend/internal/handlers/shape_handler.go:16) is public and calls [ShapeService.List](../backend/internal/catalog/shapes.go:59): the 8 shapes in order with their pictures from [PostgresShapeStore.ShapeImages](../backend/internal/catalog/shapes.go:90). `shapePicture` uses the owner's picture or `/shapes/<key>.svg`.
+3. A tile links to `/products?type=sunglasses&shape=aviator`. The [shop page](../frontend/src/app/products/page.tsx) filters the loaded frames by type and shape; a **Shape** dropdown (the same animated select as Sort by) lists "All shapes" and all 8.
+
+**Admin changes a picture — request:** `PUT /api/admin/frame-shapes/round` with `{"kind":"sunglasses","image_url":"/uploads/products/…jpg"}` (`kind` is `eyeglasses` or `sunglasses`; `""` = drawing).
+
+1. Admin → **Shapes** ([page](../frontend/src/app/admin/shapes/page.tsx)) has **Eyeglasses** and **Sunglasses** buttons that show one set of 8 shape cards at a time, each with its frame count of that kind and its own picture. **Upload picture** first uses the existing product photo upload, then saves its path; **Or use a frame photo** offers the shape's frames whose photo is our own upload. The page has no reset link (owner's choice); the API still accepts `""` to go back to the drawing.
+2. The route is in the admin group ([routes.go:180](../backend/internal/routes/routes.go:180)), so `AdminAuth` answers 401 without a token. [ShapeHandler.SetImage](../backend/internal/handlers/shape_handler.go:26) reads at most 1 KB and calls [ShapeService.SetImage](../backend/internal/catalog/shapes.go:73), which refuses an unknown shape or kind (404) and anything but our own upload path (400), then [SetShapeImage](../backend/internal/catalog/shapes.go:108) updates the row (204).
+
+**Failure paths:** unknown shape on a product → 400 and nothing saved; the database also refuses one. Outside picture address or `..` → 400. Unknown shape in the picture URL → 404. Without login → 401.
+
+**Evidence (2026-12-05):** `go vet ./...` and `go test ./...` passed (also with `RUN_LOCAL_DB_QA=1`), Go files gofmt-checked with LF endings. Unit tests: shape cleaning and order, unknown shapes, the 8 tiles in order, picture rules (outside address, path escape, reset), product save with an unknown shape. `TestFrameShapesPostgres`: two shapes saved in order, a colour option copies them, the database refuses an unknown shape, a picture changes and reads back. The PUT route is in the 401 table. Frontend `tsc` and `npm run build` passed. In Chrome: ticked Round + Oval on Minimal Grey and Aviator on Sylhet Green Sunglass; the home page showed Round and Oval for eyeglasses and only Aviator for sunglasses; the Aviator tile opened "Aviator sunglasses" with 1 frame; on Admin → Shapes a frame photo and an upload both became the tile picture, and "Use the drawing again" restored the drawings. Fixed while testing: tiles stretched with few shapes, "1 frames", a visible scrollbar under the row. Later the owner chose to show all 8 tiles and chips even without frames; checked in Chrome (8 tiles, Cat-eye opens "No cat-eye eyeglasses yet."). Then the owner asked for separate sunglasses pictures: added `sunglass_image_url`; in Chrome the Sunglasses tab showed the sunglasses pictures (Oval with its drawing) while the Eyeglasses tab kept its own. The owner then asked for the admin page as two unconnected sections and no borrowing between tabs. The shape pictures on the owner's machine are temporary Lenskart photos in the git-ignored uploads folder, to be replaced before launch.
+
 ## Stories without a completed request flow
 
 - `BASE-01` is still open: documentation/test-baseline reconciliation and owner-led CI practice have no single completed customer request to trace yet. The baseline code paths above are observed implementation, not a claim that `BASE-01` is Done.
