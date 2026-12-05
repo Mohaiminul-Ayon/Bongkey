@@ -43,7 +43,7 @@ func TestVariantStockPostgres(t *testing.T) {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal("local PostgreSQL is not reachable")
 	}
-	for _, name := range []string{"008_product_variants.sql", "026_product_gallery.sql"} {
+	for _, name := range []string{"008_product_variants.sql", "026_product_gallery.sql", "030_frame_shapes.sql"} {
 		migration, err := os.ReadFile(filepath.Join(cfg.ProjectRoot, "backend", "migrations", name))
 		if err != nil {
 			t.Fatal(err)

@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { assetUrl, adminRequest, adminUpload, fetchCategories, type Category } from "@/lib/api";
+import { assetUrl, adminRequest, adminUpload, fetchCategories, fetchFrameShapes, type Category, type FrameShape } from "@/lib/api";
 import type { Product } from "@/lib/products";
 
 // The server allows the same number (catalog.MaxGalleryPhotos).
@@ -17,6 +17,7 @@ type ProductFormProps = {
 export function ProductForm({ product }: ProductFormProps) {
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
+  const [shapeOptions, setShapeOptions] = useState<FrameShape[]>([]);
   const [error, setError] = useState("");
   const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? "");
   const [tryOnImageUrl, setTryOnImageUrl] = useState(product?.tryOnImageUrl ?? "");
@@ -26,6 +27,7 @@ export function ProductForm({ product }: ProductFormProps) {
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
+    fetchFrameShapes().then(setShapeOptions).catch(() => setShapeOptions([]));
   }, []);
 
   useEffect(() => {
@@ -112,6 +114,8 @@ export function ProductForm({ product }: ProductFormProps) {
       image_url: imageUrl,
       try_on_image_url: tryOnImageUrl,
       gallery_urls: gallery,
+      // A colour option is listed under its main frame, so it keeps its saved shapes and shows no boxes.
+      shapes: product?.parentProductId ? (product.shapes ?? []) : form.getAll("shapes").map(String),
       is_featured: form.get("is_featured") === "on",
       is_active: form.get("is_active") === "on",
     };
@@ -148,6 +152,17 @@ export function ProductForm({ product }: ProductFormProps) {
         <Field name="bridge_width" label="Bridge width" value={product?.bridgeWidth} />
         <Field name="temple_length" label="Temple length" value={product?.templeLength} />
       </div>
+      {product?.parentProductId ? null : <fieldset className="grid gap-2">
+        <legend className="text-sm font-bold">Shapes (tick every shape that fits; the frame shows under each one)</legend>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {shapeOptions.map((shape) => (
+            <label key={shape.key} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="shapes" value={shape.key} defaultChecked={product?.shapes?.includes(shape.key)} />
+              {shape.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>}
       {uploadMessage ? <p className="rounded-md bg-[#f0f7f4] p-3 text-sm font-bold text-[#173c34]">{uploadMessage}</p> : null}
       <div className="grid gap-4 md:grid-cols-2">
         <ImageUpload
