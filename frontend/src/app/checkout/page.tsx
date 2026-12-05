@@ -110,6 +110,8 @@ export default function CheckoutPage() {
   const fileFor = (item: CartItem) => prescriptionFor(item.product.slug, item.lens);
   const hasLens = items.some((item) => item.lens);
   const pricePending = items.some((item) => item.lens && !lensPriceKnown(item.lens));
+  // Lens-code lines were agreed with our team before ordering, so there is no prescription left to check.
+  const lensAgreed = hasLens && items.every((item) => !item.lens || item.lens.kind === "custom");
   // Mirrors the server's fixed rule: any lens in the bag means the full total first. A cash-on-delivery frame
   // order pays the delivery charge first, only while bKash is on, because the customer needs a way to pay it.
   const codDueNow = deliveryFee === null || !bkashOn ? 0 : deliveryFee;
@@ -325,7 +327,7 @@ export default function CheckoutPage() {
               <div className="grid gap-2 rounded-md border border-[var(--border)] p-4 text-sm leading-6">
                 <p className="font-black">bKash before we make your lenses (no cash on delivery)</p>
                 {total !== null ? <p className="font-bold">{pricePending ? "Estimated: " : ""}Pay the full {formatPrice(total)} by bKash in one transfer.</p> : null}
-                <p>We check your prescription{pricePending ? " and confirm the final lens price by phone" : ""}. Then you pay by bKash on the order page. Nothing is made before that.</p>
+                <p>{lensAgreed ? "Your lens is already agreed. Pay by bKash on the order page and we start making it." : <>We check your prescription{pricePending ? " and confirm the final lens price by phone" : ""}. Then you pay by bKash on the order page. Nothing is made before that.</>}</p>
                 <p className="text-neutral-600">Lenses are made for you and can&apos;t be returned. The frame can be exchanged; a new lens is paid again.</p>
               </div>
             ) : (

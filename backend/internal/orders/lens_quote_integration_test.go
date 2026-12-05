@@ -129,6 +129,10 @@ func TestLensQuoteOneUsePostgres(t *testing.T) {
 		t.Fatalf("saved quote=%d description=%q lens=%d final=%v total=%d", savedQuote, description, lensPrice, final, total)
 	}
 
+	if order, err := (AccessService{Reader: PostgresReader{DB: db}}).Admin(ctx, fmt.Sprint(winner.ID)); err != nil || !order.LensOrder || !order.LensAgreed {
+		t.Fatalf("a lens code order is agreed: lens=%v agreed=%v err=%v", order.LensOrder, order.LensAgreed, err)
+	}
+
 	if _, err := (FulfillmentService{Store: PostgresFulfillmentStore{DB: db}}).ChangeStatus(ctx, winner.ID, "cancelled"); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}

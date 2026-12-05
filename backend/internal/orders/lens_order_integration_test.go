@@ -90,6 +90,9 @@ func TestLensOrderLifecyclePostgres(t *testing.T) {
 	if err != nil || len(order.Items) != 1 {
 		t.Fatalf("admin order: %+v %v", order, err)
 	}
+	if !order.LensOrder || order.LensAgreed {
+		t.Fatalf("a package lens still needs its prescription checked: lens=%v agreed=%v", order.LensOrder, order.LensAgreed)
+	}
 	item := order.Items[0]
 	if item.LensPriceFinal || item.PrescriptionStatus != "pending" || !item.HasPrescription || item.SPHRight == nil || *item.SPHRight != -1600 || item.SPHLeft != nil {
 		t.Fatalf("lens line snapshot = %+v", item)
