@@ -3,12 +3,26 @@
 import { AdminGuard } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import Link from "next/link";
-import { adminRequest, fetchAdminTodo, fetchCategories, fetchDeliverySettings, fetchLowStock, updateDeliverySettings, type AdminTodo, type ApiProduct, type LowStockItem } from "@/lib/api";
+import { adminRequest, fetchAdminTodo, fetchAdminTotals, fetchCategories, fetchDeliverySettings, fetchLowStock, updateDeliverySettings, type AdminTodo, type AdminTotals, type ApiProduct, type LowStockItem } from "@/lib/api";
+import { formatPrice } from "@/lib/products";
 import { useEffect, useState } from "react";
 
 type Counts = { products: number; categories: number };
 
-// AdminDashboardPage shows the waiting work and catalog counts, and saves both district-derived delivery charges.
+// totalRows are the sales table rows; money rows are shown in taka, the order count as a plain number.
+const totalRows: { key: keyof AdminTotals; label: string; note?: string; money?: boolean }[] = [
+  { key: "orders", label: "Orders", note: "Cancelled orders are left out" },
+  { key: "sales", label: "Sales", note: "Frames and lenses after coupons, without delivery", money: true },
+  { key: "average", label: "Average order", money: true },
+  { key: "discount", label: "Coupon discounts given", money: true },
+  { key: "delivery", label: "Delivery charges", money: true },
+  { key: "received", label: "Received", note: "Confirmed bKash payments and advances", money: true },
+  { key: "collected_on_delivery", label: "Cash collected on delivery", note: "Delivered orders' unpaid part", money: true },
+  { key: "to_collect", label: "Still to collect", note: "Orders not delivered yet", money: true },
+  { key: "refunded", label: "Refunded", note: "Through return tickets on these orders", money: true },
+];
+
+// AdminDashboardPage shows the waiting work, sales totals and catalog counts, and saves both district-derived delivery charges.
 export default function AdminDashboardPage() {
   const [deliveryFee, setDeliveryFee] = useState("");
   const [outsideDhakaFee, setOutsideDhakaFee] = useState("");
@@ -16,10 +30,12 @@ export default function AdminDashboardPage() {
   const [busy, setBusy] = useState(false);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [todo, setTodo] = useState<AdminTodo | null>(null);
+  const [totals, setTotals] = useState<AdminTotals[] | null>(null);
   const [lowStock, setLowStock] = useState<LowStockItem[] | null>(null);
 
   useEffect(() => {
     fetchAdminTodo().then(setTodo).catch(() => setTodo(null));
+    fetchAdminTotals().then((data) => setTotals([data.today, data.last_7_days, data.this_month])).catch(() => setTotals(null));
     Promise.all([adminRequest<ApiProduct[]>("/api/admin/products"), fetchCategories()])
       .then(([products, categories]) => setCounts({ products: products.length, categories: categories.length }))
       .catch(() => setCounts(null));
@@ -66,6 +82,21 @@ export default function AdminDashboardPage() {
             <Link className="admin-card" href="/admin/payments"><span>bKash to check</span><strong>{todo ? todo.payments_to_check : "–"}</strong><em>Match the TrxID in your bKash app</em></Link>
             <Link className="admin-card" href="/admin/callbacks"><span>Call-backs</span><strong>{todo ? todo.callbacks_open : "–"}</strong><em>Customers asking about a lens</em></Link>
             <Link className="admin-card" href="/admin/returns"><span>New returns</span><strong>{todo ? todo.returns_new : "–"}</strong><em data-alert={todo && todo.returns_overdue > 0 ? "" : undefined}>{todo && todo.returns_overdue > 0 ? `${todo.returns_overdue} overdue` : "Call and agree a solution"}</em></Link>
+          </div>
+          <h2 className="mt-8 text-xl font-black">Sales</h2>
+          <p className="mt-1 text-sm text-neutral-600">Orders placed in each period, Bangladesh time.</p>
+          <div className="mt-3 overflow-x-auto rounded-lg border border-black/10">
+            <table className="w-full min-w-[520px] text-sm">
+              <thead><tr className="border-b bg-[#f7f5ef] text-left"><th className="p-3"></th><th className="p-3 text-right">Today</th><th className="p-3 text-right">Last 7 days</th><th className="p-3 text-right">This month</th></tr></thead>
+              <tbody>
+                {totalRows.map((row) => (
+                  <tr key={row.key} className="border-b last:border-0">
+                    <th scope="row" className="p-3 text-left font-bold">{row.label}{row.note ? <span className="block text-xs font-normal text-neutral-600">{row.note}</span> : null}</th>
+                    {[0, 1, 2].map((period) => <td key={period} className="p-3 text-right font-bold tabular-nums">{totals ? (row.money ? formatPrice(totals[period][row.key]) : totals[period][row.key]) : "–"}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
           <h2 className="mt-8 text-xl font-black">Catalog</h2>
           <div className="admin-cards mt-3">

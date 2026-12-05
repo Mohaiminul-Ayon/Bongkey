@@ -999,7 +999,7 @@ Each entry is written in the same transaction as the change, so a failed or roll
 
 ## LENSQUOTE-01 — Lens quote codes for customized lenses
 
-**Status:** Built 2026-12-05 on `feat/lens-quote-codes`. Waiting for the owner's browser walkthrough.
+**Status:** Merged 2026-12-05 (#117). Browser walkthrough passed 2026-12-05 (with TOTALS-01).
 
 **Owner decisions (2026-12-05):** paying later for a customized lens was chaotic, so nobody orders or pays before the price is final. The customer asks for a call (CALLBACK-01). The moderator agrees the lens and price, then makes a one-time **lens code**. The customer enters it on the frame's page, and the agreed lens, description and price go on the order. Answers: 1a, the moderator may lock a code to one frame (and its colours) or leave it open; 2a, no prescription upload at checkout, because staff saw it in the chat and can attach the file on the order page; 3b, coupons never take money off a quoted lens; 4b, a code works for 7 days by default.
 
@@ -1030,9 +1030,32 @@ Each entry is written in the same transaction as the change, so a failed or roll
 - **A cancelled order** frees the code again. **Switching a code off** never changes an order already placed with it.
 - **A bag saved before lens codes** with an old custom line: the cart drops that line when it loads, because it has no code.
 
+**Wording (2026-12-05, owner):** when every lens line came from a lens code, checkout and the order page say "Your lens is already agreed. Pay by bKash…" instead of "we check your prescription". Checkout works this out from the bag; the guest order response carries `lens_agreed` (no lens line without `lens_quote_id`), read by [PostgresReader.Find](../backend/internal/orders/repository.go).
+
 **Removed:** checkout no longer accepts a custom lens line described by the customer with an open price. `SetLensPrice` stays for package lines whose power is "not sure" or above the fixed-price range.
 
-**Evidence (2026-12-05):** `gofmt`, `go vet ./...` and `go test ./...` passed, and `go test -race` passed on lensquotes, orders, handlers, routes and security. Unit tests cover the 7-day default, generated codes, every bad field, the unknown frame, the lock at checkout, the last day still working, the day after expiring, another phone, another frame, used, switched off, a colour option of the locked frame, the preview's limiter and failing closed without one. Checkout tests cover the saved line, the price and the accepted prescription, bad custom lines saving nothing, one code on two lines, store errors saving nothing, and the coupon base leaving out the quoted lens. HTTP tests check phone normalizing, that the check never returns the phone, and the 401 table. With `RUN_LOCAL_DB_QA=1`, `TestLensQuoteOneUsePostgres` passed against local PostgreSQL: another phone was refused, one of two racing orders won and the other got `ErrUsed`, the saved line had the quote's description, price and ID, and cancelling freed the code. The frontend passed `tsc --noEmit` and `npm run build`. Not yet done: an owner browser walkthrough.
+**Evidence (2026-12-05):** `gofmt`, `go vet ./...` and `go test ./...` passed, and `go test -race` passed on lensquotes, orders, handlers, routes and security. Unit tests cover the 7-day default, generated codes, every bad field, the unknown frame, the lock at checkout, the last day still working, the day after expiring, another phone, another frame, used, switched off, a colour option of the locked frame, the preview's limiter and failing closed without one. Checkout tests cover the saved line, the price and the accepted prescription, bad custom lines saving nothing, one code on two lines, store errors saving nothing, and the coupon base leaving out the quoted lens. HTTP tests check phone normalizing, that the check never returns the phone, and the 401 table. With `RUN_LOCAL_DB_QA=1`, `TestLensQuoteOneUsePostgres` passed against local PostgreSQL: another phone was refused, one of two racing orders won and the other got `ErrUsed`, the saved line had the quote's description, price and ID, and cancelling freed the code. The frontend passed `tsc --noEmit` and `npm run build`. Browser walkthrough in Chrome (2026-12-05): the lens panel refused a wrong code, accepted `lq38 74cx6s` as LQ3874CX6S and showed ৳1,590 + ৳3,800; checkout asked no prescription, refused another phone and placed ORD-000530 at ৳5,470; the admin order page showed the lens details, accepted prescription and final price; Call-backs → Make lens code filled the form from the request, made a code with the right WhatsApp message, and Switch off worked. The test order was cancelled and the test codes switched off. `TestLensOrderLifecyclePostgres` and `TestLensQuoteOneUsePostgres` also check `LensAgreed` (false for a package lens, true for a code).
+
+## TOTALS-01 — Sales and money totals on the dashboard
+
+**Status:** Built 2026-12-05 on `feat/dashboard-totals`. Browser check passed 2026-12-05.
+
+**Owner decisions (2026-12-05, #25):** 1a, every order except cancelled ones counts; 2a, sales are after the coupon discount; 3a, today, the last 7 days and this month side by side; 4, orders, sales, average order, money received and still to collect, with discounts, delivery charges and refunds shown separately. Best sellers are a later step.
+
+**The rule:** every number covers the non-cancelled orders **placed** in the period, by Bangladesh date. That keeps the numbers adding up: sales + delivery = received + cash collected on delivery + still to collect. Collecting cash on delivery isn't recorded separately, so a delivered order's unpaid part counts as collected by the courier.
+
+**Request:** `GET /api/admin/totals` with the owner's bearer token.
+
+1. The [dashboard](../frontend/src/app/admin/dashboard/page.tsx:38) calls [fetchAdminTotals](../frontend/src/lib/api.ts:138) when it opens.
+2. The route sits in the admin group ([routes.go:188](../backend/internal/routes/routes.go:188)), so `AdminAuth` ([routes.go:161](../backend/internal/routes/routes.go:161)) runs first. Without a valid owner token it aborts with 401 and the handler never runs.
+3. [TotalsHandler.Totals](../backend/internal/handlers/todo_handler.go:40) passes the request context and `time.Now()` to [Reader.Totals](../backend/internal/dashboard/totals.go:53).
+4. [periodStarts](../backend/internal/dashboard/totals.go:38) turns "now" into the first moment of today, of today minus 6 days, and of the 1st of the month, in Bangladesh time (UTC+6). 00:30 in Dhaka is still yesterday in UTC, and it counts as the new day.
+5. [totalsSince](../backend/internal/dashboard/totals.go:70) runs one read-only query per period. It counts the orders and sums `subtotal − discount` (sales), `discount`, `delivery_fee` and `amount_paid` (received). It splits `total − amount_paid` into delivered (collected on delivery) and not delivered (still to collect), and adds the `refund_amount` of return tickets on those orders. [average](../backend/internal/dashboard/totals.go:45) rounds half up to whole taka.
+6. The answer is 200 with `today`, `last_7_days` and `this_month`, and the page shows them as a table in taka. Nothing is written.
+
+**Failure paths:** without login, `AdminAuth` returns 401. A database error returns 500 "could not load the totals", and the table shows "–".
+
+**Evidence (2026-12-05):** `gofmt`, `go vet ./...` and `go test ./...` passed. Unit tests cover the Bangladesh day and month start just after midnight and the average rounding. With `RUN_LOCAL_DB_QA=1`, `TestTotalsPostgres` added a delivered order with a coupon and a refund, a paid pending order and a cancelled order, and checked every number moved by the right amount in all three periods. The route is in the 401 table. Live against local PostgreSQL: 401 without login and all zeros with it, which is correct because the only December order was cancelled. Frontend `tsc` and `npm run build` passed. In Chrome the table showed the browser test order (1 order, ৳5,390 sales, ৳80 delivery, ৳5,470 to collect) in all three columns; the notes were nearly invisible in dark mode and now use the theme's muted colour.
 
 ## Stories without a completed request flow
 

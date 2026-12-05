@@ -195,6 +195,7 @@ func respondWithOrder(c *gin.Context, order orders.Summary, err error) {
 		"subtotal": order.Subtotal, "discount": order.Discount, "coupon_code": order.CouponCode, "delivery_fee": order.DeliveryFee,
 		"total": order.Total, "order_status": order.Status,
 		"lens_order": order.LensOrder, "pay_in_advance": order.PayInAdvance, "lens_price_pending": order.LensPricePending,
+		"lens_agreed": order.LensAgreed,
 		"advance_required": order.AdvanceRequired, "amount_paid": order.AmountPaid,
 		"tracking": order.Tracking,
 	})

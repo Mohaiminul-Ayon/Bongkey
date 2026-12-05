@@ -3,6 +3,7 @@ package dashboard
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"net/url"
 	"os"
 	"testing"
@@ -50,5 +51,73 @@ func TestTodoCountsPostgres(t *testing.T) {
 	}
 	if after.CallbacksOpen != before.CallbacksOpen+1 {
 		t.Fatalf("call-backs before %d, after %d", before.CallbacksOpen, after.CallbacksOpen)
+	}
+}
+
+// TestTotalsPostgres adds a delivered, a waiting and a cancelled order placed today and checks how each moves the
+// sums, only on the developer's local database (RUN_LOCAL_DB_QA=1).
+func TestTotalsPostgres(t *testing.T) {
+	if os.Getenv("RUN_LOCAL_DB_QA") != "1" {
+		t.Skip("set RUN_LOCAL_DB_QA=1 for local PostgreSQL totals QA")
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal("local app configuration is not ready")
+	}
+	parsed, err := url.Parse(cfg.DatabaseURL)
+	if err != nil || (parsed.Hostname() != "localhost" && parsed.Hostname() != "127.0.0.1" && parsed.Hostname() != "::1") {
+		t.Fatal("totals QA accepts only a local PostgreSQL URL")
+	}
+	db, err := sql.Open("postgres", cfg.DatabaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	reader := Reader{DB: db}
+	before, err := reader.Totals(ctx, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []int
+	t.Cleanup(func() {
+		for _, id := range ids {
+			_, _ = db.Exec(`DELETE FROM orders WHERE id = $1`, id)
+		}
+	})
+	stamp := time.Now().UnixNano()
+	// subtotal, discount, delivery, total, paid, status
+	for i, o := range [][]any{{2000, 200, 80, 1880, 80, "delivered"}, {5000, 0, 130, 5130, 5130, "pending"}, {9000, 0, 80, 9080, 9080, "cancelled"}} {
+		var id int
+		if err := db.QueryRowContext(ctx, `
+			INSERT INTO orders (order_number, customer_name, customer_phone, shipping_address, city, subtotal, discount, delivery_fee, total, amount_paid, order_status)
+			VALUES ($1, 'QA Totals', '01700000000', 'Local', 'Dhaka', $2, $3, $4, $5, $6, $7) RETURNING id`,
+			fmt.Sprintf("QA-TOT-%d-%d", stamp, i), o[0], o[1], o[2], o[3], o[4], o[5]).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO return_requests (order_id, kind, message, status, outcome, refund_amount, refund_method, refunded_at, closed_at)
+		VALUES ($1, 'defect', 'QA totals refund', 'closed', 'refunded', 500, 'cash', NOW(), NOW())`, ids[0]); err != nil {
+		t.Fatal(err)
+	}
+	after, err := reader.Totals(ctx, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, period := range []struct {
+		name          string
+		before, after Totals
+	}{{"today", before.Today, after.Today}, {"last 7 days", before.Last7Days, after.Last7Days}, {"this month", before.ThisMonth, after.ThisMonth}} {
+		b, a := period.before, period.after
+		got := Totals{Orders: a.Orders - b.Orders, Sales: a.Sales - b.Sales, Discount: a.Discount - b.Discount, Delivery: a.Delivery - b.Delivery,
+			Received: a.Received - b.Received, CollectedOnDelivery: a.CollectedOnDelivery - b.CollectedOnDelivery, ToCollect: a.ToCollect - b.ToCollect, Refunded: a.Refunded - b.Refunded}
+		want := Totals{Orders: 2, Sales: 1800 + 5000, Discount: 200, Delivery: 210, Received: 80 + 5130, CollectedOnDelivery: 1800, ToCollect: 0, Refunded: 500}
+		if got != want {
+			t.Fatalf("%s changed by %+v, want %+v", period.name, got, want)
+		}
 	}
 }

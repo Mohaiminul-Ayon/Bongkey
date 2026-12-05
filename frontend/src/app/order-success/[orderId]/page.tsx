@@ -28,6 +28,7 @@ type Order = {
   lens_order: boolean;
   pay_in_advance: boolean;
   lens_price_pending: boolean;
+  lens_agreed?: boolean;
   tracking: OrderTracking;
 };
 
@@ -132,7 +133,7 @@ export default function OrderSuccessPage() {
             </div>
             {order.lens_order ? (
               <div className="mt-4 rounded-md bg-amber-50 p-4 font-semibold text-[#7b531c]">
-                <p>Next: we check your prescription{order.lens_price_pending ? " and confirm the final lens price by phone" : ""}, then you pay the advance by bKash below. We start making your lenses only after that.</p>
+                <p>{order.lens_agreed ? "Your lens is already agreed. Pay by bKash below and we start making it." : <>Next: we check your prescription{order.lens_price_pending ? " and confirm the final lens price by phone" : ""}, then you pay the advance by bKash below. We start making your lenses only after that.</>}</p>
                 {order.lens_price_pending ? <p className="mt-2">The total shown is an estimate until we confirm the lens price.</p> : null}
                 {whatsAppNumber ? <a className="site-button button-primary mt-3 inline-block" href={orderChatLink(order)} target="_blank" rel="noopener noreferrer">Chat on WhatsApp about order {order.order_number}</a> : <p className="mt-2">We will contact you on your phone number.</p>}
               </div>
