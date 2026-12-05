@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"bongkey/backend/internal/dashboard"
 	"github.com/gin-gonic/gin"
@@ -25,4 +26,23 @@ func (h TodoHandler) Counts(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, todo)
+}
+
+// totalsReader is the sales query used by TotalsHandler.
+type totalsReader interface {
+	Totals(ctx context.Context, now time.Time) (dashboard.Periods, error)
+}
+
+// TotalsHandler gives staff the sales and money totals for the dashboard; routes put it behind AdminAuth.
+type TotalsHandler struct{ Reader totalsReader }
+
+// Totals returns today's, the last 7 days' and this month's totals.
+func (h TotalsHandler) Totals(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	totals, err := h.Reader.Totals(c.Request.Context(), time.Now())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the totals"})
+		return
+	}
+	c.JSON(http.StatusOK, totals)
 }

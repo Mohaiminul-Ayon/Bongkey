@@ -1,4 +1,5 @@
-// Package dashboard reads the staff "what needs me now" counts across orders, payments, call-backs and returns.
+// Package dashboard reads the staff "what needs me now" counts across orders, payments, call-backs and returns,
+// and the sales and money totals of recent orders.
 // It only counts rows; each feature package still owns its own rules and changes.
 package dashboard
 

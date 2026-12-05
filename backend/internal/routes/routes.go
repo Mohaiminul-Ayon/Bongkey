@@ -185,6 +185,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.PUT("/orders/:id/email-confirmed", orderFulfillment.SetEmailConfirmed)
 	admin.PUT("/orders/:id/note", orderFulfillment.SetStaffNote)
 	admin.GET("/todo", handlers.TodoHandler{Reader: dashboard.Reader{DB: database.DB}}.Counts)
+	admin.GET("/totals", handlers.TotalsHandler{Reader: dashboard.Reader{DB: database.DB}}.Totals)
 	admin.POST("/orders/:id/advance-received", lensReview.MarkAdvanceReceived)
 	admin.PATCH("/orders/:id/items/:itemId/prescription-status", lensReview.SetPrescriptionStatus)
 	admin.PATCH("/orders/:id/items/:itemId/lens-price", lensReview.SetLensPrice)

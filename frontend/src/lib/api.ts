@@ -121,6 +121,24 @@ export async function fetchAdminTodo() {
   return adminRequest<AdminTodo>("/api/admin/todo", { cache: "no-store" });
 }
 
+/** AdminTotals is the money picture of the non-cancelled orders placed in one period (Bangladesh dates). */
+export type AdminTotals = {
+  orders: number;
+  sales: number;
+  average: number;
+  discount: number;
+  delivery: number;
+  received: number;
+  collected_on_delivery: number;
+  to_collect: number;
+  refunded: number;
+};
+
+/** fetchAdminTotals reads today's, the last 7 days' and this month's totals. */
+export async function fetchAdminTotals() {
+  return adminRequest<{ today: AdminTotals; last_7_days: AdminTotals; this_month: AdminTotals }>("/api/admin/totals", { cache: "no-store" });
+}
+
 /** saveOrderNote replaces the team's private note on an order; an empty note clears it. */
 export async function saveOrderNote(id: number, note: string) {
   return adminRequest(`/api/admin/orders/${id}/note`, { method: "PUT", body: JSON.stringify({ note }) });
