@@ -157,6 +157,7 @@ export default function OrderSuccessPage() {
             <p className="text-sm text-neutral-600">Enter the email you verified during checkout to view this order again.</p>
             <label className="grid gap-2 text-sm font-bold">Verified email<input type="email" value={email} onChange={(event) => { setEmail(event.target.value); setCodeSent(false); setCode(""); }} className="rounded-md border border-neutral-300 px-4 py-3 font-normal" /></label>
             <button type="button" disabled={busy || !email.trim()} onClick={sendRecoveryCode} className="rounded-md border border-[#173c34] px-3 py-2 text-sm font-bold text-[#173c34] disabled:opacity-50">Send email code</button>
+            {codeSent ? <p role="status" className="text-sm text-neutral-600">We sent a 6-digit code. Also check your Spam folder.</p> : null}
             {codeSent ? <div className="flex flex-wrap gap-3"><input aria-label="Email verification code" inputMode="numeric" maxLength={6} value={code} onChange={(event) => setCode(event.target.value)} className="w-32 rounded-md border border-neutral-300 px-3 py-2" placeholder="6-digit code" /><button type="button" disabled={busy || code.length !== 6} onClick={recoverOrder} className="site-button button-primary disabled:opacity-50">View order</button></div> : null}
           </div>
         ) : (
