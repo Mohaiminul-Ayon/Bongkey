@@ -25,7 +25,7 @@ function EmailOrderNumbersForm() {
     setNotice("");
     try {
       const { message } = await sendOrderNumbers(String(form.get("email") ?? "").trim());
-      setNotice(`${message} Not in your inbox? Check your Spam or Promotions folder.`);
+      setNotice(`${message} Also check your Spam folder.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the order numbers.");
     } finally {
