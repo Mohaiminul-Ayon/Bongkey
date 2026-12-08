@@ -80,7 +80,7 @@ export function EmailCodePasswordForm({ mode, onSignedIn }: { mode: "signup" | "
     try {
       await requestEmailCode(email.trim());
       setCodeSent(true);
-      setNotice(`We sent a 6-digit code to ${email.trim()}. It expires in 5 minutes.`);
+      setNotice(`We sent a 6-digit code to ${email.trim()}. It expires in 5 minutes. Not in your inbox? Check your Spam or Promotions folder.`);
     } catch (err) {
       setError(message(err, "Could not send the code."));
     } finally {
