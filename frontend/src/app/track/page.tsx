@@ -24,7 +24,8 @@ function EmailOrderNumbersForm() {
     setError("");
     setNotice("");
     try {
-      setNotice((await sendOrderNumbers(String(form.get("email") ?? "").trim())).message);
+      const { message } = await sendOrderNumbers(String(form.get("email") ?? "").trim());
+      setNotice(`${message} Also check your Spam folder.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the order numbers.");
     } finally {
