@@ -107,7 +107,7 @@ export default function AccountPage() {
 
       <p className="text-center text-sm">
         {view === "signin" ? (
-          <>New to Bongkey? <button type="button" onClick={() => switchTo("signup")} className="font-medium text-foreground underline-offset-4 hover:underline">Create an account</button></>
+          <>New to Bongkey? <button type="button" onClick={() => switchTo("signup")} className="inline-flex min-h-11 items-center font-medium text-foreground underline-offset-4 hover:underline">Create an account</button></>
         ) : (
           <>Already have an account? <button type="button" onClick={() => switchTo("signin")} className="font-medium text-foreground underline-offset-4 hover:underline">Sign in</button></>
         )}

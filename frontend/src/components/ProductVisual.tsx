@@ -14,7 +14,7 @@ export function ProductVisual({ product, compact = false, badge }: ProductVisual
   return (
     <div className={`product-visual ${compact ? "product-visual--compact" : ""}`}>
       {imageSrc ? (
-        <img alt={product.name} className="h-full w-full object-cover" src={imageSrc} />
+        <img alt={product.name} className="h-full w-full object-cover" src={imageSrc} loading="lazy" decoding="async" />
       ) : (
         <div className="product-photo-missing">
           <svg aria-hidden="true" viewBox="0 0 64 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="16" cy="13" r="9" /><circle cx="48" cy="13" r="9" /><path d="M25 12c2-3 12-3 14 0M7 10 2 6M57 10l5-4" /></svg>
