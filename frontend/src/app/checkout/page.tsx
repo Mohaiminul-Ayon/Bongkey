@@ -430,7 +430,7 @@ function CouponField({ coupon, note, onApply, onRemove }: CouponFieldProps) {
     return (
       <p role="status" className="flex items-center justify-between gap-3 rounded-md bg-green-50 p-3 text-sm text-green-800">
         <span><strong>{coupon.code}</strong> applied: {formatPrice(coupon.discount)} off</span>
-        <button type="button" onClick={onRemove} className="font-bold underline">Remove</button>
+        <button type="button" onClick={onRemove} className="inline-flex min-h-11 items-center font-bold underline">Remove</button>
       </p>
     );
   }
@@ -441,7 +441,7 @@ function CouponField({ coupon, note, onApply, onRemove }: CouponFieldProps) {
         <input id="coupon-code" value={code} onChange={(event) => setCode(event.target.value)} autoComplete="off" autoCapitalize="characters"
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void apply(); } }}
           aria-describedby={note ? "coupon-note" : undefined}
-          className="min-w-0 flex-1 rounded-md border border-neutral-300 px-4 py-3 uppercase outline-none focus:border-[#173c34]" placeholder="EID10" />
+          className="min-w-0 flex-1 rounded-md border border-neutral-300 px-4 py-3 uppercase outline-none focus:border-[#173c34]" placeholder="Your code" />
         <button type="button" onClick={() => void apply()} disabled={!code.trim() || checking} className="site-button button-secondary shrink-0">{checking ? "Checking..." : "Apply"}</button>
       </div>
       {note ? <p id="coupon-note" role="alert" className="text-sm font-semibold text-red-700">{note}</p> : null}

@@ -35,7 +35,7 @@ export function BagLine({ item, onNavigate }: { item: CartItem; onNavigate?: () 
             <span className="min-w-8 text-center font-semibold" aria-live="polite">{quantity}</span>
             <button type="button" className="grid size-9 place-items-center disabled:opacity-30" aria-label={`One more ${product.name}`} disabled={atStock} onClick={() => updateQuantity(item.lineId, quantity + 1)}><Plus aria-hidden="true" className="size-4" /></button>
           </div>
-          <button type="button" className="text-[var(--muted)] underline underline-offset-4 hover:text-[var(--foreground)]" onClick={() => removeItem(item.lineId)}>Remove</button>
+          <button type="button" className="inline-flex min-h-11 items-center text-[var(--muted)] underline underline-offset-4 hover:text-[var(--foreground)]" onClick={() => removeItem(item.lineId)}>Remove</button>
         </div>
       </div>
     </article>

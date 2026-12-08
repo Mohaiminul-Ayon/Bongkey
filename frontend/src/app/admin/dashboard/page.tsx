@@ -131,7 +131,7 @@ export default function AdminDashboardPage() {
           ) : null}
           <div className="mt-8 max-w-md rounded-lg border border-black/10 p-5">
             <h2 className="text-xl font-black">Delivery charge</h2>
-            <p className="mt-1 text-sm text-black/60">New COD orders use Dhaka district or outside Dhaka pricing.</p>
+            <p className="mt-1 text-sm text-muted-foreground">New COD orders use Dhaka district or outside Dhaka pricing.</p>
             <div className="mt-4 grid gap-3">
               <label className="grid gap-1 text-sm font-bold">Dhaka district fee<input aria-label="Dhaka delivery charge in taka" className="w-full rounded-md border border-black/20 px-3 py-2" min="0" max="1000000" step="1" onChange={(event) => { setDeliveryFee(event.target.value); setMessage(""); }} type="number" value={deliveryFee} /></label>
               <label className="grid gap-1 text-sm font-bold">Outside Dhaka fee<input aria-label="Outside Dhaka delivery charge in taka" className="w-full rounded-md border border-black/20 px-3 py-2" min="0" max="1000000" step="1" onChange={(event) => { setOutsideDhakaFee(event.target.value); setMessage(""); }} type="number" value={outsideDhakaFee} /></label>

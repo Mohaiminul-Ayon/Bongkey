@@ -32,7 +32,7 @@ export default function CartPage() {
       <CheckoutSteps current={1} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1>Your bag{count ? ` (${count})` : ""}</h1>
-        {items.length ? <Link href="/products" className="text-sm underline underline-offset-4">Continue shopping</Link> : null}
+        {items.length ? <Link href="/products" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Continue shopping</Link> : null}
       </div>
 
       {!ready ? <p role="status" className="mt-6 text-sm text-[var(--muted)]">Loading your bag...</p> : items.length === 0 ? (

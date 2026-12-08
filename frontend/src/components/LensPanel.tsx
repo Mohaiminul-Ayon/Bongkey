@@ -264,7 +264,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
               <span className="flex items-end justify-between gap-3 border-t border-[var(--border)] pt-3">
                 <span className="text-sm text-[var(--muted)]">Lens +{formatPrice(pkg.price)}</span>
                 <span className="grid justify-items-end">
-                  <span className="text-[11px] uppercase tracking-[.12em] text-[var(--muted)]">Frame + lens</span>
+                  <span className="text-xs uppercase tracking-[.12em] text-[var(--muted)]">Frame + lens</span>
                   <strong className="text-lg font-semibold">{formatPrice(framePrice + pkg.price)}</strong>
                 </span>
               </span>

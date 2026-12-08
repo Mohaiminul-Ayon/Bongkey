@@ -50,8 +50,8 @@ export function BagPanel() {
               <p className="-mt-2 text-sm text-[var(--muted)]">{cheapestDelivery === null ? "Delivery is added at checkout." : `Delivery from ${formatPrice(cheapestDelivery)}, added at checkout.`}</p>
               <Link href="/checkout" onClick={closeBag} className="site-button button-primary">Checkout</Link>
               <div className="flex items-center justify-between text-sm">
-                <button type="button" onClick={closeBag} className="underline underline-offset-4">Continue shopping</button>
-                <Link href="/cart" onClick={closeBag} className="underline underline-offset-4">View bag</Link>
+                <button type="button" onClick={closeBag} className="inline-flex min-h-11 items-center underline underline-offset-4">Continue shopping</button>
+                <Link href="/cart" onClick={closeBag} className="inline-flex min-h-11 items-center underline underline-offset-4">View bag</Link>
               </div>
             </footer>
           </>

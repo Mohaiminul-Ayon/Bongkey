@@ -86,7 +86,7 @@ function OrderDetails({ id }: { id: string }) {
   return (
     <section className="mx-auto max-w-5xl px-4 py-8 md:px-6">
       <AdminNav />
-      <Link className="text-sm font-bold text-[#173c34] underline" href="/admin/orders">← All orders</Link>
+      <Link className="inline-flex min-h-11 items-center text-sm font-bold text-[#173c34] underline" href="/admin/orders">← All orders</Link>
       {error ? <p role="alert" className="mt-5 rounded-md bg-red-50 p-4 text-red-700">{error}</p> : null}
       {!order && !error ? <p className="mt-5">Loading order...</p> : null}
       {order ? <div className="mt-5 grid gap-5">
