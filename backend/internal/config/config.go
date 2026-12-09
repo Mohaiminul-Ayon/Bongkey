@@ -33,6 +33,8 @@ type Config struct {
 	OwnerNotifyEmail string
 	// SiteURL is the public storefront address used in email links, such as the Track page.
 	SiteURL string
+	// StorePhone is the shop's WhatsApp/phone number printed on invoices and order slips; empty leaves it out.
+	StorePhone string
 	// FrontendOrigins are the browser origins allowed to read API responses (CORS).
 	FrontendOrigins []string
 	ProjectRoot     string
