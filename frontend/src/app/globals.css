@@ -298,6 +298,15 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 .shape-arrows { display: flex; justify-content: flex-end; gap: 16px; margin-top: 12px; }
 .shape-arrows button { display: grid; width: 44px; height: 44px; place-items: center; color: var(--muted); font-size: 20px; }
 .shape-arrows button:hover { color: var(--foreground); }
+/* Men / Women: two tall photo tiles edge to edge; black and white until pointed at, so the two photos match. */
+.audience { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 6px; }
+.audience-tile { position: relative; display: block; overflow: hidden; aspect-ratio: 4 / 5; max-height: 86vh; width: 100%; background: #1c1c1a; color: #fff; }
+.audience-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; filter: grayscale(1); transition: filter .6s, transform 1.2s cubic-bezier(.2, .6, .2, 1); }
+.audience-tile:hover img, .audience-tile:focus-visible img { filter: none; transform: scale(1.04); }
+.audience-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgb(0 0 0 / .55), transparent 45%); }
+.audience-copy { position: absolute; left: clamp(20px, 4vw, 56px); bottom: clamp(24px, 4vw, 56px); z-index: 1; display: grid; justify-items: start; gap: 10px; }
+.audience-copy .kicker { color: rgb(255 255 255 / .8); }
+.audience-title { font-size: clamp(56px, 8vw, 120px); line-height: .9; }
 .home-story { display: grid; grid-template-columns: 1.1fr .9fr; align-items: center; background: var(--surface-raised); }
 .home-story-media { position: relative; min-height: 560px; overflow: hidden; background: var(--surface-raised); }
 .home-story-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -540,6 +549,7 @@ section:has(> .admin-nav) [class~="bg-[#173c34]"] { background: var(--foreground
   .shelf-tabs { width: 100%; gap: 22px; overflow-x: auto; }
   .shelf-tabs button { font-size: 15px; white-space: nowrap; }
   .home-story-media { min-height: 320px; }
+  .audience { grid-template-columns: 1fr; }
   .home-story-copy { padding: 40px 16px 56px; }
   .home-steps { grid-template-columns: 1fr; gap: 28px; margin-top: 32px; }
   .section-heading { align-items: start; flex-direction: column; gap: 8px; }
