@@ -54,6 +54,7 @@ func serve(cfg config.Config) error {
 		Orders:     orders.AccessService{Reader: orders.PostgresReader{DB: database.DB}},
 		OwnerEmail: cfg.OwnerNotifyEmail,
 		SiteURL:    cfg.SiteURL,
+		StorePhone: cfg.StorePhone,
 	}
 	cleanup.Add(1)
 	// serve owns the email worker too: it stops on the same ctx, records the state of the email in hand,
