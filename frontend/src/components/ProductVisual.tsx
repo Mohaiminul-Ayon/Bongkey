@@ -10,6 +10,8 @@ type ProductVisualProps = {
 /** ProductVisual shows the catalog photo on a soft panel, or a quiet frame outline when no photo exists. */
 export function ProductVisual({ product, compact = false, badge }: ProductVisualProps) {
   const imageSrc = assetUrl(product.imageUrl);
+  // On cards, the frame's next photo waits underneath for the hover swap.
+  const altSrc = compact && imageSrc ? assetUrl(product.galleryUrls?.[0]) : undefined;
 
   return (
     <div className={`product-visual ${compact ? "product-visual--compact" : ""}`}>
@@ -21,6 +23,7 @@ export function ProductVisual({ product, compact = false, badge }: ProductVisual
           <span>Photo coming soon</span>
         </div>
       )}
+      {altSrc ? <img alt="" aria-hidden="true" className="product-visual-alt" src={altSrc} loading="lazy" decoding="async" /> : null}
       {badge ? <span className="product-card-badge">{badge}</span> : null}
     </div>
   );
