@@ -20,7 +20,6 @@ export function Footer() {
           <Link href="/track">Track order</Link>
           <Link href="/return-policy">Returns &amp; exchanges</Link>
           <Link href="/return-request">Return request</Link>
-          <Link href="/admin/login">Admin</Link>
         </div>
       </div>
       <div className="footer-bottom">© {new Date().getFullYear()} Bongkey · See life clearly</div>

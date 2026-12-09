@@ -89,7 +89,7 @@ export default function Home() {
 
       <section className="home-story" aria-labelledby="story-title">
         <div className="home-story-media">
-          {storyImage ? <img alt={story?.name ?? ""} src={storyImage} /> : null}
+          {storyImage ? <img alt={story?.name ?? ""} src={storyImage} loading="lazy" decoding="async" /> : null}
         </div>
         <div className="home-story-copy">
           <p className="kicker">The Bongkey approach</p>

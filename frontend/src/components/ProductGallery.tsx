@@ -36,7 +36,7 @@ export function ProductGallery({ product }: { product: Product }) {
         {photos.map((url, photo) => (
           <button key={`${url}-${photo}`} type="button" aria-label={`Show photo ${photo + 1}`} aria-pressed={photo === index} onClick={() => show(photo)}
             className={`size-16 shrink-0 overflow-hidden rounded-md border-2 bg-[var(--surface)] ${photo === index ? "border-[var(--foreground)]" : "border-transparent opacity-70 hover:opacity-100"}`}>
-            <img alt="" className="h-full w-full object-cover" src={assetUrl(url)} />
+            <img alt="" className="h-full w-full object-cover" src={assetUrl(url)} loading="lazy" decoding="async" />
           </button>
         ))}
       </div> : null}

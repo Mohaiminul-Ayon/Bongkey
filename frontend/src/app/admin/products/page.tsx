@@ -40,19 +40,19 @@ export default function AdminProductsPage() {
         </div>
         {error ? <p className="rounded-md bg-red-50 p-3 text-red-700">{error}</p> : null}
         <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead><tr className="border-b"><th className="p-4">Name</th><th>Price</th><th>Category</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
+          <table className="w-full text-left text-sm sm:min-w-[760px]">
+            <thead><tr className="border-b"><th className="p-4">Name</th><th className="hidden sm:table-cell">Price</th><th className="hidden sm:table-cell">Category</th><th className="hidden sm:table-cell">Stock</th><th className="hidden sm:table-cell">Status</th><th>Actions</th></tr></thead>
             <tbody>
               {products.map((product) => (
                 <tr key={product.slug} className="border-b">
-                  <td className="p-4"><div className="flex items-center gap-3"><div className="admin-thumb">{product.imageUrl ? <img alt="" src={assetUrl(product.imageUrl)} /> : null}</div><div className="font-black">{product.name}<span className="mt-1 block text-xs font-normal text-neutral-600">{product.parentProductId ? "Variant · " : "Base SKU · "}{product.sku} · {product.color} · {product.size}</span></div></div></td>
-                  <td>{formatPrice(product.price)}</td>
-                  <td>{product.category}</td>
-                  <td>{product.stockQuantity} · {product.stockStatus}</td>
-                  <td>{product.isActive ? "Active" : "Inactive"}</td>
-                  <td className="space-x-3">
-                    <Link className="font-black text-[#173c34]" href={`/admin/products/${product.id}/edit`}>Edit</Link>
-                    <button className="font-black text-red-600" onClick={() => void remove(product)}>Delete</button>
+                  <td className="p-4"><div className="flex items-center gap-3"><div className="admin-thumb">{product.imageUrl ? <img alt="" loading="lazy" src={assetUrl(product.imageUrl)} /> : null}</div><div className="font-black">{product.name}<span className="mt-1 block text-xs font-normal text-neutral-600">{product.parentProductId ? "Variant · " : "Base SKU · "}{product.sku} · {product.color} · {product.size}</span>{/* Phones hide the price, stock and status columns, so they show here instead. */}<span className="mt-1 block text-xs font-normal text-neutral-600 sm:hidden">{formatPrice(product.price)} · {product.stockQuantity} in stock · {product.isActive ? "Active" : "Inactive"}</span></div></div></td>
+                  <td className="hidden sm:table-cell">{formatPrice(product.price)}</td>
+                  <td className="hidden sm:table-cell">{product.category}</td>
+                  <td className="hidden sm:table-cell">{product.stockQuantity} · {product.stockStatus}</td>
+                  <td className="hidden sm:table-cell">{product.isActive ? "Active" : "Inactive"}</td>
+                  <td className="whitespace-nowrap pr-2">
+                    <Link className="inline-flex min-h-11 items-center px-2 font-black text-[#173c34]" href={`/admin/products/${product.id}/edit`}>Edit</Link>
+                    <button className="inline-flex min-h-11 items-center px-2 font-black text-red-600" onClick={() => void remove(product)}>Delete</button>
                   </td>
                 </tr>
               ))}
