@@ -61,6 +61,7 @@ export function ProductCard({ product }: ProductCardProps) {
       <button
         type="button"
         className="site-button button-secondary card-add"
+        data-added={added || undefined}
         disabled={!sellable || atLimit}
         aria-label={`Add ${product.name} to bag`}
         onClick={() => {

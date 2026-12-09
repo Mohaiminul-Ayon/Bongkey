@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
+import { ProductGridSkeleton } from "@/components/ProductGridSkeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { fetchFrameShapes, fetchProducts, type CatalogFilter, type FrameShape } from "@/lib/api";
@@ -59,6 +60,8 @@ function Catalog() {
   const [products, setProducts] = useState<Product[]>([]);
   const [shapes, setShapes] = useState<FrameShape[]>([]);
   const [error, setError] = useState("");
+  // True while a fetch is in flight: the first load shows skeleton cards, later refilters dim the current cards.
+  const [loading, setLoading] = useState(true);
   // topPrice is read once from the whole catalog, so the scale does not shrink as the list filters; a shared
   // link with a higher max still fits.
   const [topPrice, setTopPrice] = useState<number | null>(null);
@@ -78,9 +81,11 @@ function Catalog() {
     let active = true;
     const filter: CatalogFilter = { minPrice, maxPrice, sort };
     setError("");
+    setLoading(true);
     fetchProducts(filter)
       .then((items) => { if (active) setProducts(items); })
-      .catch(() => { if (active) setError("Products are unavailable right now. Please try again later."); });
+      .catch(() => { if (active) setError("Products are unavailable right now. Please try again later."); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [minPrice, maxPrice, sort]);
 
@@ -175,7 +180,7 @@ function Catalog() {
       </div>
 
       {error ? <p role="alert" className="empty-note">{error}</p> : null}
-      {!error && shown.length === 0 && (products.length > 0 || filtered) ? (
+      {!error && !loading && shown.length === 0 && (products.length > 0 || filtered) ? (
         <div className="empty-note">
           {minPrice || maxPrice
             ? `No ${current.key || "frames"} between ${formatPrice(minPrice ?? 0)} and ${maxPrice ? formatPrice(maxPrice) : "any price"}.`
@@ -183,7 +188,11 @@ function Catalog() {
           {filtered ? <> <button className="price-reset" type="button" onClick={resetFilters}>Reset filters</button></> : null}
         </div>
       ) : null}
-      <div className="product-grid">{shown.map((product) => <ProductCard key={product.slug} product={product} />)}</div>
+      {loading && products.length === 0 && !error ? <ProductGridSkeleton /> : (
+        <div className="product-grid" aria-busy={loading} data-refreshing={loading || undefined}>
+          {shown.map((product) => <ProductCard key={product.slug} product={product} />)}
+        </div>
+      )}
     </section>
   );
 }

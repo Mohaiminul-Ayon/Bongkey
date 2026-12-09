@@ -62,7 +62,8 @@ export function Header() {
               <Heart aria-hidden="true" />{saved ? <span aria-hidden="true" className="icon-count">{saved}</span> : null}
             </Link>
             <Link aria-label={`Bag, ${count} items`} className="icon-link" href="/cart">
-              <ShoppingBag aria-hidden="true" />{count ? <span aria-hidden="true" className="icon-count">{count}</span> : null}
+              <ShoppingBag aria-hidden="true" />{/* Keyed on the count so the badge re-mounts and pops each time the bag changes. */}
+            {count ? <span key={count} aria-hidden="true" className="icon-count">{count}</span> : null}
             </Link>
           </div>
         </nav>
