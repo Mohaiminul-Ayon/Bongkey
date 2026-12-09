@@ -30,6 +30,12 @@ function matchesType(product: Product, type: string) {
   return true;
 }
 
+// Men's and women's views both keep unisex frames; any other gender value shows everything.
+const genders: Record<string, { label: string; keep: Product["gender"][] }> = {
+  men: { label: "for him", keep: ["Men", "Unisex"] },
+  women: { label: "for her", keep: ["Women", "Unisex"] },
+};
+
 /** wholeTaka reads a positive whole-taka URL value; anything else means "no limit". */
 function wholeTaka(value: string | null) {
   const number = Number(value);
@@ -52,6 +58,7 @@ function Catalog() {
   const type = searchParams.get("type") ?? "";
   const current = frameTypes.find((item) => item.key === type) ?? frameTypes[0];
   const shapeKey = searchParams.get("shape") ?? "";
+  const gender = genders[searchParams.get("gender") ?? ""];
   const minPrice = wholeTaka(searchParams.get("min"));
   const maxPrice = wholeTaka(searchParams.get("max"));
   const sortParam = searchParams.get("sort");
@@ -112,10 +119,11 @@ function Catalog() {
 
   const ofType = products.filter((product) => matchesType(product, current.key));
   const shape = shapes.find((item) => item.key === shapeKey);
-  const shown = shape ? ofType.filter((product) => product.shapes?.includes(shape.key)) : ofType;
+  const ofGender = gender ? ofType.filter((product) => gender.keep.includes(product.gender)) : ofType;
+  const shown = shape ? ofGender.filter((product) => product.shapes?.includes(shape.key)) : ofGender;
   const filtered = Boolean(minPrice || maxPrice || sort);
-  // hrefWith is this view's link with one filter changed, for the type tabs and shape chips.
-  const hrefWith = (name: "type" | "shape", value: string) => {
+  // hrefWith is this view's link with one filter changed, for the type tabs, shape chips and the gender reset.
+  const hrefWith = (name: "type" | "shape" | "gender", value: string) => {
     const params = new URLSearchParams(searchParams.toString());
     if (value) params.set(name, value);
     else params.delete(name);
@@ -127,8 +135,9 @@ function Catalog() {
     <section className="catalog-page">
       <div className="catalog-intro">
         <p className="kicker">Shop</p>
-        <h1 className="display">{shape ? `${shape.name} ${current.key || "frames"}` : current.title}</h1>
-        <p>Every frame lists its size, material and price up front. Pay cash when it arrives.</p>
+        <h1 className="display">{shape ? `${shape.name} ${current.key || "frames"}` : current.title}{gender ? ` ${gender.label}` : ""}</h1>
+        <p>Every frame lists its size, material and price up front. Pay cash when it arrives.
+          {gender ? <> <Link className="underline underline-offset-4" href={hrefWith("gender", "")}>Show frames for everyone</Link></> : null}</p>
       </div>
       <div className="catalog-toolbar">
         <nav aria-label="Frame type" className="filter-chips">
