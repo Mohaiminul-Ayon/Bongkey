@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
+import { EyewearHero } from "@/components/hero/EyewearHero";
 import { ShapeShelf } from "@/components/ShapeShelf";
 import { assetUrl, fetchFeaturedProducts, fetchFrameShapes, fetchProducts, type FrameShape } from "@/lib/api";
 import { type Product } from "@/lib/products";
@@ -27,7 +27,7 @@ function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link className="text-link" href={href}>{children} <span aria-hidden="true">→</span></Link>;
 }
 
-/** Home is an editorial storefront: a full-width hero, shop by shape, one shelf with Featured / Eyeglasses / Sunglasses, a photo story and the ordering steps. */
+/** Home is an editorial storefront: the animated eyewear hero, shop by shape, one shelf with Featured / Eyeglasses / Sunglasses, a photo story and the ordering steps. */
 export default function Home() {
   const [featured, setFeatured] = useState<Product[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -49,18 +49,7 @@ export default function Home() {
 
   return (
     <>
-      <section className="home-hero" aria-labelledby="home-title">
-        <Image alt="Woman and man wearing modern eyeglasses" fill priority sizes="100vw" src="/images/eyewear-editorial.png" />
-        <div className="home-hero-copy">
-          <p className="kicker">Bongkey eyewear · Bangladesh</p>
-          <h1 id="home-title" className="display">See life <em>clearly.</em></h1>
-          <p className="hero-description">Frames for the way you live, delivered across Bangladesh.</p>
-          <div className="hero-actions">
-            <Link className="hero-button" href="/products?type=eyeglasses">Shop eyeglasses</Link>
-            <TextLink href="/products?type=sunglasses">Shop sunglasses</TextLink>
-          </div>
-        </div>
-      </section>
+      <EyewearHero />
       <ul className="perk-strip" aria-label="Why shop with Bongkey">
         <li>Cash on delivery</li><li>Delivery across Bangladesh</li><li>Invoice with every order</li>
       </ul>
