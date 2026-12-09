@@ -5,64 +5,37 @@ import (
 	"time"
 
 	"bongkey/backend/internal/orders"
-	"github.com/signintech/gopdf"
 )
 
 // RenderSlip builds the order slip a customer downloads right after checkout: order number, products, total and
 // how to track. It deliberately says it is not an invoice, because the owner has not confirmed the order yet.
-func RenderSlip(order orders.AdminDetail, siteURL string) ([]byte, error) {
+func RenderSlip(order orders.AdminDetail, shop Shop) ([]byte, error) {
 	if order.OrderNumber == "" || len(order.Items) == 0 {
 		return nil, fmt.Errorf("order slip snapshot incomplete")
 	}
-	pdf := &gopdf.GoPdf{}
-	pdf.Start(gopdf.Config{PageSize: *gopdf.PageSizeA4})
-	pdf.AddPage()
-	if err := pdf.AddTTFFontData("Bongkey", invoiceFont); err != nil {
-		return nil, fmt.Errorf("load slip font: %w", err)
+	d, err := newDoc("ORDER SLIP", order.OrderNumber, shop)
+	if err != nil {
+		return nil, err
 	}
-	layout := pdfLayout{pdf: pdf, y: 42}
-	lines := []struct {
-		text string
-		size int
-	}{
-		{"BONGKEY", 23}, {"ORDER SLIP", 15},
-		{"This is not an invoice. We call you to confirm the order; your invoice comes after that.", 10},
-		{"Order: " + order.OrderNumber, 13}, {"Order date: " + readableDate(order.CreatedAt), 10}, {"Items", 13},
-	}
-	for _, item := range order.Items {
-		lines = append(lines, struct {
-			text string
-			size int
-		}{fmt.Sprintf("%s (%s) x%d = BDT %d", item.ProductName, item.LensOption, item.Quantity, item.TotalPrice), 10})
-	}
-	totals := []string{fmt.Sprintf("Subtotal: BDT %d", order.Subtotal)}
-	if order.Discount > 0 {
-		totals = append(totals, fmt.Sprintf("Discount%s: BDT %d", couponLabel(order.CouponCode), order.Discount))
-	}
-	totals = append(totals, fmt.Sprintf("Delivery: BDT %d", order.DeliveryFee), fmt.Sprintf("Total: BDT %d", order.Total),
-		"Payment: "+label(paymentMethodLabel, order.PaymentMethod))
-	for _, entry := range totals {
-		lines = append(lines, struct {
-			text string
-			size int
-		}{entry, 11})
-	}
+	d.header([][2]string{
+		{"Order no.", order.OrderNumber},
+		{"Order date", readableDate(order.CreatedAt)},
+	})
+	// The banner keeps a customer from treating the slip as a final bill before the confirmation call.
+	d.fill(left, d.y-6, right-left, 30, tint)
+	d.font(9.5, ink)
+	d.at(left+14, d.y+3, "This is not an invoice. We call you to confirm the order; your invoice comes after that.")
+	d.y += 42
+	d.parties(order)
+	d.items(order.Items)
+
+	badge := ""
 	if due := order.AdvanceRequired - order.AmountPaid; due > 0 {
-		lines = append(lines, struct {
-			text string
-			size int
-		}{fmt.Sprintf("Pay by bKash before we confirm: BDT %d", due), 11})
+		badge = "PAY " + taka(due) + " BY BKASH BEFORE WE CONFIRM"
 	}
-	lines = append(lines, struct {
-		text string
-		size int
-	}{"Track your order at " + siteURL + "/track with this order number and your phone number.", 11})
-	for _, entry := range lines {
-		if err := layout.line(entry.text, entry.size); err != nil {
-			return nil, err
-		}
-	}
-	return pdf.GetBytesPdfReturnErr()
+	d.totals(d.sumRows(order), badge)
+	d.notes()
+	return d.finish()
 }
 
 // readableDate turns a stored timestamp (the driver's 2026-11-07T12:15:23+06:00, or PostgreSQL's text form

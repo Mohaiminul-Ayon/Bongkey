@@ -14,10 +14,16 @@ import (
 // OrderAccessHandler maps private order access decisions to HTTP responses.
 type OrderAccessHandler struct {
 	Service orders.AccessService
-	// SiteURL is printed on the order slip so the customer knows where to track the order.
-	SiteURL string
+	// SiteURL and StorePhone are printed on the invoice and order slip so the customer knows where to track or ask.
+	SiteURL    string
+	StorePhone string
 	// Numbers emails a guest the order numbers placed with their email.
 	Numbers orders.OrderNumberService
+}
+
+// shop is the store contact printed on the PDFs.
+func (h OrderAccessHandler) shop() invoice.Shop {
+	return invoice.Shop{Website: h.SiteURL, Phone: h.StorePhone}
 }
 
 // SendOrderNumbers emails the order numbers placed with an email. Found or not, the answer is the same 202,
@@ -58,7 +64,7 @@ func (h OrderAccessHandler) GetInvoice(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "your invoice is ready after we confirm your order by phone; download the order slip for now"})
 		return
 	}
-	respondWithInvoice(c, order, err)
+	h.respondWithInvoice(c, order, err)
 }
 
 // GetSlip downloads the order slip (order number, products, total, how to track) after order-scoped guest
@@ -79,7 +85,7 @@ func (h OrderAccessHandler) GetSlip(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the order"})
 		return
 	}
-	data, err := invoice.RenderSlip(order, h.SiteURL)
+	data, err := invoice.RenderSlip(order, h.shop())
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create the order slip"})
 		return
@@ -93,11 +99,11 @@ func (h OrderAccessHandler) GetSlip(c *gin.Context) {
 func (h OrderAccessHandler) GetAdminInvoice(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	order, err := h.Service.Admin(c.Request.Context(), c.Param("id"))
-	respondWithInvoice(c, order, err)
+	h.respondWithInvoice(c, order, err)
 }
 
 // respondWithInvoice maps denied or failed reads to safe errors before PDF output starts.
-func respondWithInvoice(c *gin.Context, order orders.AdminDetail, err error) {
+func (h OrderAccessHandler) respondWithInvoice(c *gin.Context, order orders.AdminDetail, err error) {
 	if errors.Is(err, orders.ErrNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "order not found"})
 		return
@@ -106,7 +112,7 @@ func respondWithInvoice(c *gin.Context, order orders.AdminDetail, err error) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load invoice"})
 		return
 	}
-	data, err := invoice.Render(order)
+	data, err := invoice.Render(order, h.shop())
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create invoice"})
 		return
