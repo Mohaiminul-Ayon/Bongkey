@@ -180,8 +180,10 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 .icon-count { position: absolute; top: 4px; right: 2px; display: grid; min-width: 16px; height: 16px; place-items: center; padding: 0 4px; border-radius: 999px; background: var(--foreground); color: var(--inverse); font-size: 10px; font-weight: 700; letter-spacing: 0; }
 
 /* Buttons */
-.site-button { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 10px; padding: 12px 22px; border: 1px solid var(--foreground); border-radius: 999px; font-size: 14px; font-weight: 600; transition: opacity .2s, background .2s; }
+.site-button { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; gap: 10px; padding: 12px 22px; border: 1px solid var(--foreground); border-radius: 999px; font-size: 14px; font-weight: 600; transition: opacity .2s, background .2s, color .2s, border-color .2s, transform .15s; }
 .site-button:hover { opacity: .82; }
+/* A press shrinks the button a touch, so taps on phones feel registered before the next screen appears. */
+.site-button:active:not(:disabled) { transform: scale(.97); }
 .site-button:disabled { opacity: .4; }
 .button-primary { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
 .button-secondary { background: transparent; color: var(--foreground); border-color: var(--border); }
@@ -316,6 +318,22 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 .wish-button { position: absolute; top: 10px; right: 10px; z-index: 1; display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--foreground); font-size: 19px; line-height: 1; }
 .wish-button[aria-pressed="true"] { color: var(--sale); }
 .card-add { width: 100%; min-height: 40px; margin-top: 10px; padding: 8px 14px; font-size: 13px; }
+/* Product card: pointing at any part of the card (or tabbing into it) fills Add to bag, so the next step is obvious. */
+.product-card:hover .card-add:not(:disabled), .product-card:focus-within .card-add:not(:disabled), .card-add[data-added] { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); opacity: 1; }
+.product-card:hover .product-card-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.wish-button { transition: transform .2s, border-color .2s; }
+.wish-button:hover { border-color: var(--foreground); transform: scale(1.08); }
+/* Second photo (when the frame has one) fades in over the first on hover. */
+.product-visual-alt { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
+.product-card:hover .product-visual-alt { opacity: 1; }
+/* Loading: grey cards hold the grid's shape; a refilter dims the current cards instead of blanking them. */
+.product-grid[data-refreshing] { opacity: .5; transition: opacity .2s; }
+.card-skeleton { display: grid; gap: 10px; }
+.card-skeleton > span { display: block; border-radius: var(--radius); background: var(--surface-raised); }
+.card-skeleton-photo { aspect-ratio: 1 / 1; }
+.card-skeleton-line { height: 14px; width: 80%; margin-top: 4px; }
+.card-skeleton-line--short { width: 50%; margin-top: 0; }
+.card-skeleton-button { height: 40px; }
 .on-sale strong { color: var(--sale); }
 .sale-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sale); color: var(--inverse); font-size: 12px; font-weight: 700; vertical-align: middle; }
 .product-card-was { display: block; white-space: nowrap; }
@@ -328,7 +346,7 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 .product-card .site-button, .product-page .site-button { min-height: 44px; border-radius: 2px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
 .product-visual { aspect-ratio: 1 / 1; display: grid; place-items: center; position: relative; overflow: hidden; border-radius: var(--radius); background: var(--surface-raised); }
 .product-visual img { transition: transform .4s; }
-.product-card-link:hover .product-visual img { transform: scale(1.04); }
+.product-card:hover .product-visual img { transform: scale(1.05); }
 .product-photo-missing { display: grid; place-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .product-photo-missing svg { width: 56px; opacity: .45; }
 .product-card-badge { position: absolute; left: 12px; top: 12px; padding: 4px 10px; border-radius: 999px; background: var(--surface); font-size: 12px; font-weight: 600; }
@@ -521,11 +539,14 @@ section:has(> .admin-nav) [class~="bg-[#173c34]"] { background: var(--foreground
    no-preference, so visitors who ask for reduced motion see the page still. */
 @keyframes bk-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes bk-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bk-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes bk-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: no-preference) {
   .shelf-grid { animation: bk-fade .4s ease-out; }
   .wish-button[aria-pressed="true"] span { display: inline-block; animation: bk-pop .35s ease-out; }
   .added-note { display: inline-block; animation: bk-rise .3s ease-out both; }
+  .icon-count { animation: bk-pop .4s ease-out; }
+  .card-skeleton > span { background: linear-gradient(100deg, var(--surface-raised) 40%, var(--border) 50%, var(--surface-raised) 60%) 0 0 / 300% 100%; animation: bk-shimmer 1.4s linear infinite; }
   .product-visual img { transition: transform .8s cubic-bezier(.2, .6, .2, 1); }
 
 }
