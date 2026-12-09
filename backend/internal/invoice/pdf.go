@@ -13,7 +13,8 @@ import (
 //go:embed fonts/HindSiliguri-Regular.ttf
 var invoiceFont []byte
 
-// logoPNG is the Bongkey wordmark from frontend/public/images/bongkey-logo.png, cropped, on a transparent background.
+// logoPNG is the website header logo (BrandLogo: the round "b" monogram, BONGKEY and "see life clearly"),
+// drawn at 4x on a transparent background (761 x 256 px).
 //
 //go:embed logo.png
 var logoPNG []byte
@@ -246,7 +247,7 @@ func (d *doc) header(facts [][2]string) {
 		d.err = err
 		return
 	}
-	d.err = d.pdf.ImageByHolder(logo, left, 46, &gopdf.Rect{W: 160, H: 160 * 170 / 560.0})
+	d.err = d.pdf.ImageByHolder(logo, left, 46, &gopdf.Rect{W: 150, H: 150 * 256 / 761.0})
 	var contact []string
 	if site := strings.TrimPrefix(strings.TrimPrefix(d.shop.Website, "https://"), "http://"); site != "" {
 		contact = append(contact, site)
@@ -255,7 +256,7 @@ func (d *doc) header(facts [][2]string) {
 		contact = append(contact, "WhatsApp "+d.shop.Phone)
 	}
 	d.font(8.5, muted)
-	d.at(left+3, 104, strings.Join(contact, "   ·   "))
+	d.at(left+3, 106, strings.Join(contact, "   ·   "))
 
 	d.font(26, ink)
 	d.atRight(right, 38, d.title)
