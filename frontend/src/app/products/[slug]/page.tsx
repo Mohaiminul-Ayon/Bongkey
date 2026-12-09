@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import { LensPanel } from "@/components/LensPanel";
 import { ProductCard } from "@/components/ProductCard";
@@ -15,13 +15,14 @@ import { discountPercent, formatPrice, type Product } from "@/lib/products";
 /** ProductDetailsPage renders only products returned by the live catalog. */
 export default function ProductDetailsPage() {
   const params = useParams<{ slug: string }>();
+  const router = useRouter();
   const [product, setProduct] = useState<Product | null>(null);
   const [related, setRelated] = useState<Product[]>([]);
   const [error, setError] = useState("");
   const [showTryOn, setShowTryOn] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
   const [showLenses, setShowLenses] = useState(false);
-  const { addItem, openBag } = useCart();
+  const { addItem, buyNow, openBag } = useCart();
 
   useEffect(() => {
     let active = true;
@@ -79,9 +80,10 @@ export default function ProductDetailsPage() {
           </div> : null}
 
           <div className="product-actions">
-            {/* Frame only is the default: Add to bag puts the bare frame in the bag at once; lenses are chosen in the panel. */}
+            {/* Frame only is the default: Buy now and Add to bag take the bare frame; lenses are chosen in the panel. */}
             {(variant.stockQuantity ?? 0) < 1 ? <Button disabled>Out of stock</Button> : <>
-              <Button onClick={() => { addItem(variant); openBag(); }}>Add to bag</Button>
+              <Button onClick={() => { buyNow(variant); router.push("/checkout"); }}>Buy now</Button>
+              <Button variant="secondary" onClick={() => { addItem(variant); openBag(); }}>Add to bag</Button>
               <Button variant="secondary" onClick={() => setShowLenses(true)}>{product.shape === "sunglass" ? "With power lenses" : "With lenses"}</Button>
             </>}
             {/* Try on appears only once the owner adds a try-on mockup for this frame. */}

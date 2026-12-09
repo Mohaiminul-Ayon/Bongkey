@@ -22,6 +22,8 @@ type CartContextValue = {
   deliverySettings: DeliverySettings | null;
   refreshDeliverySettings: () => Promise<void>;
   addItem: (product: Product, lens?: CartLens) => void;
+  /** buyNow makes sure the bag holds this frame without lenses, so Buy now can go straight to checkout. */
+  buyNow: (product: Product) => void;
   updateQuantity: (lineId: string, quantity: number) => void;
   removeItem: (lineId: string) => void;
   clearCart: () => void;
@@ -96,6 +98,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           if (existing) return current.map((item) => (item === existing ? { ...item, quantity: item.quantity + 1 } : item));
           return [...current, { lineId: newLineId(), product, quantity: 1, lensOption: lens ? "" : "Frame only", lens }];
         });
+      },
+      buyNow(product) {
+        // A second Buy now press (or one after Add to bag) must not order a second pair.
+        setItems((current) => current.some((item) => item.product.slug === product.slug && !item.lens)
+          ? current
+          : [...current, { lineId: newLineId(), product, quantity: 1, lensOption: "Frame only" }]);
       },
       updateQuantity(lineId, quantity) {
         setItems((current) =>

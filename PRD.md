@@ -1,6 +1,6 @@
 # Eyewear Ecommerce — Base PRD
 
-Version: 2.66
+Version: 2.67
 Last updated: 2026-11-05
 Status: Revised staged scope; existing prototype has unresolved blockers and is not ready for real customers.  
 Owner: Business owner / sole administrator
@@ -751,6 +751,7 @@ Required working artifacts should be lean: this PRD/backlog, AGENTS.md, a mainta
 | 2026-12-09 | 2.64 | Shop UX (#124): Add to bag fills when a product card is hovered or focused, second photo on hover, bag count pop, button press feedback, skeleton cards on first load and dimmed cards while a filter loads. |
 | 2026-12-09 | 2.65 | BASE-01 in Review/QA: README and the section 16 implementation table reconciled with the code; local Go vet/test, LF gofmt and frontend tsc/build results recorded; CI baseline confirmed. |
 | 2026-12-09 | 2.66 | Invoice and order slip redesign (PDF-01): the website's round "b" BONGKEY logo, shop website and WhatsApp (new `STORE_PHONE` setting), item table with lens lines, ৳ amounts, totals with a paid/due badge, exchange rules and page numbers. |
+| 2026-12-09 | 2.67 | Buy now: product page and product cards get a Buy now button that puts the frame (frame only, never a second pair) in the bag and opens checkout with the whole bag (owner answers: whole bag, page and cards). |
 | 2026-11-12 | 2.56 | Product cards always show Add to bag; "Choose options" removed because each colour is uploaded as its own product. (2.54 and 2.55 are on their own branches.) |
 | 2026-11-12 | 2.55 | Product page photos show whole (no cropping or stretched box), with a blurred fill behind photos of any shape; square photo box on phones; admin photo-shape tip. (2.54 is THEME-01 on its own branch.) |
 | 2026-11-12 | 2.54 | THEME-01: "Onyx & champagne" dark mode (neutral near-black, ivory text, champagne-gold buttons and accents); older fixed colours readable in dark mode; first visit follows the device's light/dark setting. Light mode unchanged. Also fixes two Place order buttons showing on phones. |

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ProductVisual } from "@/components/ProductVisual";
 import { useCart } from "@/lib/cart";
@@ -9,10 +10,12 @@ import { useWishlist } from "@/lib/wishlist";
 
 type ProductCardProps = { product: Product };
 
-/** ProductCard leads with the photo and opens the product; Add to bag puts the frame straight in the bag.
+/** ProductCard leads with the photo and opens the product; Add to bag puts the frame straight in the bag and Buy now
+ * takes it (frame only) to checkout.
  * Each colour is uploaded as its own product (owner decision 2026-11-12), so the card never asks to choose options. */
 export function ProductCard({ product }: ProductCardProps) {
-  const { items, addItem, openBag } = useCart();
+  const router = useRouter();
+  const { items, addItem, buyNow, openBag } = useCart();
   const wishlist = useWishlist();
   const [added, setAdded] = useState(false);
   // The same default the product page uses: this frame if in stock, else its first in-stock option.
@@ -58,21 +61,27 @@ export function ProductCard({ product }: ProductCardProps) {
           <p className="product-card-detail">{product.material} · {product.color}</p>
         </div>
       </Link>
-      <button
-        type="button"
-        className="site-button button-secondary card-add"
-        data-added={added || undefined}
-        disabled={!sellable || atLimit}
-        aria-label={`Add ${product.name} to bag`}
-        onClick={() => {
-          if (!sellable) return;
-          addItem(sellable);
-          setAdded(true);
-          openBag();
-        }}
-      >
-        {!sellable ? "Out of stock" : atLimit ? "All in your bag" : added ? <span className="added-note">Added ✓</span> : "Add to bag"}
-      </button>
+      {!sellable ? <button type="button" className="site-button button-secondary card-add" disabled>Out of stock</button> : (
+        <div className="card-actions">
+          <button
+            type="button"
+            className="site-button button-secondary card-add"
+            data-added={added || undefined}
+            disabled={atLimit}
+            aria-label={`Add ${product.name} to bag`}
+            onClick={() => {
+              addItem(sellable);
+              setAdded(true);
+              openBag();
+            }}
+          >
+            {atLimit ? "All in bag" : added ? <span className="added-note">Added ✓</span> : "Add to bag"}
+          </button>
+          {/* Still works when all stock is in the bag: buyNow adds nothing then and checkout opens. */}
+          <button type="button" className="site-button button-secondary card-buy" aria-label={`Buy ${product.name} now`}
+            onClick={() => { buyNow(sellable); router.push("/checkout"); }}>Buy now</button>
+        </div>
+      )}
     </article>
   );
 }
