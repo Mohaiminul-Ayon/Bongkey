@@ -26,12 +26,20 @@ const steps = [
   { title: "Pay your way", text: "Frames: cash on delivery, with the delivery charge by bKash first. Lens orders: by bKash before we make them." },
 ];
 
+// The two big photo tiles under the collection; the catalog's gender filter keeps unisex frames in both.
+const audiences = [
+  { href: "/products?gender=men", src: "/images/lookbook/golden-hour.jpg", alt: "Man in round tortoiseshell sunglasses", kicker: "For him", title: "Men", link: "Shop men's frames" },
+  { href: "/products?gender=women", src: "/images/home/for-her.jpg", alt: "Woman in gold geometric sunglasses", kicker: "For her", title: "Women", link: "Shop women's frames" },
+];
+
 /** TextLink is the quiet underlined call to action used across the home page. */
 function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link className="text-link" href={href}>{children} <span aria-hidden="true">→</span></Link>;
 }
 
-/** Home is an editorial storefront: the animated eyewear hero, moving brand lines, shop by shape, the brand film, one shelf with Featured / Eyeglasses / Sunglasses, the sunglasses lookbook, a photo story and the ordering steps. */
+/** Home is an editorial storefront in the owner's order: the animated eyewear hero, one shelf with Featured /
+ * Eyeglasses / Sunglasses, the men and women photo tiles, moving brand lines, shop by shape, the brand film, then the
+ * sunglasses lookbook, a photo story and the ordering steps. */
 export default function Home() {
   const [featured, setFeatured] = useState<Product[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -58,25 +66,6 @@ export default function Home() {
         <li>Cash on delivery</li><li>Delivery across Bangladesh</li><li>Invoice with every order</li>
       </ul>
 
-      {/* Kinetic brand lines: they drift on their own, speed up and lean with the scroll, and can be dragged. */}
-      <div className="velocity-band">
-        <ScrollVelocity
-          texts={["See life clearly", "Frames for every face"]}
-          velocity={50}
-          skewWithVelocity={10}
-          scaleWithVelocity={0.12}
-          outlineAlternate
-          draggable
-          fadeEdges
-          gap={28}
-          separator={<Glasses aria-hidden="true" className="velocity-mark" />}
-        />
-      </div>
-
-      <ShapeShelf shapes={shapes} />
-
-      <AdFilm />
-
       <section className="home-section" aria-labelledby="shelf-title">
         <div className="shelf-head">
           <div>
@@ -96,6 +85,38 @@ export default function Home() {
         {shown.length === 0 ? <p className="empty-note">Frames will appear here soon.</p> : null}
         <div className="shelf-foot"><TextLink href={active.href}>{active.link}</TextLink></div>
       </section>
+
+      <section className="audience" aria-label="Shop by who it is for">
+        {audiences.map((item) => (
+          <Link key={item.href} className="audience-tile" href={item.href}>
+            <img alt={item.alt} src={item.src} loading="lazy" decoding="async" />
+            <span className="audience-copy">
+              <span className="kicker">{item.kicker}</span>
+              <span className="audience-title display">{item.title}</span>
+              <span className="text-link">{item.link} <span aria-hidden="true">→</span></span>
+            </span>
+          </Link>
+        ))}
+      </section>
+
+      {/* Kinetic brand lines: they drift on their own, speed up and lean with the scroll, and can be dragged. */}
+      <div className="velocity-band">
+        <ScrollVelocity
+          texts={["See life clearly", "Frames for every face"]}
+          velocity={50}
+          skewWithVelocity={10}
+          scaleWithVelocity={0.12}
+          outlineAlternate
+          draggable
+          fadeEdges
+          gap={28}
+          separator={<Glasses aria-hidden="true" className="velocity-mark" />}
+        />
+      </div>
+
+      <ShapeShelf shapes={shapes} />
+
+      <AdFilm />
 
       <Lookbook />
 
