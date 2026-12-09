@@ -85,6 +85,8 @@ type Worker struct {
 	// OwnerEmail receives the daily summary; empty turns it off.
 	OwnerEmail string
 	SiteURL    string
+	// StorePhone is printed on the invoice attached to emails.
+	StorePhone string
 	// Interval is how often the queue is checked; Now is replaced in tests.
 	Interval time.Duration
 	Now      func() time.Time
@@ -173,7 +175,7 @@ func (w Worker) invoice(ctx context.Context, orderID int) (*mail.Attachment, err
 	if err != nil {
 		return nil, err
 	}
-	pdf, err := invoice.Render(order)
+	pdf, err := invoice.Render(order, invoice.Shop{Website: w.SiteURL, Phone: w.StorePhone})
 	if err != nil {
 		return nil, err
 	}

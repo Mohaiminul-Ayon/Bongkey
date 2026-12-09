@@ -25,11 +25,11 @@ func TestReadableDate(t *testing.T) {
 func TestRenderSlip(t *testing.T) {
 	order := orders.AdminDetail{Items: []orders.Item{{ProductName: "Noor Gold Rim", LensOption: "Frame only", Quantity: 1, TotalPrice: 2290}}}
 	order.OrderNumber, order.Total = "ORD-000192", 2420
-	pdf, err := RenderSlip(order, "https://shop.example")
+	pdf, err := RenderSlip(order, Shop{Website: "https://shop.example", Phone: "01712345678"})
 	if err != nil || !strings.HasPrefix(string(pdf), "%PDF-") {
 		t.Fatalf("slip not rendered: %v", err)
 	}
-	if _, err := RenderSlip(orders.AdminDetail{}, ""); err == nil {
+	if _, err := RenderSlip(orders.AdminDetail{}, Shop{}); err == nil {
 		t.Fatal("empty order rendered a slip")
 	}
 }
