@@ -7,7 +7,7 @@ import { AdFilm } from "@/components/AdFilm";
 import { Lookbook } from "@/components/Lookbook";
 import { ProductCard } from "@/components/ProductCard";
 import { EyewearHero } from "@/components/hero/EyewearHero";
-import ScrollVelocity from "@/components/ScrollVelocity";
+import { ScrollVelocity } from "@/components/ScrollVelocity";
 import { ShapeShelf } from "@/components/ShapeShelf";
 import { assetUrl, fetchFeaturedProducts, fetchFrameShapes, fetchProducts, type FrameShape } from "@/lib/api";
 import { type Product } from "@/lib/products";

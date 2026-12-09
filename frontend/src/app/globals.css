@@ -185,10 +185,16 @@ html[data-theme="dark"] main a.underline { color: var(--link); }
 .text-link { display: inline-flex; align-items: center; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid currentColor; font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .text-link span { transition: transform .2s; }
 .text-link:hover span { transform: translateX(4px); }
-/* Moving brand lines under the hero (React Bits ScrollVelocity, restyled in the display face). */
-.velocity-band { display: grid; gap: 4px; padding: clamp(48px, 7vw, 96px) 0; overflow: hidden; }
-.velocity-band .scroller { font-family: var(--font-display), Georgia, serif; font-size: clamp(44px, 9vw, 136px); font-weight: 400; line-height: 1.12; letter-spacing: -0.02em; filter: none; }
-.velocity-band .parallax:nth-child(2) .scroller { font-style: italic; }
+/* Moving brand lines under the hero (ScrollVelocity): the track is moved by GSAP, never by layout. */
+.velocity-band { padding: clamp(48px, 7vw, 96px) 0; overflow: hidden; }
+.velocity { display: grid; gap: 4px; }
+.velocity--fade { -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); }
+.velocity-row { position: relative; overflow: hidden; }
+.velocity-row--drag { cursor: grab; touch-action: pan-y; user-select: none; }
+.velocity-row--drag:active { cursor: grabbing; }
+.velocity-track { display: flex; white-space: nowrap; font-family: var(--font-display), Georgia, serif; font-size: clamp(44px, 9vw, 136px); font-weight: 400; line-height: 1.12; letter-spacing: -0.02em; will-change: transform; }
+.velocity-track > span { flex-shrink: 0; }
+.velocity-track--outline { font-style: italic; -webkit-text-fill-color: transparent; -webkit-text-stroke: max(1px, .028em) currentColor; }
 .velocity-mark { display: inline-block; width: .55em; height: .55em; color: var(--muted); vertical-align: middle; stroke-width: 1.4; }
 /* Sunglasses lookbook: a sideways strip. Phones swipe it; wide screens pin it and scroll it sideways (see Lookbook). */
 .lookbook { overflow: hidden; background: var(--surface-raised); }
