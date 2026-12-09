@@ -1,48 +1,46 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Pause, Play } from "lucide-react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 const FILMS = {
   wide: { src: "/videos/bongkey-ad-wide.mp4", poster: "/videos/bongkey-ad-wide.jpg" },
   tall: { src: "/videos/bongkey-ad-tall.mp4", poster: "/videos/bongkey-ad-tall.jpg" },
 };
 
-/** AdFilm is the home page's brand film: the 9:16 cut on phones and the 16:9 cut elsewhere. It plays muted and only
- * while on screen; reduced-motion visitors start it themselves. */
+/** AdFilm is the home page's brand film: the 9:16 cut on phones and the 16:9 cut elsewhere. It loops continuously and
+ * muted under a thin editorial grid and a passing light flare; reduced-motion visitors see the still poster instead. */
 export function AdFilm() {
+  const media = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [film, setFilm] = useState<keyof typeof FILMS | null>(null);
-  const [playing, setPlaying] = useState(false);
-  // Set when the visitor pauses, so scrolling back into view does not restart it against their wish.
-  const pausedByVisitor = useRef(false);
+  const [autoplay, setAutoplay] = useState(false);
 
   // Picks the cut once on the client, so the browser downloads only one of the two files.
   useEffect(() => {
     setFilm(window.matchMedia("(max-width: 767px)").matches ? "tall" : "wide");
+    setAutoplay(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
 
-  // Plays while at least a third of the film is visible and pauses when it leaves, to save data and battery.
-  useEffect(() => {
-    const element = video.current;
-    if (!element || !film) return;
-    const autoplay = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) element.pause();
-      else if (autoplay && !pausedByVisitor.current) element.play().catch(() => undefined);
-    }, { threshold: 0.33 });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [film]);
+  // The grid lines draw across the film as it scrolls into view (the framed opening itself lives in ScrollEffects).
+  useLayoutEffect(() => {
+    const root = media.current;
+    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const ctx = gsap.context(() => {
+      gsap.timeline({ scrollTrigger: { trigger: root, start: "top 80%", end: "top 20%", scrub: 0.8 } })
+        .from(".ad-film-grid i:nth-child(-n+2)", { scaleY: 0, stagger: 0.1, ease: "none" }, 0)
+        .from(".ad-film-grid i:nth-child(n+3)", { scaleX: 0, stagger: 0.1, ease: "none" }, 0.1);
+    }, root);
+    return () => ctx.revert();
+  }, []);
 
-  function toggle() {
-    const element = video.current;
-    if (!element) return;
-    pausedByVisitor.current = !element.paused;
-    if (element.paused) element.play().catch(() => undefined);
-    else element.pause();
-  }
+  // Starts playback once the source is set; the autoplay attribute alone can miss a source added after mount.
+  useEffect(() => {
+    if (film && autoplay) video.current?.play().catch(() => undefined);
+  }, [film, autoplay]);
 
   const source = film ? FILMS[film] : null;
 
@@ -52,25 +50,13 @@ export function AdFilm() {
         <p className="kicker">The Bongkey film</p>
         <h2 id="film-title" className="display">Made to be <em>seen in.</em></h2>
       </div>
-      <div className="ad-film-media" data-unmask>
+      <div ref={media} className="ad-film-media" data-unmask>
         {/* The film is mood only: its words repeat the page headings, so screen readers skip it. */}
-        <video
-          ref={video}
-          aria-hidden="true"
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          poster={source?.poster}
-          src={source?.src}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-        />
+        <video ref={video} aria-hidden="true" muted loop playsInline autoPlay={autoplay} preload="metadata" poster={source?.poster} src={source?.src} />
+        <div className="ad-film-grid" aria-hidden="true"><i /><i /><i /><i /></div>
+        <div className="ad-film-flare" aria-hidden="true" />
         <div className="ad-film-bar">
           <Link className="ad-film-cta" href="/products">Shop the collection <span aria-hidden="true">→</span></Link>
-          <button type="button" className="ad-film-toggle" onClick={toggle} aria-label={playing ? "Pause the film" : "Play the film"}>
-            {playing ? <Pause aria-hidden="true" size={18} /> : <Play aria-hidden="true" size={18} />}
-          </button>
         </div>
       </div>
     </section>
