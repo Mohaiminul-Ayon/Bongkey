@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { AdFilm } from "@/components/AdFilm";
+import { Lookbook } from "@/components/Lookbook";
 import { ProductCard } from "@/components/ProductCard";
 import { EyewearHero } from "@/components/hero/EyewearHero";
 import { ShapeShelf } from "@/components/ShapeShelf";
@@ -27,7 +29,7 @@ function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link className="text-link" href={href}>{children} <span aria-hidden="true">→</span></Link>;
 }
 
-/** Home is an editorial storefront: the animated eyewear hero, shop by shape, one shelf with Featured / Eyeglasses / Sunglasses, a photo story and the ordering steps. */
+/** Home is an editorial storefront: the animated eyewear hero, shop by shape, the brand film, one shelf with Featured / Eyeglasses / Sunglasses, the sunglasses lookbook, a photo story and the ordering steps. */
 export default function Home() {
   const [featured, setFeatured] = useState<Product[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -56,6 +58,8 @@ export default function Home() {
 
       <ShapeShelf shapes={shapes} />
 
+      <AdFilm />
+
       <section className="home-section" aria-labelledby="shelf-title">
         <div className="shelf-head">
           <div>
@@ -75,6 +79,8 @@ export default function Home() {
         {shown.length === 0 ? <p className="empty-note">Frames will appear here soon.</p> : null}
         <div className="shelf-foot"><TextLink href={active.href}>{active.link}</TextLink></div>
       </section>
+
+      <Lookbook />
 
       <section className="home-story" aria-labelledby="story-title">
         <div className="home-story-media">
