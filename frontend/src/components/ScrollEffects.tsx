@@ -3,11 +3,16 @@
 import { useEffect } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
 
 // Content that rises into view as the visitor scrolls, on every shop page.
 const RISE = [
-  ".home-section > .kicker", ".home-section > h2", ".shape-tabs", ".shelf-head", ".shape-row > li", ".product-grid > *",
-  ".home-steps li", ".home-story-copy > *", ".related-section > h2", ".perk-strip li", ".ad-film-head > *", ".lookbook-intro > *",
+  ".home-section > .kicker", ".shelf-head .kicker", ".shelf-tabs", ".shape-tabs", ".shape-row > li", ".product-grid > *",
+  ".home-steps li", ".home-story-copy > :not(h2)", ".perk-strip li", ".ad-film-head > .kicker", ".lookbook-intro > :not(h2)",
+].join(",");
+// Headings whose words rise out of a line mask and un-blur, one after another. Add data-split to opt any heading in.
+const SPLIT = [
+  ".home-section h2", ".ad-film-head h2", ".lookbook-intro h2", ".home-story-copy h2", ".related-section > h2", ".catalog-intro h1", "[data-split]",
 ].join(",");
 // Photos and films that open from a framed window to full size, tied to the scroll position.
 const UNMASK = ".home-story-media img, [data-unmask] video";
@@ -17,10 +22,11 @@ const UNMASK = ".home-story-media img, [data-unmask] video";
 export function ScrollEffects() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.registerPlugin(ScrollTrigger);
+    gsap.registerPlugin(ScrollTrigger, SplitText);
     const seen = new WeakSet<Element>();
     let triggers: ScrollTrigger[] = [];
     let frame = 0;
+    let stopped = false;
 
     // rise sets up the fade-and-rise for elements not seen before; batching staggers cards that enter together.
     const rise = (elements: HTMLElement[]) => {
@@ -42,6 +48,23 @@ export function ScrollEffects() {
       if (tl.scrollTrigger) triggers.push(tl.scrollTrigger);
     };
 
+    // split reveals a heading word by word. The split is undone when the reveal ends, so the heading re-wraps
+    // naturally on resize and React never meets the extra elements on a later render.
+    const split = (heading: HTMLElement) => {
+      const parts = SplitText.create(heading, { type: "lines,words", mask: "lines" });
+      const reveal = gsap.from(parts.words, {
+        yPercent: 110,
+        opacity: 0,
+        filter: "blur(6px)",
+        duration: 1.1,
+        ease: "expo.out",
+        stagger: 0.06,
+        scrollTrigger: { trigger: heading, start: "top 90%", once: true },
+        onComplete: () => parts.revert(),
+      });
+      if (reveal.scrollTrigger) triggers.push(reveal.scrollTrigger);
+    };
+
     const scan = () => {
       frame = 0;
       // Drop triggers whose element left the page (a route change), so they do not pile up.
@@ -53,10 +76,12 @@ export function ScrollEffects() {
       const fresh = (selector: string) => gsap.utils.toArray<HTMLElement>(selector).filter((element) => !seen.has(element));
       const risers = fresh(RISE);
       const media = fresh(UNMASK);
-      if (!risers.length && !media.length) return;
-      [...risers, ...media].forEach((element) => seen.add(element));
+      const headings = fresh(SPLIT);
+      if (!risers.length && !media.length && !headings.length) return;
+      [...risers, ...media, ...headings].forEach((element) => seen.add(element));
       if (risers.length) rise(risers);
       media.forEach(unmask);
+      headings.forEach(split);
       // New content changes the page height, so trigger positions are measured again; only then, to avoid jumps.
       ScrollTrigger.refresh();
     };
@@ -64,8 +89,10 @@ export function ScrollEffects() {
     // One scan per animation frame at most, however many nodes React adds.
     const observer = new MutationObserver(() => { frame ||= requestAnimationFrame(scan); });
     observer.observe(document.body, { childList: true, subtree: true });
-    scan();
+    // Split only once the web fonts are in, so line breaks are measured with the real letter widths.
+    document.fonts.ready.then(() => { if (!stopped) frame ||= requestAnimationFrame(scan); });
     return () => {
+      stopped = true;
       observer.disconnect();
       cancelAnimationFrame(frame);
       triggers.forEach((trigger) => trigger.kill());

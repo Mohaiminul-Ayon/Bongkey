@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
+import { RotatingWords } from "@/components/RotatingWords";
 import { FaceIllustration } from "./FaceIllustration";
 import { FRAMES, FRAME_STYLES, type FrameStyle } from "./frameGeometry";
 import styles from "./EyewearHero.module.css";
@@ -38,7 +40,7 @@ export function EyewearHero() {
   useLayoutEffect(() => {
     const scope = root.current;
     if (!scope) return;
-    gsap.registerPlugin(ScrollTrigger);
+    gsap.registerPlugin(ScrollTrigger, SplitText);
     const mm = gsap.matchMedia(scope);
     let introPlayed = false;
 
@@ -87,8 +89,10 @@ export function EyewearHero() {
           const length = path.getTotalLength();
           gsap.set(path, { strokeDasharray: length, strokeDashoffset: length });
         });
+        // The headline arrives letter by letter, rising and un-blurring inside each line's mask; the split is undone after.
+        const title = SplitText.create(q("h1")[0], { type: "chars" });
         gsap.timeline({ defaults: { ease: "expo.out" } })
-          .from(q("[data-reveal] > span"), { yPercent: 115, duration: 1.3, stagger: 0.1 }, 0.1)
+          .from(title.chars, { yPercent: 115, opacity: 0, filter: "blur(10px)", rotate: 4, duration: 1.3, stagger: 0.035, onComplete: () => title.revert() }, 0.1)
           .from(q("[data-fade]"), { y: 20, opacity: 0, duration: 1.1, stagger: 0.08 }, 0.55)
           .to(lines, { strokeDashoffset: 0, duration: 1.8, ease: "power2.inOut", stagger: 0.03, clearProps: "strokeDasharray,strokeDashoffset" }, 0)
           .from(q("[data-eye], [data-brow]"), { opacity: 0, duration: 0.8, ease: "power1.out" }, 1.1)
@@ -243,9 +247,12 @@ export function EyewearHero() {
       <div className={styles.copy} data-copy>
         <p className="kicker" data-fade>Bongkey eyewear · Bangladesh</p>
         <h1 id="home-title" className={`display ${styles.title}`}>
-          <span className={styles.titleLine} data-reveal><span>See life</span></span>
+          <span className={styles.titleLine} data-reveal><span>See life</span></span>{" "}
           <span className={styles.titleLine} data-reveal><span><em>clearly.</em></span></span>
         </h1>
+        <p className={styles.rotator} data-fade>
+          Eyewear for <RotatingWords words={["every face", "every day", "every light", "every mood"]} label="every face, every day, every light and every mood." />
+        </p>
         <p className={styles.lead} data-fade>Frames for the way you live, chosen with care and delivered across Bangladesh.</p>
         <div className={styles.actions} data-fade>
           <Link className={styles.shop} href="/products">
