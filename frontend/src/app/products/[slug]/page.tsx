@@ -84,9 +84,9 @@ export default function ProductDetailsPage() {
               <Button onClick={() => { addItem(variant); openBag(); }}>Add to bag</Button>
               <Button variant="secondary" onClick={() => setShowLenses(true)}>{product.shape === "sunglass" ? "With power lenses" : "With lenses"}</Button>
             </>}
-            <Button variant="secondary" disabled={!variant.tryOnImageUrl} onClick={() => setShowTryOn(true)}>Try on</Button>
+            {/* Try on appears only once the owner adds a try-on mockup for this frame. */}
+            {variant.tryOnImageUrl ? <Button variant="secondary" onClick={() => setShowTryOn(true)}>Try on</Button> : null}
           </div>
-          {!variant.tryOnImageUrl ? <p className="info-note">Try-on preview will be available when a frame mockup is added.</p> : null}
           <p className="info-note">Exchange the frame within 3 days of delivery. See our <Link href="/return-policy" className="underline underline-offset-4">return &amp; exchange policy</Link>.</p>
 
           <div className="product-block">

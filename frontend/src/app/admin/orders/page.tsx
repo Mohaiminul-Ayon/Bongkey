@@ -142,7 +142,7 @@ export default function AdminOrdersPage() {
                         {order.lens_order ? <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-bold">Lens</span> : null}
                       </p>
                       <RiskFlags flags={order.risk_flags} />
-                      <Link className="mt-2 inline-block text-sm font-black text-[#173c34] underline" href={`/admin/orders/${order.id}`}>View details</Link>
+                      <Link className="mt-1 inline-flex min-h-11 items-center text-sm font-black text-[#173c34] underline" href={`/admin/orders/${order.id}`}>View details</Link>
                     </div>
                     <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-black uppercase tracking-wide">
                       {orderStatusLabel[order.order_status] ?? order.order_status}

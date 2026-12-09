@@ -56,7 +56,7 @@ export function PasswordSignInForm({ onSignedIn, onForgot }: { onSignedIn: () =>
         <Input id="signin-email" name="email" type="email" required autoComplete="email" placeholder="you@gmail.com" />
       </div>
       <PasswordField id="signin-password" autoComplete="current-password" action={
-        <button type="button" onClick={onForgot} className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Forgot password?</button>
+        <button type="button" onClick={onForgot} className="inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Forgot password?</button>
       } />
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       <Button type="submit" size="lg" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
