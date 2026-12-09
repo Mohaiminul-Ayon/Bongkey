@@ -49,12 +49,16 @@
 
 .copy { position: relative; z-index: 1; }
 
-.title { margin: 18px 0 0; font-size: clamp(56px, 8.2vw, 132px); line-height: .94; }
+.title { margin: 18px 0 0; font-size: clamp(64px, 9.4vw, 152px); font-weight: 500; line-height: .9; letter-spacing: -.02em; }
 /* Each line clips its inner span so the text can rise into view; the padding keeps italic descenders visible. */
 .titleLine { display: block; overflow: hidden; padding-bottom: .08em; }
 .titleLine > span { display: inline-block; }
 
-.lead { max-width: 30rem; margin: 22px 0 0; color: var(--muted); font-size: clamp(16px, 1.3vw, 18px); line-height: 1.65; }
+/* The rotating keyword line under the headline; the changing word is set in ink, the lead-in in muted. */
+.rotator { margin: 18px 0 0; color: var(--muted); font-family: var(--font-display), Georgia, serif; font-size: clamp(24px, 2.3vw, 34px); font-style: italic; line-height: 1.2; }
+.rotator :global(.rotating-word) { color: var(--ink); }
+
+.lead { max-width: 30rem; margin: 18px 0 0; color: var(--muted); font-size: clamp(16px, 1.3vw, 18px); line-height: 1.65; }
 
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; margin-top: 34px; }
 
@@ -207,6 +211,6 @@
   .hero { grid-template-columns: minmax(0, 1fr); gap: 4px; min-height: auto; padding-top: 108px; padding-bottom: 104px; }
   .stage { order: -1; }
   .art { width: min(100%, calc(52svh * 520 / 640)); }
-  .title { font-size: clamp(52px, 13vw, 96px); }
+  .title { font-size: clamp(58px, 15vw, 104px); }
   .picker { margin-top: 32px; }
 }
