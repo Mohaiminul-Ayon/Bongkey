@@ -114,10 +114,11 @@ function Catalog() {
   const shape = shapes.find((item) => item.key === shapeKey);
   const shown = shape ? ofType.filter((product) => product.shapes?.includes(shape.key)) : ofType;
   const filtered = Boolean(minPrice || maxPrice || sort);
-  const typeHref = (key: string) => {
+  // hrefWith is this view's link with one filter changed, for the type tabs and shape chips.
+  const hrefWith = (name: "type" | "shape", value: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (key) params.set("type", key);
-    else params.delete("type");
+    if (value) params.set(name, value);
+    else params.delete(name);
     const query = params.toString();
     return query ? `/products?${query}` : "/products";
   };
@@ -132,11 +133,22 @@ function Catalog() {
       <div className="catalog-toolbar">
         <nav aria-label="Frame type" className="filter-chips">
           {frameTypes.map((item) => (
-            <Link key={item.key} aria-current={item.key === current.key ? "page" : undefined} className="filter-chip" href={typeHref(item.key)}>{item.label}</Link>
+            <Link key={item.key} aria-current={item.key === current.key ? "page" : undefined} className="filter-chip" href={hrefWith("type", item.key)}>{item.label}</Link>
           ))}
         </nav>
         <span className="catalog-count">{shown.length} {shown.length === 1 ? "frame" : "frames"}</span>
       </div>
+
+      {shapes.length > 0 ? (
+        <nav aria-label="Frame shape" className="shape-chips">
+          <Link aria-current={shape ? undefined : "page"} className="shape-chip" href={hrefWith("shape", "")}>All shapes</Link>
+          {shapes.map((item) => (
+            <Link key={item.key} aria-current={item.key === shape?.key ? "page" : undefined} className="shape-chip" href={hrefWith("shape", item.key)}>
+              <span aria-hidden="true" className="shape-chip-icon" style={{ maskImage: `url(/shapes/${item.key}.svg)` }} />{item.name}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
 
       <div className="catalog-filters">
         <div role="group" aria-labelledby="price-range-label" className="price-filter">
@@ -151,20 +163,6 @@ function Catalog() {
           {filtered ? <button className="price-reset" type="button" onClick={resetFilters}>Reset filters</button> : null}
         </div>
         <div className="catalog-selects">
-        {shapes.length > 0 ? (
-          <div className="sort-select">
-            <span aria-hidden="true">Shape</span>
-            <Select value={shape?.key ?? "all"} onValueChange={(value) => go({ shape: value === "all" ? undefined : value })}>
-              <SelectTrigger aria-label="Shape" className="w-[200px] rounded-[2px] bg-[var(--surface)] text-sm font-normal text-foreground normal-case tracking-normal shadow-none data-[size=default]:h-[41px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper" align="start" className="rounded-[2px]">
-                <SelectItem value="all" className="rounded-[2px] py-2">All shapes</SelectItem>
-                {shapes.map((item) => <SelectItem key={item.key} value={item.key} className="rounded-[2px] py-2">{item.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
         <div className="sort-select">
           <span aria-hidden="true">Sort by</span>
           <Select value={sort ?? "newest"} onValueChange={(value) => go({ sort: value === "newest" ? undefined : value })}>

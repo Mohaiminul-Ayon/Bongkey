@@ -312,15 +312,24 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 .empty-note { padding: 28px; border-radius: var(--radius); background: var(--surface-raised); color: var(--muted); }
 
 /* Product grid and card: the photo carries the card; text stays quiet. */
-.product-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 20px; }
+.product-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 44px 24px; }
 /* A column, so every card's bag button lines up at the bottom of its row. */
 .product-card { position: relative; display: flex; min-width: 0; flex-direction: column; }
 .wish-button { position: absolute; top: 10px; right: 10px; z-index: 1; display: grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--foreground); font-size: 19px; line-height: 1; }
 .wish-button[aria-pressed="true"] { color: var(--sale); }
 .card-add { width: 100%; min-height: 40px; margin-top: 10px; padding: 8px 14px; font-size: 13px; }
-.card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.card-actions > :only-child { grid-column: 1 / -1; }
 .card-actions .site-button { margin-top: 0; padding: 8px 10px; }
+.card-actions .button-secondary { background: var(--surface); }
 .card-buy { border-color: var(--foreground); }
+/* Mouse screens: the actions sit over the square photo (the box below is the photo's size) and rise in on hover or
+ * keyboard focus, so the grid stays photo, name and price. Clicks between the buttons still reach the photo link. */
+@media (hover: hover) {
+  .card-actions { position: absolute; inset: 0 0 auto; aspect-ratio: 1 / 1; margin: 0; padding: 14px; align-content: end; pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity .25s, transform .25s; }
+  .card-actions > * { pointer-events: auto; }
+  .product-card:hover .card-actions, .product-card:focus-within .card-actions, .card-actions:has([data-added]) { opacity: 1; transform: none; }
+}
 /* Product card: pointing at any part of the card (or tabbing into it) fills Add to bag, so the next step is obvious. */
 .product-card:hover .card-add:not(:disabled), .product-card:focus-within .card-add:not(:disabled), .card-add[data-added] { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); opacity: 1; }
 .product-card:hover .product-card-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
@@ -339,7 +348,7 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 .card-skeleton-button { height: 40px; }
 .on-sale strong { color: var(--sale); }
 .sale-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sale); color: var(--inverse); font-size: 12px; font-weight: 700; vertical-align: middle; }
-.product-card-was { display: block; white-space: nowrap; }
+.product-card-was { display: inline; white-space: nowrap; }
 .signin-link { padding: 0 12px 0 8px; }
 .signin-link[data-ready="false"] { visibility: hidden; }
 .profile-link { display: inline-flex; height: 40px; align-items: center; gap: 8px; padding: 0 12px 0 4px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; font-weight: 600; }
@@ -353,17 +362,17 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 .product-photo-missing { display: grid; place-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .product-photo-missing svg { width: 56px; opacity: .45; }
 .product-card-badge { position: absolute; left: 12px; top: 12px; padding: 4px 10px; border-radius: 999px; background: var(--surface); font-size: 12px; font-weight: 600; }
-.product-card-body { padding: 14px 4px 0; }
-.product-card-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.product-card-name { font-size: 15px; font-weight: 600; line-height: 1.35; }
-.product-card-price { flex: none; text-align: right; }
-.product-card-price strong { font-size: 15px; font-weight: 600; }
-.product-card-price del { color: var(--muted); font-size: 12px; }
-.product-card-detail { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.product-card-body { padding: 16px 2px 0; }
+/* Name, then price on its own line, like a printed catalog: long names never squeeze the price. */
+.product-card-row { display: grid; gap: 6px; }
+.product-card-name { font-size: 17px; font-weight: 500; line-height: 1.3; }
+.product-card-price strong { font-size: 17px; font-weight: 700; }
+.product-card-price del { margin-left: 8px; color: var(--muted); font-size: 13px; }
+.product-card-detail { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 
 /* Catalog */
 /* Catalog: serif title, underline type tabs and quiet squared filters, matching the home page. */
-.catalog-page { max-width: 1320px; min-height: 70vh; margin: auto; padding: 64px 32px 96px; }
+.catalog-page { max-width: 1640px; min-height: 70vh; margin: auto; padding: 64px 32px 96px; }
 .catalog-intro { padding-bottom: 28px; border-bottom: 1px solid var(--border); }
 .catalog-intro h1 { margin: 12px 0 0; font-size: clamp(48px, 6.2vw, 88px); line-height: .96; }
 .catalog-intro > p:last-child { max-width: 560px; margin: 16px 0 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
@@ -375,6 +384,13 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 .filter-chips .filter-chip:hover { color: var(--foreground); }
 .filter-chips .filter-chip[aria-current="page"] { border-color: var(--foreground); color: var(--foreground); font-weight: 600; }
 .catalog-count { color: var(--muted); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+/* Shape chips: a pill per shape with its line drawing, scrolling sideways when they do not fit. */
+.shape-chips { display: flex; gap: 10px; margin: 0 0 28px; padding: 2px 0 6px; overflow-x: auto; scrollbar-width: none; }
+.shape-chip { display: inline-flex; flex: none; align-items: center; gap: 10px; height: 44px; padding: 0 20px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 15px; font-weight: 500; transition: border-color .2s, background .2s, color .2s; }
+/* The drawing is a mask filled with the text colour, so it follows the active chip and the dark theme. */
+.shape-chip-icon { width: 30px; height: 17px; background: currentColor; mask: center / contain no-repeat; }
+.shape-chip:hover { border-color: var(--foreground); }
+.shape-chip[aria-current="page"] { border-color: var(--foreground); background: var(--foreground); color: var(--inverse); }
 .catalog-filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin: 0 0 36px; }
 .catalog-selects { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
 /* The price slider takes the width a pair of boxes used to; the range it shows sits above the track. */
@@ -528,10 +544,8 @@ section:has(> .admin-nav) [class~="bg-[#173c34]"] { background: var(--foreground
   .home-steps { grid-template-columns: 1fr; gap: 28px; margin-top: 32px; }
   .section-heading { align-items: start; flex-direction: column; gap: 8px; }
   .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
-  .product-card-row { flex-direction: column; gap: 2px; }
-  .product-card-price { text-align: left; }
-  .product-card-was { display: inline; margin-left: 6px; }
-  .product-card-name { font-size: 14px; }
+  .product-card-row { gap: 2px; }
+  .product-card-name, .product-card-price strong { font-size: 15px; }
   .card-actions { grid-template-columns: 1fr; }
   .catalog-page, .product-page { padding: 28px 16px 64px; }
   .product-actions { grid-template-columns: 1fr; }

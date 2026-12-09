@@ -61,7 +61,8 @@ export function ProductCard({ product }: ProductCardProps) {
           <p className="product-card-detail">{product.material} · {product.color}</p>
         </div>
       </Link>
-      {!sellable ? <button type="button" className="site-button button-secondary card-add" disabled>Out of stock</button> : (
+      {/* On mouse screens the buttons rise over the photo on hover; touch screens show them under the card. */}
+      {!sellable ? <div className="card-actions"><button type="button" className="site-button button-secondary card-add" disabled>Out of stock</button></div> : (
         <div className="card-actions">
           <button
             type="button"
