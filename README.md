@@ -189,30 +189,37 @@ npx tsc --noEmit
 npm run build
 ```
 
-## Guest order access (R0)
+On Windows with Git's `core.autocrlf`, `gofmt -l .` lists every Go file because of the CRLF line endings in the working copy. CI on Linux checks the committed LF files and is the source of truth for formatting.
 
-`POST /api/orders` requires a verified `customer_email` with an `email_proof` from the email OTP flow, plus an opaque `Idempotency-Key` header of 16–128 safe characters. New orders without verified email return `400` before stock changes. Retrying the same payload with the same key returns the original order receipt without decrementing stock again; reusing that key for different order data returns `409 Conflict`. The frontend generates and reuses this key for a pending checkout.
+## Guest order access
 
-The endpoint returns a `guest_access_token` with the order. The frontend keeps it in browser `sessionStorage` under that order's ID and sends it in `Authorization: Bearer <token>` to `GET /api/orders/:id`. Do not put access tokens, OTPs, or idempotency keys in URLs or logs. A missing or wrong token returns `404` without customer details; a fresh proof for the verified order email can also authorize access. Admin access uses `GET /api/admin/orders/:id` behind admin authentication. Existing orders without guest access or a verified email remain admin-only.
+`POST /api/orders` needs the customer's name, a Bangladesh mobile number (normalized and checked), the delivery address and district, plus an opaque `Idempotency-Key` header of 16–128 safe characters. The email is optional because staff confirm every order by phone; a valid email proof still marks the email as verified. Checkouts are rate limited per phone and per client. Retrying the same payload with the same key returns the original order receipt without decrementing stock again; reusing that key for different order data returns `409 Conflict`. The frontend generates and reuses this key for a pending checkout.
+
+The endpoint returns a `guest_access_token` with the order. The frontend keeps it in browser `sessionStorage` under that order's ID and sends it in `Authorization: Bearer <token>` to `GET /api/orders/:id`. Do not put access tokens, OTPs, or idempotency keys in URLs or logs. A missing or wrong token returns `404` without customer details; a fresh proof for the verified order email can also authorize access. The PDF invoice is available only after staff confirm the order; before that the customer gets the order slip. `POST /api/track` with an order number and the checkout phone returns the public status only (masked name, city). Signed-in customers see their orders under the account page. Admin access uses `GET /api/admin/orders/:id` behind admin authentication.
 
 ## Current State
 
-Implemented (unit, race and local PostgreSQL integration tests pass — see `PRD.md` section 16):
+The status of each story, and whether the owner has checked it in the browser, lives in `PRD.md` section 16. "Built" there means the code and its automated checks are in; "Done" means the owner has also verified it.
 
-- Catalog with categories, product variants (SKU, color, size, stock) and owner product management
-- Frame-only checkout: lens options are disabled until lens pricing and prescription review exist
-- Guest checkout with required email OTP, retry-safe `Idempotency-Key`, atomic stock reservation
-- Delivery charge from admin settings (Dhaka and outside-Dhaka fees), snapshotted on each order
-- Private guest order access (order token or fresh email proof) and owner order detail page
-- Downloadable PDF invoice for the guest and the owner
-- Owner fulfillment status changes and cancellation that restores stock once
-- Admin login with JWT, current-role checks and a per-IP login rate limit
-- HTTP timeouts, graceful shutdown and a bounded database pool
+Built:
 
-Not implemented yet (R1 pilot scope):
+- Catalog: categories, colour options (SKU, colour, size, stock), up to 6 extra photos per colour, 8 frame shapes with a shop filter, low-stock alerts and stock history
+- Shop: animated home page, price, shape and sort filters, wishlist, slide-in bag
+- Checkout: guest checkout by Bangladesh mobile (email optional), bot and rate limits with red flags for staff, retry-safe `Idempotency-Key`, atomic stock reservation, district delivery charge (Dhaka and outside-Dhaka fees set by the admin), coupon codes
+- Lenses: admin lens packages, private prescription upload and staff review, call-back requests for customized lenses and staff lens codes
+- Payments: cash on delivery or bKash Send Money with TrxID review; a fixed advance rule (orders with lenses pay the full total first, frame-only cash on delivery pays the delivery charge first)
+- Orders: status steps with saved times, courier tracking, public Track page, cancellation that restores stock once, staff notes, order slip and PDF invoice
+- Returns and exchanges as tickets with private photos and refund recording
+- Customer accounts: email and password, optional Google sign-in, "My orders" and linking earlier guest orders
+- Emails queued in the database and sent in the background with retries (Brevo or Gmail), including owner alerts
+- Admin: to-do dashboard, sales totals, best sellers, append-only audit log, call-backs, coupons
+- Security and operations: admin JWT with current-role checks and a login rate limit, request IDs, panic recovery, HTTP timeouts, graceful shutdown and a bounded database pool
+- CI (`.github/workflows/ci.yml`): every pull request runs `gofmt`, `go vet`, `go test -race`, `npx tsc --noEmit` and `npm run build`
 
-- Admin-defined delivery zones (the current rule is a fixed Dhaka/outside-Dhaka split)
-- Lens packages, private prescription upload and review
-- Manual bKash/Nagad payments, advance rules and automatic discounts
-- Returns, exchanges, refunds and their deadline queue
-- Email notifications beyond OTP, audit log, backups, CI/CD and deployment
+Not done yet (before the pilot, `PRD.md` section 18):
+
+- Owner browser checks of most built stories
+- Docker images for the backend and frontend, staging and production deployment, HTTPS and a domain (the owner's guided learning path)
+- Database backups and a tested restore
+- Monitoring and error alerts
+- Later releases, not the pilot: Nagad, an online card gateway (SSLCOMMERZ) and automatic offers
