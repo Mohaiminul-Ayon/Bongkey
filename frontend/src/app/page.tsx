@@ -2,10 +2,12 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Glasses } from "lucide-react";
 import { AdFilm } from "@/components/AdFilm";
 import { Lookbook } from "@/components/Lookbook";
 import { ProductCard } from "@/components/ProductCard";
 import { EyewearHero } from "@/components/hero/EyewearHero";
+import ScrollVelocity from "@/components/ScrollVelocity";
 import { ShapeShelf } from "@/components/ShapeShelf";
 import { assetUrl, fetchFeaturedProducts, fetchFrameShapes, fetchProducts, type FrameShape } from "@/lib/api";
 import { type Product } from "@/lib/products";
@@ -29,7 +31,7 @@ function TextLink({ href, children }: { href: string; children: ReactNode }) {
   return <Link className="text-link" href={href}>{children} <span aria-hidden="true">→</span></Link>;
 }
 
-/** Home is an editorial storefront: the animated eyewear hero, shop by shape, the brand film, one shelf with Featured / Eyeglasses / Sunglasses, the sunglasses lookbook, a photo story and the ordering steps. */
+/** Home is an editorial storefront: the animated eyewear hero, moving brand lines, shop by shape, the brand film, one shelf with Featured / Eyeglasses / Sunglasses, the sunglasses lookbook, a photo story and the ordering steps. */
 export default function Home() {
   const [featured, setFeatured] = useState<Product[]>([]);
   const [catalog, setCatalog] = useState<Product[]>([]);
@@ -55,6 +57,21 @@ export default function Home() {
       <ul className="perk-strip" aria-label="Why shop with Bongkey">
         <li>Cash on delivery</li><li>Delivery across Bangladesh</li><li>Invoice with every order</li>
       </ul>
+
+      {/* Kinetic brand lines: they drift on their own, speed up and lean with the scroll, and can be dragged. */}
+      <div className="velocity-band">
+        <ScrollVelocity
+          texts={["See life clearly", "Frames for every face"]}
+          velocity={50}
+          skewWithVelocity={10}
+          scaleWithVelocity={0.12}
+          outlineAlternate
+          draggable
+          fadeEdges
+          gap={28}
+          separator={<Glasses aria-hidden="true" className="velocity-mark" />}
+        />
+      </div>
 
       <ShapeShelf shapes={shapes} />
 
