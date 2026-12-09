@@ -185,6 +185,41 @@ html[data-theme="dark"] main a.underline { color: var(--link); }
 .text-link { display: inline-flex; align-items: center; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid currentColor; font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
 .text-link span { transition: transform .2s; }
 .text-link:hover span { transform: translateX(4px); }
+/* Sunglasses lookbook: a sideways strip. Phones swipe it; wide screens pin it and scroll it sideways (see Lookbook). */
+.lookbook { overflow: hidden; background: var(--surface-raised); }
+.lookbook-track { display: flex; align-items: center; gap: clamp(16px, 3vw, 40px); padding: 64px 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.lookbook-intro { display: grid; flex: 0 0 min(80vw, 420px); justify-items: start; gap: 16px; scroll-snap-align: start; }
+.lookbook-intro h2 { margin: 0; font-size: clamp(40px, 5.4vw, 80px); line-height: 1; }
+.lookbook-intro > p:not(.kicker) { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.65; }
+.lookbook-panel { flex: 0 0 auto; margin: 0; scroll-snap-align: center; }
+.lookbook-photo { height: min(56svh, 520px); overflow: hidden; background: var(--surface); }
+/* Wider than its frame so the drift never shows an edge. */
+.lookbook-photo img { width: 114%; max-width: none; height: 100%; margin-left: -7%; object-fit: cover; }
+.lookbook-panel figcaption { display: flex; gap: 14px; margin-top: 14px; font-family: var(--font-display), Georgia, serif; font-size: 20px; }
+.lookbook-panel figcaption span { color: var(--muted); font-family: var(--font-sans), Arial, sans-serif; font-size: 12px; letter-spacing: .16em; line-height: 2.2; }
+@media (min-width: 901px) {
+  .lookbook-track { min-height: 100svh; padding: 96px clamp(32px, 6vw, 96px) 48px; }
+  .lookbook-photo { height: min(68svh, 680px); }
+}
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  /* The pin moves the strip with a transform, so it must not be a scroll box itself. */
+  .lookbook-track { width: max-content; overflow: visible; scroll-snap-type: none; }
+}
+/* Home brand film: a framed band that opens to full size as it scrolls in (see ScrollEffects). */
+.ad-film { max-width: 1440px; margin: auto; padding: 0 clamp(16px, 4vw, 56px) 32px; }
+.ad-film-head { display: grid; justify-items: center; gap: 10px; padding: 32px 0 40px; text-align: center; }
+.ad-film-head h2 { margin: 0; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.04; }
+.ad-film-media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #12100e; }
+.ad-film-media video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ad-film-bar { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px clamp(16px, 3vw, 32px); background: linear-gradient(to top, rgba(0,0,0,.55), transparent); color: #fff; }
+.ad-film-cta { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.ad-film-cta span { transition: transform .2s; }
+.ad-film-cta:hover span { transform: translateX(4px); }
+.ad-film-toggle { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgba(255,255,255,.45); border-radius: 50%; background: rgba(0,0,0,.25); color: #fff; backdrop-filter: blur(6px); }
+.ad-film-toggle:focus-visible, .ad-film-cta:focus-visible { outline-color: #fff; }
+@media (max-width: 767px) {
+  .ad-film-media { width: min(100%, calc(80svh * 9 / 16)); margin: auto; aspect-ratio: 9 / 16; }
+}
 .perk-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 40px; margin: 0; padding: 16px 32px; border-bottom: 1px solid var(--border); list-style: none; color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
 .home-section { max-width: 1320px; margin: auto; padding: 96px 32px; }
 .home-section h2, .home-story h2 { margin: 10px 0 0; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.04; }
@@ -445,13 +480,6 @@ section:has(> .admin-nav) [class~="bg-[#173c34]"] { background: var(--foreground
   .wish-button[aria-pressed="true"] span { display: inline-block; animation: bk-pop .35s ease-out; }
   .added-note { display: inline-block; animation: bk-rise .3s ease-out both; }
   .product-visual img { transition: transform .8s cubic-bezier(.2, .6, .2, 1); }
-  /* Scroll reveal with the browser's own scroll timeline (Chrome/Edge/Android); other browsers simply show the content. */
-  @supports (animation-timeline: view()) {
-    .product-grid > *, .home-story, .home-steps li, .shelf-head, .related-section > h2 {
-      animation: bk-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 35%;
-    }
-  }
+
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }

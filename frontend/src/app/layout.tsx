@@ -4,6 +4,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { CartProvider } from "@/lib/cart";
 import { BagPanel } from "@/components/BagPanel";
+import { ScrollEffects } from "@/components/ScrollEffects";
 import { CustomerProvider } from "@/lib/customer";
 import { WishlistProvider } from "@/lib/wishlist";
 import "./globals.css";
