@@ -69,11 +69,11 @@ func (s PostgresLensReviewStore) ReplacePrescription(ctx context.Context, orderI
 	return oldName, err
 }
 
-// ExpiredPrescriptions lists stored files of orders that ended (delivered or cancelled) before the cutoff.
+// ExpiredPrescriptions lists stored files of orders that ended (delivered, cancelled, returned or lost) before the cutoff.
 func (s PostgresLensReviewStore) ExpiredPrescriptions(ctx context.Context, before time.Time, limit int) ([]StoredPrescription, error) {
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT i.id, i.prescription_file FROM order_items i JOIN orders o ON o.id = i.order_id
-		WHERE i.prescription_file <> '' AND o.order_status IN ('delivered', 'cancelled') AND o.updated_at < $1
+		WHERE i.prescription_file <> '' AND o.order_status IN ('delivered', 'cancelled', 'returned', 'lost') AND o.updated_at < $1
 		ORDER BY i.id LIMIT $2`, before, limit)
 	if err != nil {
 		return nil, err

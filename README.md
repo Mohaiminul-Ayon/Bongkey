@@ -16,7 +16,7 @@ Status: in development, not live yet.
 
 **Admin**
 - Products, colour options, stock history and low-stock alerts
-- Order steps, courier tracking, prescription checks and bKash payment review
+- Order steps, courier tracking, failed and returned parcels, courier cash, prescription checks and bKash payment review
 - Sales totals, best sellers and an append-only audit log
 
 **Under the hood**

@@ -54,7 +54,7 @@ func TestTodoCountsPostgres(t *testing.T) {
 	}
 }
 
-// TestTotalsPostgres adds a delivered, a waiting and a cancelled order placed today and checks how each moves the
+// TestTotalsPostgres adds a delivered and a waiting order, plus a cancelled, a returned and a lost one, placed today and checks how each moves the
 // sums, only on the developer's local database (RUN_LOCAL_DB_QA=1).
 func TestTotalsPostgres(t *testing.T) {
 	if os.Getenv("RUN_LOCAL_DB_QA") != "1" {
@@ -89,7 +89,7 @@ func TestTotalsPostgres(t *testing.T) {
 	})
 	stamp := time.Now().UnixNano()
 	// subtotal, discount, delivery, total, paid, status
-	for i, o := range [][]any{{2000, 200, 80, 1880, 80, "delivered"}, {5000, 0, 130, 5130, 5130, "pending"}, {9000, 0, 80, 9080, 9080, "cancelled"}} {
+	for i, o := range [][]any{{2000, 200, 80, 1880, 80, "delivered"}, {5000, 0, 130, 5130, 5130, "pending"}, {9000, 0, 80, 9080, 9080, "cancelled"}, {700, 0, 80, 780, 80, "returned"}, {700, 0, 80, 780, 80, "lost"}} {
 		var id int
 		if err := db.QueryRowContext(ctx, `
 			INSERT INTO orders (order_number, customer_name, customer_phone, shipping_address, city, subtotal, discount, delivery_fee, total, amount_paid, order_status)

@@ -6,6 +6,7 @@ const flagText: Record<string, string> = {
   repeat_phone: "Same phone: several orders today",
   phone_other_name: "Same phone used with a different name",
   high_value_cod: "High-value cash on delivery",
+  returned_before: "An earlier parcel to this phone came back",
   fast_submit: "Form sent unusually fast",
 };
 

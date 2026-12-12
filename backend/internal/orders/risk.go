@@ -15,6 +15,7 @@ const (
 	FlagPhoneOtherName  = "phone_other_name"
 	FlagHighValueCOD    = "high_value_cod"
 	FlagFastSubmit      = "fast_submit"
+	FlagReturnedBefore  = "returned_before"
 )
 
 // highValueCOD is the cash-on-delivery total above which a refused parcel costs the shop a lot.
@@ -37,6 +38,8 @@ type PhoneHistory struct {
 	OrdersToday int
 	// OtherName is true when a recent order with this phone used a different name.
 	OtherName bool
+	// ReturnedBefore is true when an earlier parcel to this phone came back undelivered.
+	ReturnedBefore bool
 }
 
 // riskFlags lists the reasons an order looks unusual; an empty list is the normal case.
@@ -53,6 +56,9 @@ func riskFlags(request CheckoutRequest, total int, method string, history PhoneH
 	}
 	if history.OrdersToday >= repeatPhoneOrders {
 		flags = append(flags, FlagRepeatPhone)
+	}
+	if history.ReturnedBefore {
+		flags = append(flags, FlagReturnedBefore)
 	}
 	if history.OtherName {
 		flags = append(flags, FlagPhoneOtherName)

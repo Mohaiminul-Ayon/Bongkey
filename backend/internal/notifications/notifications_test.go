@@ -241,6 +241,21 @@ func TestStatusEmails(t *testing.T) {
 	if _, ok := store.rows["delivered:160"]; !ok {
 		t.Fatal("delivered email missing")
 	}
+
+	// Each shipping gets its own "on the way" and "could not deliver" email; a repeated click sends none.
+	first := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	second := first.Add(48 * time.Hour)
+	store = newMemoryStore()
+	for _, shippedAt := range []time.Time{first, second} {
+		order.Tracking.ShippedAt = &shippedAt
+		service = Service{Store: store, Orders: &fixedOrders{order}, SiteURL: "https://shop.example"}
+		for _, status := range []string{"shipped", "shipped", "delivery_failed", "delivery_failed"} {
+			service.StatusChanged(context.Background(), 160, status)
+		}
+	}
+	if len(store.rows) != 4 {
+		t.Fatalf("two shippings queued %d emails, want 4", len(store.rows))
+	}
 }
 
 // TestPaymentEmails alerts the owner only when configured and explains a rejection to the customer.

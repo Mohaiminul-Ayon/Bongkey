@@ -117,17 +117,24 @@ func (h OrderFulfillmentHandler) ChangeStatus(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<10)
 	var request struct {
 		Status string `json:"status"`
+		// Reason is needed only for delivery_failed; SellableItems only for returned.
+		Reason        string `json:"reason"`
+		SellableItems []int  `json:"sellable_items"`
 	}
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "status is required"})
 		return
 	}
-	status, err := h.Service.ChangeStatus(c.Request.Context(), orderID, request.Status)
+	status, err := h.Service.ChangeStatus(c.Request.Context(), orderID, orders.StatusChange{Status: request.Status, Reason: request.Reason, SellableItems: request.SellableItems})
 	switch {
 	case errors.Is(err, orders.ErrInvalidOrderStatus):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid order status"})
 	case errors.Is(err, orders.ErrNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "order not found"})
+	case errors.Is(err, orders.ErrInvalidFailReason):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "choose why the delivery failed"})
+	case errors.Is(err, orders.ErrNoStockToResend):
+		c.JSON(http.StatusConflict, gin.H{"error": "not enough stock to send a replacement; add stock first"})
 	case errors.Is(err, orders.ErrLensPriceNotFinal):
 		c.JSON(http.StatusConflict, gin.H{"error": "confirm the lens price before confirming the order"})
 	case errors.Is(err, orders.ErrPrescriptionNotAccepted):

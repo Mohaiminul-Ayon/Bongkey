@@ -124,7 +124,14 @@ func (s Service) StatusChanged(ctx context.Context, orderID int, status string) 
 			fmt.Fprintf(&b, "\nPlease keep %s ready to pay on delivery.\n", taka(rest))
 		}
 		fmt.Fprintf(&b, "\nYou can also follow it at %s/track with your order number and phone number.\n\nBongkey", s.SiteURL)
-		s.enqueue(ctx, Outgoing{Key: event("shipped", orderID), To: order.CustomerEmail, Subject: "Bongkey order " + order.OrderNumber + " is on the way", Text: b.String()})
+		s.enqueue(ctx, Outgoing{Key: shipmentEvent("shipped", order), To: order.CustomerEmail, Subject: "Bongkey order " + order.OrderNumber + " is on the way", Text: b.String()})
+	case "delivery_failed":
+		order, ok := s.order(ctx, orderID, "delivery_failed")
+		if !ok || order.CustomerEmail == "" {
+			return
+		}
+		text := fmt.Sprintf("Hello,\n\nThe courier could not hand over your Bongkey order %s. We will call you to agree a new delivery time.\n\nIf your phone number or address changed, reply to this email or message us on WhatsApp with your order number.\n\nBongkey", order.OrderNumber)
+		s.enqueue(ctx, Outgoing{Key: shipmentEvent("delivery_failed", order), To: order.CustomerEmail, Subject: "We could not deliver your Bongkey order " + order.OrderNumber, Text: text})
 	case "delivered":
 		order, ok := s.order(ctx, orderID, "delivered")
 		if !ok || order.CustomerEmail == "" {
@@ -150,7 +157,7 @@ func (s Service) invoiceIfReady(ctx context.Context, orderID int) {
 		return
 	}
 	switch order.Status {
-	case "confirmed", "preparing", "shipped", "delivered":
+	case "confirmed", "preparing", "shipped", "delivery_failed", "delivered":
 	default:
 		return
 	}
@@ -282,6 +289,16 @@ func (s Service) enqueue(ctx context.Context, out Outgoing) {
 // event builds the unique key for one business event, such as order_placed:160.
 func event(kind string, id int) string {
 	return kind + ":" + strconv.Itoa(id)
+}
+
+// shipmentEvent builds the key for something that can happen once per shipping, so a parcel sent again gets its own
+// email while a repeated click still sends one.
+func shipmentEvent(kind string, order orders.AdminDetail) string {
+	key := event(kind, order.ID)
+	if order.Tracking.ShippedAt != nil {
+		key += ":" + strconv.FormatInt(order.Tracking.ShippedAt.Unix(), 10)
+	}
+	return key
 }
 
 // taka formats whole taka with thousands separators, as the storefront does: ৳2,420.

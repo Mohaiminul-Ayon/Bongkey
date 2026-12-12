@@ -82,6 +82,7 @@ func TestPayableRules(t *testing.T) {
 		"paid in full":                    {with(func(s *OrderState) { s.Paid = 5000 }), 1, ErrNotPayable, ErrOverpaid},
 		"approval above the total":        {with(func(s *OrderState) { s.Paid = 4500 }), 1000, nil, ErrOverpaid},
 		"lens price open":                 {with(func(s *OrderState) { s.PriceOpen = true }), 1000, ErrPriceNotFinal, ErrPriceNotFinal},
+		"returned parcel":                 {with(func(s *OrderState) { s.OrderStatus = "returned" }), 1000, ErrNotPayable, ErrNotPayable},
 		"cancelled order":                 {with(func(s *OrderState) { s.OrderStatus = "cancelled" }), 1000, ErrNotPayable, ErrNotPayable},
 	} {
 		if err := checkPayable(tc.state); !errors.Is(err, tc.payable) && err != tc.payable {

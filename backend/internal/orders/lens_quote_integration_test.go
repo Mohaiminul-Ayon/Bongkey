@@ -133,7 +133,7 @@ func TestLensQuoteOneUsePostgres(t *testing.T) {
 		t.Fatalf("a lens code order is agreed: lens=%v agreed=%v err=%v", order.LensOrder, order.LensAgreed, err)
 	}
 
-	if _, err := (FulfillmentService{Store: PostgresFulfillmentStore{DB: db}}).ChangeStatus(ctx, winner.ID, "cancelled"); err != nil {
+	if _, err := (FulfillmentService{Store: PostgresFulfillmentStore{DB: db}}).ChangeStatus(ctx, winner.ID, StatusChange{Status: "cancelled"}); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	again, err := service.Place(ctx, request("lens-quote-again", "01712345601"))

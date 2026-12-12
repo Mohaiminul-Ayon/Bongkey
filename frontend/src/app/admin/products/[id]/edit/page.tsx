@@ -29,6 +29,8 @@ const reasonNames: Record<string, string> = {
   created: "Added",
   order_placed: "Order placed",
   order_cancelled: "Order cancelled (restocked)",
+  order_returned: "Parcel came back (restocked)",
+  order_replaced: "Replacement sent",
   admin_edit: "Edited by owner",
   unlabelled: "Changed outside the app",
 };
