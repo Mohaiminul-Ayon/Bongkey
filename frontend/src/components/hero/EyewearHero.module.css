@@ -50,8 +50,9 @@
 .copy { position: relative; z-index: 1; }
 
 .title { margin: 18px 0 0; font-size: clamp(64px, 9.4vw, 152px); font-weight: 500; line-height: .9; letter-spacing: -.02em; }
-/* Each line clips its inner span so the text can rise into view; the padding keeps italic descenders visible. */
-.titleLine { display: block; overflow: hidden; padding-bottom: .08em; }
+/* Each line clips its inner span so the text can rise into view; the padding keeps italic descenders visible,
+   and the negative margin gives that space back so the lines stay close. */
+.titleLine { display: block; overflow: hidden; margin-bottom: -.14em; padding-bottom: .22em; }
 .titleLine > span { display: inline-block; }
 
 /* The rotating keyword line under the headline; the changing word is set in ink, the lead-in in muted. */

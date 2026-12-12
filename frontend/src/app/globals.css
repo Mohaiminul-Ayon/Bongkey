@@ -200,8 +200,10 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 .text-link:hover, .text-link:focus-visible { animation: bk-underline .7s cubic-bezier(.7, 0, .2, 1); }
 @keyframes bk-underline { 0% { background-position: right bottom; background-size: 100% 1px; } 45% { background-position: right bottom; background-size: 0 1px; } 46% { background-position: left bottom; background-size: 0 1px; } 100% { background-position: left bottom; background-size: 100% 1px; } }
 /* Rotating keywords (RotatingWords): every word sits in one grid cell, clipped, so the slot never changes width. */
-.rotating-words { display: inline-grid; overflow: hidden; padding-bottom: .12em; vertical-align: bottom; }
+.rotating-words { display: inline-grid; overflow: hidden; padding-bottom: .12em; }
 .rotating-word { grid-area: 1 / 1; white-space: nowrap; }
+/* Only the first word shows until GSAP takes over; with reduced motion it never does, and the words would overlap. */
+.rotating-word + .rotating-word { opacity: 0; }
 .text-link span { transition: transform .2s; }
 .text-link:hover span { transform: translateX(4px); }
 /* Moving brand lines under the hero (ScrollVelocity): the track is moved by GSAP, never by layout. */
