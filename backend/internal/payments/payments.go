@@ -103,7 +103,11 @@ type OrderState struct {
 // and, under the order lock, before a submission is saved. Owner decision (#21): an unpaid balance may be
 // sent by bKash until the order is delivered, so the courier collects less cash; amountDue says how much.
 func checkPayable(state OrderState) error {
-	if state.OrderStatus == "cancelled" || state.OrderStatus == "delivered" || state.Paid >= state.Total {
+	switch state.OrderStatus {
+	case "cancelled", "delivered", "returned", "lost":
+		return ErrNotPayable
+	}
+	if state.Paid >= state.Total {
 		return ErrNotPayable
 	}
 	if state.PriceOpen {
@@ -113,10 +117,10 @@ func checkPayable(state OrderState) error {
 }
 
 // checkApprovable lets the owner approve a payment the customer sent before delivery even if the order has
-// since been delivered; never on a cancelled order, and never above the total (that money must be refunded).
+// since been delivered; never on a cancelled or returned order, and never above the total (that money must be refunded).
 func checkApprovable(state OrderState, amount int) error {
 	switch {
-	case state.OrderStatus == "cancelled":
+	case state.OrderStatus == "cancelled", state.OrderStatus == "returned":
 		return ErrNotPayable
 	case state.PriceOpen:
 		return ErrPriceNotFinal

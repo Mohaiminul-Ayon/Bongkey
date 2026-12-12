@@ -11,7 +11,7 @@ type Counts = { products: number; categories: number };
 
 // totalRows are the sales table rows; money rows are shown in taka, the order count as a plain number.
 const totalRows: { key: keyof AdminTotals; label: string; note?: string; money?: boolean }[] = [
-  { key: "orders", label: "Orders", note: "Cancelled orders are left out" },
+  { key: "orders", label: "Orders", note: "Without cancelled, returned and lost orders" },
   { key: "sales", label: "Sales", note: "Frames and lenses after coupons, without delivery", money: true },
   { key: "average", label: "Average order", money: true },
   { key: "discount", label: "Coupon discounts given", money: true },
@@ -85,6 +85,11 @@ export default function AdminDashboardPage() {
             <Link className="admin-card" href="/admin/payments"><span>bKash to check</span><strong>{todo ? todo.payments_to_check : "–"}</strong><em>Match the TrxID in your bKash app</em></Link>
             <Link className="admin-card" href="/admin/callbacks"><span>Call-backs</span><strong>{todo ? todo.callbacks_open : "–"}</strong><em>Customers asking about a lens</em></Link>
             <Link className="admin-card" href="/admin/returns"><span>New returns</span><strong>{todo ? todo.returns_new : "–"}</strong><em data-alert={todo && todo.returns_overdue > 0 ? "" : undefined}>{todo && todo.returns_overdue > 0 ? `${todo.returns_overdue} overdue` : "Call and agree a solution"}</em></Link>
+            {/* Delivery problems appear only while there is one, so a quiet day stays short. */}
+            {todo && todo.stale_orders > 0 ? <Link className="admin-card" href="/admin/orders?queue=stale"><span>Stuck new orders</span><strong>{todo.stale_orders}</strong><em data-alert="">No answer 3 times, or older than 2 days</em></Link> : null}
+            {todo && todo.deliveries_failed > 0 ? <Link className="admin-card" href="/admin/orders?status=delivery_failed"><span>Failed deliveries</span><strong>{todo.deliveries_failed}</strong><em data-alert="">Call, then ship again or take it back</em></Link> : null}
+            {todo && todo.late_parcels > 0 ? <Link className="admin-card" href="/admin/orders?queue=late"><span>Late parcels</span><strong>{todo.late_parcels}</strong><em data-alert="">Shipped over 5 days ago, ask the courier</em></Link> : null}
+            {todo && todo.courier_cash > 0 ? <Link className="admin-card" href="/admin/payments#courier-cash"><span>Cash with couriers</span><strong>{formatPrice(todo.courier_cash)}</strong><em>Record it when the courier pays</em></Link> : null}
           </div>
           <h2 className="mt-8 text-xl font-black">Sales</h2>
           <p className="mt-1 text-sm text-neutral-600">Orders placed in each period, Bangladesh time.</p>

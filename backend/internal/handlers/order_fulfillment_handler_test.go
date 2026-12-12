@@ -29,7 +29,17 @@ func (store *handlerFulfillmentStore) LockOrder(context.Context, int) (string, e
 func (*handlerFulfillmentStore) LensReadiness(context.Context, int) error { return nil }
 
 // RestoreStock is a no-op because service tests cover restoration accounting.
-func (*handlerFulfillmentStore) RestoreStock(context.Context, int) error { return nil }
+func (*handlerFulfillmentStore) RestoreStock(context.Context, int, string, []int) error {
+	return nil
+}
+
+// ReserveReplacement reports an empty shelf, so a lost parcel cannot be replaced in this fixture.
+func (*handlerFulfillmentStore) ReserveReplacement(context.Context, int) error {
+	return orders.ErrNoStockToResend
+}
+
+// AddEvent is a no-op because service tests cover the history.
+func (*handlerFulfillmentStore) AddEvent(context.Context, int, string, string) error { return nil }
 
 // UpdateStatus applies the handler fixture transition.
 func (store *handlerFulfillmentStore) UpdateStatus(_ context.Context, _ int, _, next string) error {
@@ -47,6 +57,9 @@ func TestOrderFulfillmentHandler(t *testing.T) {
 		{"accepted", "pending", `{"status":"confirmed"}`, http.StatusOK},
 		{"unknown status", "pending", `{"status":"refunded"}`, http.StatusBadRequest},
 		{"invalid transition", "delivered", `{"status":"cancelled"}`, http.StatusConflict},
+		{"failed without a reason", "shipped", `{"status":"delivery_failed"}`, http.StatusBadRequest},
+		{"failed with a reason", "shipped", `{"status":"delivery_failed","reason":"not_home"}`, http.StatusOK},
+		{"replacement without stock", "lost", `{"status":"preparing"}`, http.StatusConflict},
 		{"invalid body", "pending", `{}`, http.StatusBadRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

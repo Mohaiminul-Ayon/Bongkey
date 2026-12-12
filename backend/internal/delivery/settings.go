@@ -3,7 +3,6 @@ package delivery
 import (
 	"context"
 	"errors"
-	"strings"
 )
 
 const maxDeliveryFee = 1000000
@@ -59,7 +58,7 @@ func (s Service) DeliveryFee(ctx context.Context, district string) (int, error) 
 	if settings.DeliveryFee < 0 || settings.DeliveryFee > maxDeliveryFee || settings.OutsideDhakaFee < 0 || settings.OutsideDhakaFee > maxDeliveryFee {
 		return 0, ErrInvalidFee
 	}
-	if !strings.EqualFold(strings.TrimSpace(district), "Dhaka") {
+	if !InsideDhaka(district) {
 		return settings.OutsideDhakaFee, nil
 	}
 	return settings.DeliveryFee, nil

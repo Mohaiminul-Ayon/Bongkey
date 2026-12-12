@@ -7,7 +7,7 @@ import { AdminNav } from "@/components/AdminNav";
 import { OrderContactButtons } from "@/components/OrderContactButtons";
 import { OrderStatusActions, orderStatusLabel } from "@/components/OrderStatusActions";
 import { RiskFlags } from "@/components/RiskFlags";
-import { adminRequest, updateAdminOrderStatus } from "@/lib/api";
+import { adminRequest, updateAdminOrderStatus, type StatusDetails } from "@/lib/api";
 import { formatPrice } from "@/lib/products";
 
 type OrderRow = {
@@ -44,6 +44,7 @@ export default function AdminOrdersPage() {
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(false);
   const [filterQuery, setFilterQuery] = useState("");
+  const [opened, setOpened] = useState({ status: "", queue: "" });
 
   // loadOrders fetches the newest matching page, or the page older than the given order ID.
   async function loadOrders(query: string, beforeID?: number) {
@@ -62,8 +63,14 @@ export default function AdminOrdersPage() {
     }
   }
 
+  // A dashboard card opens this page with ?status= or ?queue=; those are not customer data, so a link may carry them.
   useEffect(() => {
-    void loadOrders("");
+    const link = new URLSearchParams(window.location.search);
+    const start = { status: link.get("status") ?? "", queue: link.get("queue") ?? "" };
+    const query = new URLSearchParams(Object.entries(start).filter(([, value]) => value)).toString();
+    setOpened(start);
+    setFilterQuery(query);
+    void loadOrders(query);
   }, []);
 
   // applyFilter sends only the filled fields; they stay out of the page URL because a phone is customer data.
@@ -80,16 +87,17 @@ export default function AdminOrdersPage() {
 
   // clearFilter runs when the browser empties the form and returns to the full list.
   function clearFilter() {
+    setOpened({ status: "", queue: "" });
     setFilterQuery("");
     void loadOrders("");
   }
 
   // changeStatus updates only the row accepted by the backend state machine.
-  async function changeStatus(order: OrderRow, status: string) {
+  async function changeStatus(order: OrderRow, status: string, details?: StatusDetails) {
     setBusyOrder(order.id);
     setError("");
     try {
-      const result = await updateAdminOrderStatus(order.id, status);
+      const result = await updateAdminOrderStatus(order.id, status, details);
       setOrders((current) => current.map((item) => item.id === order.id ? { ...item, order_status: result.order_status } : item));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update order status.");
@@ -104,14 +112,21 @@ export default function AdminOrdersPage() {
         <AdminNav />
         <div className="rounded-xl bg-white p-6 shadow-sm">
           <h1 className="text-3xl font-black">Orders</h1>
-          <form aria-label="Find orders" className="mt-5 flex flex-wrap items-end gap-3" onSubmit={applyFilter} onReset={clearFilter}>
+          <form key={`${opened.status}-${opened.queue}`} aria-label="Find orders" className="mt-5 flex flex-wrap items-end gap-3" onSubmit={applyFilter} onReset={clearFilter}>
             <label className="grid gap-1 text-sm font-bold">Order number or phone
               <input name="search" maxLength={50} className="w-64 rounded-md border border-neutral-300 px-3 py-2 font-normal" />
             </label>
             <label className="grid gap-1 text-sm font-bold">Status
-              <select name="status" className="rounded-md border border-neutral-300 px-3 py-2 font-normal">
+              <select name="status" defaultValue={opened.status} className="rounded-md border border-neutral-300 px-3 py-2 font-normal">
                 <option value="">All</option>
                 {Object.entries(orderStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm font-bold">Needs action
+              <select name="queue" defaultValue={opened.queue} className="rounded-md border border-neutral-300 px-3 py-2 font-normal">
+                <option value="">Any</option>
+                <option value="stale">Stuck new orders</option>
+                <option value="late">Late parcels</option>
               </select>
             </label>
             <label className="grid gap-1 text-sm font-bold">From
@@ -149,7 +164,7 @@ export default function AdminOrdersPage() {
                     </span>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                    <OrderStatusActions order={order} busy={busyOrder === order.id} onChange={(status) => void changeStatus(order, status)} />
+                    <OrderStatusActions order={order} busy={busyOrder === order.id} onChange={(status, details) => void changeStatus(order, status, details)} />
                     <OrderContactButtons name={order.customer_name} phone={order.customer_phone} orderNumber={order.order_number} />
                   </div>
                 </article>

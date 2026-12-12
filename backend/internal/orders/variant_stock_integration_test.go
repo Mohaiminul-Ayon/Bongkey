@@ -85,7 +85,7 @@ func TestVariantStockCheckoutAndCancelPostgres(t *testing.T) {
 		t.Fatalf("after checkout root=%d variant=%d, want 5 and 0", root, variant)
 	}
 
-	if _, err := (FulfillmentService{Store: PostgresFulfillmentStore{DB: db}}).ChangeStatus(ctx, receipt.ID, "cancelled"); err != nil {
+	if _, err := (FulfillmentService{Store: PostgresFulfillmentStore{DB: db}}).ChangeStatus(ctx, receipt.ID, StatusChange{Status: "cancelled"}); err != nil {
 		t.Fatalf("cancel failed: %v", err)
 	}
 	if root, variant := stocks(); root != 5 || variant != 2 {

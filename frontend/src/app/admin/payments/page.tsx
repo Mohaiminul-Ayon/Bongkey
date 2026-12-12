@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AdminGuard } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
+import { CourierCashBox } from "@/components/CourierCashBox";
 import { PaymentReviewList } from "@/components/PaymentReviewList";
 import { fetchAdminPayments, fetchPaymentMethod, savePaymentMethod, type Payment, type PaymentMethod } from "@/lib/api";
 
@@ -83,6 +84,7 @@ export default function AdminPaymentsPage() {
             {payments === null ? <p className="text-sm">Loading...</p> : <PaymentReviewList payments={payments} onChanged={load} showOrder />}
           </div>
         </div>
+        <CourierCashBox />
       </section>
     </AdminGuard>
   );

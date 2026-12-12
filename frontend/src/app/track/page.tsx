@@ -76,7 +76,7 @@ export default function TrackOrderPage() {
 
   const balance = order ? Math.max(0, order.total - order.amount_paid) : 0;
   const dueNow = order ? Math.max(0, order.advance_required - order.amount_paid) : 0;
-  const canPay = order !== null && bkashOn && balance > 0 && !order.lens_price_pending && order.order_status !== "cancelled" && order.order_status !== "delivered";
+  const canPay = order !== null && bkashOn && balance > 0 && !order.lens_price_pending && !["cancelled", "delivered", "returned", "lost"].includes(order.order_status);
 
   return (
     <section className="store-flow mx-auto max-w-5xl px-4 py-10 md:px-6">

@@ -22,6 +22,7 @@ const things: Record<string, string> = {
   advance_policies: "Advance rule",
   lens_packages: "Lens type",
   payments: "bKash payment",
+  courier_payouts: "Courier payout",
   orders: "Order",
   order_items: "Order line",
 };

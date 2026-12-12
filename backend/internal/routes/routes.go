@@ -10,6 +10,7 @@ import (
 	"bongkey/backend/internal/catalog"
 	"bongkey/backend/internal/config"
 	"bongkey/backend/internal/coupons"
+	"bongkey/backend/internal/couriercash"
 	"bongkey/backend/internal/customers"
 	"bongkey/backend/internal/dashboard"
 	"bongkey/backend/internal/database"
@@ -117,6 +118,9 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 		Emails: orders.EmailConfirmationService{Store: orders.PostgresFulfillmentStore{DB: database.DB}, Notifier: notifier},
 		Notes:  orders.StaffNoteService{Store: orders.PostgresFulfillmentStore{DB: database.DB}}}
 
+	orderContact := handlers.OrderContactHandler{Service: orders.ContactService{Store: orders.PostgresFulfillmentStore{DB: database.DB}}}
+	courierCash := handlers.CourierCashHandler{Service: couriercash.Service{Store: couriercash.PostgresStore{DB: database.DB}}}
+
 	router.GET("/health", handlers.Health)
 	router.POST("/api/admin/login", adminHandler.Login)
 
@@ -187,6 +191,12 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.PUT("/orders/:id/tracking", orderFulfillment.SetTracking)
 	admin.PUT("/orders/:id/email-confirmed", orderFulfillment.SetEmailConfirmed)
 	admin.PUT("/orders/:id/note", orderFulfillment.SetStaffNote)
+	admin.GET("/orders/:id/events", orderContact.Events)
+	admin.POST("/orders/:id/calls", orderContact.RecordCall)
+	admin.PUT("/orders/:id/address", orderContact.UpdateAddress)
+	admin.GET("/courier-cash", courierCash.Overview)
+	admin.POST("/courier-cash", courierCash.Record)
+	admin.DELETE("/courier-cash/:id", courierCash.Remove)
 	admin.GET("/todo", handlers.TodoHandler{Reader: dashboard.Reader{DB: database.DB}}.Counts)
 	admin.GET("/totals", handlers.TotalsHandler{Reader: dashboard.Reader{DB: database.DB}}.Totals)
 	admin.GET("/best-sellers", handlers.BestSellersHandler{Reader: dashboard.Reader{DB: database.DB}}.BestSellers)
