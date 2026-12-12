@@ -10,12 +10,9 @@
 !/backend/uploads/**/
 !/backend/uploads/**/.gitkeep
 
-# Owner's personal learning notes (kept locally, not in the repo)
-/docs/BACKEND_FLOW_AND_ARCHITECTURE.md
-/docs/backend_architecture_and_flow.html
-/docs/backend_architecture_and_flow.pdf
-/docs/Bongkey_Technical_Learning_Guide.docx
-/docs/Bongkey_Project_Progress_Report.docx
+# Private planning notes, kept outside the repo
+/PRD.md
+/docs/
 
 # Customer prescriptions are private health data; never commit them.
 /backend/private/
