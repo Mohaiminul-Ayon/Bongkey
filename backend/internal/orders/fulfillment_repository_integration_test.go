@@ -49,7 +49,7 @@ func TestConcurrentCancellationPostgres(t *testing.T) {
 		go func() {
 			defer workers.Done()
 			<-start
-			_, err := service.ChangeStatus(ctx, orderID, "cancelled")
+			_, err := service.ChangeStatus(ctx, orderID, StatusChange{Status: "cancelled"})
 			results <- err
 		}()
 	}
@@ -110,7 +110,7 @@ func TestDeliveryTrackingPostgres(t *testing.T) {
 	}
 	fulfillment := FulfillmentService{Store: PostgresFulfillmentStore{DB: db}}
 	for _, step := range []string{"confirmed", "preparing", "shipped"} {
-		if _, err := fulfillment.ChangeStatus(ctx, orderID, step); err != nil {
+		if _, err := fulfillment.ChangeStatus(ctx, orderID, StatusChange{Status: step}); err != nil {
 			t.Fatalf("%s: %v", step, err)
 		}
 	}
@@ -120,7 +120,7 @@ func TestDeliveryTrackingPostgres(t *testing.T) {
 	if _, err := db.ExecContext(ctx, `UPDATE orders SET delivered_at = shipped_at - INTERVAL '1 hour' WHERE id = $1`, orderID); err == nil {
 		t.Fatal("database accepted a delivered time before the ship time")
 	}
-	if _, err := fulfillment.ChangeStatus(ctx, orderID, "delivered"); err != nil {
+	if _, err := fulfillment.ChangeStatus(ctx, orderID, StatusChange{Status: "delivered"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -139,7 +139,7 @@ func TestDeliveryTrackingPostgres(t *testing.T) {
 	if tr.DeliveredAt.Before(*tr.ShippedAt) || tr.Courier != "Steadfast" || tr.TrackingURL != "https://steadfast.com.bd/t/SF-1" || view.Customer != "Ra***" {
 		t.Fatalf("tracking view = %+v", view)
 	}
-	if _, err := fulfillment.ChangeStatus(ctx, orderID, "delivered"); err != nil {
+	if _, err := fulfillment.ChangeStatus(ctx, orderID, StatusChange{Status: "delivered"}); err != nil {
 		t.Fatalf("repeated delivered request: %v", err)
 	}
 	again, _ := access.Track(ctx, orderNumber, "01712345678", "203.0.113.20")

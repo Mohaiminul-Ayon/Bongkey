@@ -141,11 +141,11 @@ export default function OrderSuccessPage() {
             <div className="mt-4"><OrderTimeline status={order.order_status} tracking={order.tracking} /></div>
             {accessToken ? <ReturnRequestForm orderNumber={order.order_number} status={order.order_status} deliveredAt={order.tracking.delivered_at}
               send={(form) => requestReturn(params.orderId, accessToken, form)} /> : null}
-            {accessToken ? <BkashPaymentBox orderId={params.orderId} token={accessToken} orderNumber={order.order_number} total={order.total} lensOrder={order.lens_order} /> : null}
+            {accessToken && !["cancelled", "returned", "lost"].includes(order.order_status) ? <BkashPaymentBox orderId={params.orderId} token={accessToken} orderNumber={order.order_number} total={order.total} lensOrder={order.lens_order} /> : null}
             {!order.pay_in_advance ? <p className="mt-4 rounded-md bg-amber-50 p-4 font-semibold text-[#7b531c]">Payment method: Cash on delivery. We call you to confirm the order; your invoice comes after that.</p> : null}
             <div className="flex flex-wrap gap-3">
               <button type="button" disabled={busy || !accessToken} onClick={() => void saveFile("slip")} className="site-button button-primary w-fit disabled:opacity-50">Download order slip</button>
-              {["confirmed", "preparing", "shipped", "delivered"].includes(order.order_status) ? (
+              {["confirmed", "preparing", "shipped", "delivery_failed", "delivered"].includes(order.order_status) ? (
                 <button type="button" disabled={busy || !accessToken} onClick={() => void saveFile("invoice")} className="site-button button-secondary w-fit disabled:opacity-50">Download invoice PDF</button>
               ) : null}
             </div>

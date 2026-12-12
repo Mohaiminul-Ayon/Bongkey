@@ -8,12 +8,20 @@ import (
 	"database/sql"
 	"time"
 
+	"bongkey/backend/internal/couriercash"
+	"bongkey/backend/internal/orders"
 	"bongkey/backend/internal/returns"
 )
 
 // Todo is the number of items waiting for staff in each queue.
 type Todo struct {
 	OrdersToConfirm int `json:"orders_to_confirm"`
+	// StaleOrders are new orders nobody confirmed for two days or whose customer does not answer.
+	StaleOrders      int `json:"stale_orders"`
+	DeliveriesFailed int `json:"deliveries_failed"`
+	LateParcels      int `json:"late_parcels"`
+	// CourierCash is the money couriers collected from customers and have not paid to the shop yet.
+	CourierCash     int `json:"courier_cash"`
 	PaymentsToCheck int `json:"payments_to_check"`
 	CallbacksOpen   int `json:"callbacks_open"`
 	ReturnsNew      int `json:"returns_new"`
@@ -32,10 +40,14 @@ func (r Reader) Todo(ctx context.Context) (Todo, error) {
 	err := r.DB.QueryRowContext(ctx, `
 		SELECT
 			(SELECT count(*) FROM orders WHERE order_status = 'pending'),
+			(SELECT count(*) FROM orders WHERE `+orders.StaleOrderSQL+`),
+			(SELECT count(*) FROM orders WHERE order_status = 'delivery_failed'),
+			(SELECT count(*) FROM orders WHERE `+orders.LateParcelSQL+`),
+			(SELECT COALESCE(sum(total - amount_paid), 0) FROM orders WHERE `+couriercash.OwedSQL+`),
 			(SELECT count(*) FROM payments WHERE status = 'pending'),
 			(SELECT count(*) FROM callback_requests WHERE status = 'open'),
 			(SELECT count(*) FROM return_requests WHERE status = 'open'),
 			(SELECT count(*) FROM return_requests WHERE status <> 'closed' AND kind <> 'exchange' AND created_at < $1)
-	`, overdueBefore).Scan(&todo.OrdersToConfirm, &todo.PaymentsToCheck, &todo.CallbacksOpen, &todo.ReturnsNew, &todo.ReturnsOverdue)
+	`, overdueBefore).Scan(&todo.OrdersToConfirm, &todo.StaleOrders, &todo.DeliveriesFailed, &todo.LateParcels, &todo.CourierCash, &todo.PaymentsToCheck, &todo.CallbacksOpen, &todo.ReturnsNew, &todo.ReturnsOverdue)
 	return todo, err
 }

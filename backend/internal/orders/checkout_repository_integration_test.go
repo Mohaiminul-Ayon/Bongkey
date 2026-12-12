@@ -47,8 +47,8 @@ func localCheckoutDB(t *testing.T) *sql.DB {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal("local PostgreSQL is not reachable with app credentials")
 	}
-	// Status changes write the delivery-tracking times, order reads include the email tick and red flags, orders may link a customer, and stock changes write history, so every order test needs those migrations.
-	for _, name := range []string{"005_checkout_idempotency.sql", "016_delivery_tracking.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql"} {
+	// Status changes write the delivery-tracking times, order reads include the email tick and red flags, orders may link a customer, stock changes write history and failed parcels write events, so every order test needs those migrations.
+	for _, name := range []string{"005_checkout_idempotency.sql", "016_delivery_tracking.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql", "031_delivery_problems.sql"} {
 		migration, err := os.ReadFile(filepath.Join(cfg.ProjectRoot, "backend", "migrations", name))
 		if err != nil {
 			t.Fatal(err)
@@ -284,7 +284,7 @@ func TestCheckoutOrderPostgres(t *testing.T) {
 	}
 	today := time.Now().In(shopZone).Format("2006-01-02")
 	for _, search := range []string{receipt.OrderNumber, strings.ToLower(receipt.OrderNumber), request.CustomerPhone} {
-		filter, err := NewAdminOrderFilter(search, "pending", today, today)
+		filter, err := NewAdminOrderFilter(search, "pending", "", today, today)
 		if err != nil {
 			t.Fatal(err)
 		}

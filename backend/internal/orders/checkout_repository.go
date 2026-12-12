@@ -178,7 +178,8 @@ func (p postgresCheckoutTx) InsertInvoice(ctx context.Context, orderID int, requ
 	return number, err
 }
 
-// PhoneHistory counts today's earlier orders with this phone and checks recent ones for a different name.
+// PhoneHistory counts today's earlier orders with this phone and checks recent ones for a different name;
+// a parcel that came back counts however old it is.
 // Older orders may store the phone as typed, so both sides compare the last 11 digits.
 // shortcut: scans orders without an index on the normalized phone; add one if order volume grows large.
 func (p postgresCheckoutTx) PhoneHistory(ctx context.Context, phone, name string, dayStart time.Time) (PhoneHistory, error) {
@@ -186,10 +187,10 @@ func (p postgresCheckoutTx) PhoneHistory(ctx context.Context, phone, name string
 	err := p.Tx.QueryRowContext(ctx, `
 		SELECT
 			COUNT(*) FILTER (WHERE created_at >= $2),
-			COALESCE(BOOL_OR(lower(btrim(customer_name)) <> lower(btrim($3))), false)
+			COALESCE(BOOL_OR(lower(btrim(customer_name)) <> lower(btrim($3))) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days'), false),
+			COALESCE(BOOL_OR(order_status = 'returned'), false)
 		FROM orders
-		WHERE right(regexp_replace(customer_phone, '[^0-9]', '', 'g'), 11) = $1
-			AND created_at >= NOW() - INTERVAL '30 days'`, phone, dayStart, name).Scan(&history.OrdersToday, &history.OtherName)
+		WHERE right(regexp_replace(customer_phone, '[^0-9]', '', 'g'), 11) = $1`, phone, dayStart, name).Scan(&history.OrdersToday, &history.OtherName, &history.ReturnedBefore)
 	return history, err
 }
 

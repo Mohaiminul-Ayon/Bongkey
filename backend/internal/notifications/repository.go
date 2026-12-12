@@ -114,7 +114,7 @@ func (s PostgresStore) Summary(ctx context.Context, from, to time.Time) (DailySu
 			(SELECT COALESCE(SUM(total), 0) FROM orders WHERE created_at >= $1 AND created_at < $2),
 			(SELECT COUNT(*) FROM payments WHERE status = 'pending'),
 			(SELECT COUNT(DISTINCT i.order_id) FROM order_items i JOIN orders o ON o.id = i.order_id
-				WHERE i.prescription_status IN ('pending', 'needs_new') AND o.order_status NOT IN ('cancelled', 'delivered')),
+				WHERE i.prescription_status IN ('pending', 'needs_new') AND o.order_status NOT IN ('cancelled', 'delivered', 'returned', 'lost')),
 			(SELECT COUNT(DISTINCT i.order_id) FROM order_items i JOIN orders o ON o.id = i.order_id
 				WHERE NOT i.lens_price_final AND o.order_status <> 'cancelled'),
 			(SELECT COUNT(*) FROM orders WHERE order_status IN ('confirmed', 'preparing')),

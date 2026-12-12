@@ -5,7 +5,8 @@ import (
 	"time"
 )
 
-// Totals is the money picture of the orders placed in one period. Cancelled orders are left out everywhere, so
+// Totals is the money picture of the orders placed in one period. Cancelled orders and parcels that came back or got
+// lost are left out everywhere, so
 // Sales + Delivery always equals Received + CollectedOnDelivery + ToCollect (when no order was overpaid).
 type Totals struct {
 	Orders int `json:"orders"`
@@ -66,14 +67,14 @@ func (r Reader) Totals(ctx context.Context, now time.Time) (Periods, error) {
 	return p, nil
 }
 
-// totalsSince sums the non-cancelled orders placed at or after from. An overpaid order counts nothing still due.
+// totalsSince sums the orders placed at or after from that are still a sale. An overpaid order counts nothing still due.
 func (r Reader) totalsSince(ctx context.Context, from time.Time) (Totals, error) {
 	var t Totals
 	err := r.DB.QueryRowContext(ctx, `
 		WITH placed AS (
 			SELECT id, subtotal - discount AS sales, discount, delivery_fee, amount_paid,
 				GREATEST(total - amount_paid, 0) AS unpaid, order_status
-			FROM orders WHERE created_at >= $1 AND order_status <> 'cancelled'
+			FROM orders WHERE created_at >= $1 AND order_status NOT IN ('cancelled', 'returned', 'lost')
 		)
 		SELECT count(*), COALESCE(sum(sales), 0), COALESCE(sum(discount), 0), COALESCE(sum(delivery_fee), 0),
 			COALESCE(sum(amount_paid), 0),

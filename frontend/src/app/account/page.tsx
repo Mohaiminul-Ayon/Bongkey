@@ -29,6 +29,9 @@ const statusNames: Record<string, string> = {
   preparing: "Packed",
   shipped: "Shipped",
   delivered: "Delivered",
+  delivery_failed: "Delivery failed",
+  returned: "Returned to us",
+  lost: "Delayed",
   cancelled: "Cancelled",
 };
 

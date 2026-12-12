@@ -121,7 +121,7 @@ func TestCouponLastUsePostgres(t *testing.T) {
 		t.Fatalf("saved code=%q discount=%d total=%d invoice discount=%d stock=%d", savedCode, savedDiscount, savedTotal, invoiceDiscount, stock)
 	}
 
-	if _, err := (FulfillmentService{Store: PostgresFulfillmentStore{DB: db}}).ChangeStatus(ctx, winner.ID, "cancelled"); err != nil {
+	if _, err := (FulfillmentService{Store: PostgresFulfillmentStore{DB: db}}).ChangeStatus(ctx, winner.ID, StatusChange{Status: "cancelled"}); err != nil {
 		t.Fatalf("cancel: %v", err)
 	}
 	again, err := service.Place(ctx, request(fmt.Sprintf("checkout-coupon-again-%d", time.Now().UnixNano()), "01712345602"))

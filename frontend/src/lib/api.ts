@@ -111,6 +111,12 @@ export type AdminOrderDetail = {
 /** AdminTodo counts the work waiting in each staff queue, for the dashboard and menu badges. */
 export type AdminTodo = {
   orders_to_confirm: number;
+  /** stale_orders are new orders unconfirmed for two days or with three calls in a row unanswered. */
+  stale_orders: number;
+  deliveries_failed: number;
+  late_parcels: number;
+  /** courier_cash is the money couriers collected and have not paid to the shop yet. */
+  courier_cash: number;
   payments_to_check: number;
   callbacks_open: number;
   returns_new: number;
@@ -122,7 +128,7 @@ export async function fetchAdminTodo() {
   return adminRequest<AdminTodo>("/api/admin/todo", { cache: "no-store" });
 }
 
-/** AdminTotals is the money picture of the non-cancelled orders placed in one period (Bangladesh dates). */
+/** AdminTotals is the money picture of the orders placed in one period (Bangladesh dates), without cancelled, returned and lost ones. */
 export type AdminTotals = {
   orders: number;
   sales: number;
@@ -323,12 +329,54 @@ export async function loginAdmin(email: string, password: string) {
   });
 }
 
+/** StatusDetails is what some steps need: why a delivery failed, or the line IDs fit to sell after a return. */
+export type StatusDetails = { reason?: string; sellable_items?: number[] };
+
 /** updateAdminOrderStatus applies one backend-validated fulfillment transition. */
-export async function updateAdminOrderStatus(id: number, status: string) {
+export async function updateAdminOrderStatus(id: number, status: string, details: StatusDetails = {}) {
   return adminRequest<{ order_status: string }>(`/api/admin/orders/${id}/status`, {
     method: "PATCH",
-    body: JSON.stringify({ status }),
+    body: JSON.stringify({ status, ...details }),
   });
+}
+
+/** OrderEvent is one line of an order's staff history: a call, a failed delivery, a changed address. */
+export type OrderEvent = { kind: string; detail: string; created_at: string };
+
+/** fetchOrderEvents reads one order's staff history, oldest first. */
+export async function fetchOrderEvents(id: string) {
+  return adminRequest<OrderEvent[]>(`/api/admin/orders/${encodeURIComponent(id)}/events`, { cache: "no-store" });
+}
+
+/** recordOrderCall saves the result of one call to the customer. */
+export async function recordOrderCall(id: number, result: "no_answer" | "wrong_number" | "reached") {
+  return adminRequest(`/api/admin/orders/${id}/calls`, { method: "POST", body: JSON.stringify({ result }) });
+}
+
+/** updateOrderAddress corrects the delivery phone, address and district while the parcel is not on the way. */
+export async function updateOrderAddress(id: number, body: { phone: string; address: string; city: string }) {
+  return adminRequest(`/api/admin/orders/${id}/address`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+/** CourierCash is the delivered orders whose cash the courier still holds, and the latest courier payouts. */
+export type CourierCash = {
+  owed: { id: number; order_number: string; courier: string; cash: number; delivered_at: string | null }[];
+  payouts: { id: number; expected: number; received: number; note: string; paid_on: string; orders: string[] }[];
+};
+
+/** fetchCourierCash reads the owed orders and recent payouts. */
+export async function fetchCourierCash() {
+  return adminRequest<CourierCash>("/api/admin/courier-cash", { cache: "no-store" });
+}
+
+/** recordCourierPayout saves money a courier paid for the chosen orders. */
+export async function recordCourierPayout(body: { order_ids: number[]; received: number; note: string; paid_on: string }) {
+  return adminRequest("/api/admin/courier-cash", { method: "POST", body: JSON.stringify(body) });
+}
+
+/** removeCourierPayout undoes a payout typed by mistake. */
+export async function removeCourierPayout(id: number) {
+  return adminRequest(`/api/admin/courier-cash/${id}`, { method: "DELETE" });
 }
 
 /** fetchAdminOrder returns private order details only through the owner endpoint. */

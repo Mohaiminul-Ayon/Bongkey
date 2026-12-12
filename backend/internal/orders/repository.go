@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -50,14 +51,28 @@ var shopZone = time.FixedZone("BDT", 6*60*60)
 type AdminOrderFilter struct {
 	Search string
 	Status string
+	Queue  string     // a work list from orderQueues, or empty
 	From   *time.Time // first instant included
 	Until  *time.Time // first instant excluded
 }
 
+// The work lists behind the dashboard's delivery to-do cards; the dashboard counts with the same conditions, so a
+// card and the list it opens always agree.
+var (
+	LateParcelSQL = fmt.Sprintf(`order_status = 'shipped' AND shipped_at < NOW() - INTERVAL '%d days'`, lateParcelDays)
+	// Only failed calls after the last answered one count, so reaching the customer restarts the count.
+	StaleOrderSQL = fmt.Sprintf(`order_status = 'pending' AND (created_at < NOW() - INTERVAL '%d hours' OR (
+		SELECT COUNT(*) FROM order_events e WHERE e.order_id = orders.id AND e.kind IN ('call_no_answer', 'call_wrong_number')
+			AND NOT EXISTS (SELECT 1 FROM order_events r WHERE r.order_id = e.order_id AND r.kind = 'call_reached' AND r.id > e.id)) >= %d)`, staleOrderHours, unansweredCallLimit)
+)
+
+// orderQueues maps a public queue name to its fixed condition; names never reach SQL themselves.
+var orderQueues = map[string]string{"": "true", "late": LateParcelSQL, "stale": StaleOrderSQL}
+
 // NewAdminOrderFilter validates raw filter text; from and to are inclusive YYYY-MM-DD days.
-func NewAdminOrderFilter(search, status, from, to string) (AdminOrderFilter, error) {
-	filter := AdminOrderFilter{Search: strings.TrimSpace(search), Status: status}
-	if utf8.RuneCountInString(filter.Search) > maxOrderSearchLength || (status != "" && !knownOrderStatus(status)) {
+func NewAdminOrderFilter(search, status, queue, from, to string) (AdminOrderFilter, error) {
+	filter := AdminOrderFilter{Search: strings.TrimSpace(search), Status: status, Queue: queue}
+	if utf8.RuneCountInString(filter.Search) > maxOrderSearchLength || (status != "" && !knownOrderStatus(status)) || orderQueues[queue] == "" {
 		return AdminOrderFilter{}, ErrInvalidOrderFilter
 	}
 	if from != "" {
@@ -94,6 +109,7 @@ func (r PostgresReader) ListAdmin(ctx context.Context, beforeID int, filter Admi
 			AND ($4 = '' OR order_status = $4)
 			AND ($5::timestamptz IS NULL OR created_at >= $5)
 			AND ($6::timestamptz IS NULL OR created_at < $6)
+			AND (`+orderQueues[filter.Queue]+`)
 		ORDER BY id DESC LIMIT $2
 	`, beforeID, AdminOrderPageSize, filter.Search, filter.Status, filter.From, filter.Until)
 	if err != nil {

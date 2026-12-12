@@ -144,7 +144,7 @@ func (s AccessService) GuestInvoice(ctx context.Context, id, token string) (Admi
 		return AdminDetail{}, err
 	}
 	switch order.Status {
-	case "confirmed", "preparing", "shipped", "delivered":
+	case "confirmed", "preparing", "shipped", "delivery_failed", "delivered":
 		return order, nil
 	default:
 		return AdminDetail{}, ErrInvoiceNotReady
