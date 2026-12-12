@@ -66,6 +66,8 @@ You need Go 1.25+, Node.js 20+ and Docker Desktop.
    npm run dev
    ```
 
+On Windows, after `npm install` has run once, `.\start.ps1` does steps 3 and 4 together, with one window for each server.
+
 The `NEXT_PUBLIC_*` settings belong in `frontend/.env.local`, because Next.js does not read the root `.env`.
 
 ## Tests
