@@ -6,11 +6,12 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { AdminGuard } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import { OrderContactButtons } from "@/components/OrderContactButtons";
+import { OrderHistoryBox } from "@/components/OrderHistoryBox";
 import { OrderStatusActions, orderStatusLabel } from "@/components/OrderStatusActions";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { PaymentReviewList } from "@/components/PaymentReviewList";
 import { RiskFlags } from "@/components/RiskFlags";
-import { attachPrescription, downloadInvoice, fetchAdminOrder, fetchAdminOrderPayments, type Payment, getAdminToken, markAdvanceReceived, openPrescription, saveOrderNote, saveOrderTracking, setEmailConfirmed, setLensPrice, setPrescriptionStatus, updateAdminOrderStatus, type AdminOrderDetail, type AdminOrderItem } from "@/lib/api";
+import { attachPrescription, downloadInvoice, fetchAdminOrder, fetchAdminOrderPayments, fetchDeliverySettings, fetchOrderEvents, type OrderEvent, type Payment, getAdminToken, markAdvanceReceived, openPrescription, saveOrderNote, saveOrderTracking, setEmailConfirmed, setLensPrice, setPrescriptionStatus, updateAdminOrderStatus, updateOrderAddress, type AdminOrderDetail, type AdminOrderItem } from "@/lib/api";
 import { formatPower } from "@/lib/lens";
 import { formatPrice } from "@/lib/products";
 
@@ -31,6 +32,7 @@ function OrderDetails({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [events, setEvents] = useState<OrderEvent[]>([]);
 
   // saveInvoice requests the protected PDF with the current owner session.
   async function saveInvoice() {
@@ -51,7 +53,9 @@ function OrderDetails({ id }: { id: string }) {
     setError("");
     try {
       await action();
-      setOrder(await fetchAdminOrder(id));
+      const [nextOrder, nextEvents] = await Promise.all([fetchAdminOrder(id), fetchOrderEvents(id)]);
+      setOrder(nextOrder);
+      setEvents(nextEvents);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save.");
     } finally {
@@ -63,8 +67,8 @@ function OrderDetails({ id }: { id: string }) {
     let active = true;
     setOrder(null);
     setError("");
-    fetchAdminOrder(id)
-      .then((data) => { if (active) setOrder(data); })
+    Promise.all([fetchAdminOrder(id), fetchOrderEvents(id)])
+      .then(([data, history]) => { if (active) { setOrder(data); setEvents(history); } })
       .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load order."); });
     return () => { active = false; };
   }, [id]);
@@ -99,9 +103,13 @@ function OrderDetails({ id }: { id: string }) {
               Rule: {advanceLabel[order.advance_mode] ?? order.advance_mode} · due before confirming {formatPrice(order.advance_required)} · received {formatPrice(paid)} · on delivery {formatPrice(Math.max(0, order.total - Math.max(paid, order.advance_required)))}
             </p>
           ) : null}
-          <div className="mt-4"><OrderStatusActions order={order} busy={busy} onChange={(status) => void run(() => updateAdminOrderStatus(order.id, status))} /></div>
+          <div className="mt-4"><OrderStatusActions order={order} items={order.items} busy={busy} onChange={(status, details) => void run(() => updateAdminOrderStatus(order.id, status, details))} /></div>
+          {order.order_status === "delivery_failed" ? <p className="mt-3 text-sm text-neutral-600">Call the customer, correct the address if needed, save the new tracking code below, then press Ship again.</p> : null}
+          {paid > 0 && ["cancelled", "returned", "lost"].includes(order.order_status) ? <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm font-bold text-[#7b531c]">The customer already paid {formatPrice(paid)}. Agree by phone what you send back, and write it in the team note.</p> : null}
           <button type="button" disabled={busy} onClick={saveInvoice} className="site-button button-secondary mt-4 disabled:opacity-50">Download invoice PDF</button>
         </div>
+
+        <OrderHistoryBox orderId={order.id} status={order.order_status} events={events} busy={busy} run={run} />
 
         <StaffNoteBox key={order.staff_note} orderId={order.id} saved={order.staff_note} busy={busy} run={run} />
 
@@ -150,7 +158,7 @@ function OrderDetails({ id }: { id: string }) {
         <div className="rounded-xl bg-white p-6 shadow-sm">
           <h2 className="text-xl font-black">Delivery tracking</h2>
           <div className="mt-4"><OrderTimeline status={order.order_status} tracking={order.tracking} /></div>
-          {order.order_status === "pending" || order.order_status === "cancelled" ? (
+          {["cancelled", "returned", "lost"].includes(order.order_status) ? null : order.order_status === "pending" ? (
             <p className="mt-3 text-sm text-neutral-600">Courier details can be added once the order is confirmed.</p>
           ) : (
             <form key={`${order.tracking.courier}-${order.tracking.tracking_code}-${order.tracking.tracking_url}`} className="mt-4 grid gap-3 sm:grid-cols-3"
@@ -184,6 +192,7 @@ function OrderDetails({ id }: { id: string }) {
             <p>{order.customer_phone}</p>
             <div className="mt-2"><OrderContactButtons name={order.customer_name} phone={order.customer_phone} orderNumber={order.order_number} /></div>
             <p className="mt-3 whitespace-pre-wrap">{order.shipping_address}, {order.city}</p>
+            {["pending", "confirmed", "preparing", "delivery_failed"].includes(order.order_status) ? <AddressEditor key={`${order.customer_phone}-${order.shipping_address}-${order.city}`} order={order} busy={busy} run={run} /> : null}
             {order.delivery_note ? <p className="mt-3 text-sm text-neutral-600">Note: {order.delivery_note}</p> : null}
           </div>
           <div className="rounded-xl bg-white p-6 shadow-sm">
@@ -207,6 +216,41 @@ function OrderDetails({ id }: { id: string }) {
         </div>
       </div> : null}
     </section>
+  );
+}
+
+/** AddressEditor corrects the delivery details the customer gives on a call. It offers only districts with the same
+ * delivery charge, because the accepted total never changes after checkout. */
+function AddressEditor({ order, busy, run }: { order: AdminOrderDetail; busy: boolean; run: (action: () => Promise<unknown>) => Promise<void> }) {
+  const [districts, setDistricts] = useState<string[] | null>(null);
+  const inputClass = "rounded-md border border-neutral-300 px-3 py-2 font-normal";
+
+  // open loads the district list first, so the form never shows a wrong district.
+  async function open() {
+    const settings = await fetchDeliverySettings();
+    const inDhaka = order.city.trim().toLowerCase() === "dhaka";
+    setDistricts(settings.districts.filter((district) => (district === "Dhaka") === inDhaka));
+  }
+
+  // save sends the corrected details; the server checks them and keeps the old ones in the order's history.
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void run(() => updateOrderAddress(order.id, { phone: String(form.get("phone")), address: String(form.get("address")), city: String(form.get("city")) }));
+  }
+
+  if (!districts) return <button type="button" disabled={busy} onClick={() => void run(open)} className="mt-3 rounded-md border border-neutral-300 px-3 py-2 text-sm font-bold disabled:opacity-50">Change phone or address</button>;
+  return (
+    <form className="mt-3 grid gap-3 text-sm" onSubmit={save}>
+      <label className="grid gap-1 font-bold">Phone<input name="phone" required inputMode="tel" defaultValue={order.customer_phone} className={inputClass} /></label>
+      <label className="grid gap-1 font-bold">Address<textarea name="address" required maxLength={500} rows={3} defaultValue={order.shipping_address} className={inputClass} /></label>
+      <label className="grid gap-1 font-bold">District<select name="city" required defaultValue={districts.find((district) => district.toLowerCase() === order.city.trim().toLowerCase()) ?? ""} className={inputClass}><option value="">Choose the district</option>{districts.map((district) => <option key={district}>{district}</option>)}</select></label>
+      <p className="text-neutral-600">Moving between Dhaka and another district changes the delivery charge, so that needs a new order.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy} className="site-button button-primary disabled:opacity-50">Save details</button>
+        <button type="button" onClick={() => setDistricts(null)} className="site-button button-secondary">Back</button>
+      </div>
+    </form>
   );
 }
 

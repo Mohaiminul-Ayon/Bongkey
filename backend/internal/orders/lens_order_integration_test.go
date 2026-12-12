@@ -103,7 +103,7 @@ func TestLensOrderLifecyclePostgres(t *testing.T) {
 
 	fulfillment := FulfillmentService{Store: PostgresFulfillmentStore{DB: db}}
 	review := LensReviewService{Store: PostgresLensReviewStore{DB: db}, Files: files}
-	if _, err := fulfillment.ChangeStatus(ctx, orderID, "confirmed"); !errors.Is(err, ErrLensPriceNotFinal) {
+	if _, err := fulfillment.ChangeStatus(ctx, orderID, StatusChange{Status: "confirmed"}); !errors.Is(err, ErrLensPriceNotFinal) {
 		t.Fatalf("confirmed with open price: %v", err)
 	}
 	if err := review.MarkAdvanceReceived(ctx, orderID); !errors.Is(err, ErrLensPriceNotFinal) {
@@ -123,7 +123,7 @@ func TestLensOrderLifecyclePostgres(t *testing.T) {
 	if order, err := access.Admin(ctx, fmt.Sprint(orderID)); err != nil || order.AdvanceRequired != orderTotal {
 		t.Fatalf("advance after price change = %d %v", order.AdvanceRequired, err)
 	}
-	if _, err := fulfillment.ChangeStatus(ctx, orderID, "confirmed"); !errors.Is(err, ErrPrescriptionNotAccepted) {
+	if _, err := fulfillment.ChangeStatus(ctx, orderID, StatusChange{Status: "confirmed"}); !errors.Is(err, ErrPrescriptionNotAccepted) {
 		t.Fatalf("confirmed with unchecked prescription: %v", err)
 	}
 	// The owner asks for a new file, receives it on WhatsApp and attaches it: the old file is gone and the line is pending again.
@@ -146,7 +146,7 @@ func TestLensOrderLifecyclePostgres(t *testing.T) {
 	if order, err := access.Admin(ctx, fmt.Sprint(orderID)); err != nil || order.Items[0].PrescriptionStatus != "accepted" || order.Items[0].PrescriptionNote != "clear copy from WhatsApp" {
 		t.Fatalf("review after attach: %+v %v", order.Items, err)
 	}
-	if _, err := fulfillment.ChangeStatus(ctx, orderID, "confirmed"); !errors.Is(err, ErrAdvanceNotReceived) {
+	if _, err := fulfillment.ChangeStatus(ctx, orderID, StatusChange{Status: "confirmed"}); !errors.Is(err, ErrAdvanceNotReceived) {
 		t.Fatalf("confirmed without advance: %v", err)
 	}
 	if err := review.MarkAdvanceReceived(ctx, orderID); err != nil {
@@ -158,7 +158,7 @@ func TestLensOrderLifecyclePostgres(t *testing.T) {
 	if err := review.SetLensPrice(ctx, orderID, item.ID, 100, ""); !errors.Is(err, ErrLensReviewClosed) {
 		t.Fatalf("price changed after the advance was paid: %v", err)
 	}
-	if status, err := fulfillment.ChangeStatus(ctx, orderID, "confirmed"); err != nil || status != "confirmed" {
+	if status, err := fulfillment.ChangeStatus(ctx, orderID, StatusChange{Status: "confirmed"}); err != nil || status != "confirmed" {
 		t.Fatalf("ready lens order not confirmed: %s %v", status, err)
 	}
 	if err := review.SetPrescriptionStatus(ctx, orderID, item.ID, "needs_new", ""); !errors.Is(err, ErrLensReviewClosed) {

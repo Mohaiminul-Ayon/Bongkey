@@ -61,7 +61,8 @@ type lensRow struct {
 	Sales     int
 }
 
-// BestSellers reads both periods, counting the same orders as Totals: non-cancelled orders placed in the period.
+// BestSellers reads both periods, counting the same orders as Totals: orders placed in the period that were not cancelled,
+// returned to us or lost.
 func (r Reader) BestSellers(ctx context.Context, now time.Time) (BestSellerPeriods, error) {
 	today, _, month := periodStarts(now)
 	var p BestSellerPeriods
@@ -93,7 +94,7 @@ func (r Reader) frameRows(ctx context.Context, from time.Time) ([]frameRow, erro
 		JOIN orders o ON o.id = i.order_id
 		LEFT JOIN products p ON p.id = i.product_id
 		LEFT JOIN products parent ON parent.id = p.parent_product_id
-		WHERE o.created_at >= $1 AND o.order_status <> 'cancelled'
+		WHERE o.created_at >= $1 AND o.order_status NOT IN ('cancelled', 'returned', 'lost')
 		GROUP BY 1, 2, 3`, from)
 	if err != nil {
 		return nil, err
@@ -117,7 +118,7 @@ func (r Reader) lensRows(ctx context.Context, from time.Time) ([]lensRow, error)
 		FROM order_items i
 		JOIN orders o ON o.id = i.order_id
 		LEFT JOIN lens_packages lp ON lp.id = i.lens_package_id
-		WHERE o.created_at >= $1 AND o.order_status <> 'cancelled'
+		WHERE o.created_at >= $1 AND o.order_status NOT IN ('cancelled', 'returned', 'lost')
 		GROUP BY 1, 2, 3`, from)
 	if err != nil {
 		return nil, err

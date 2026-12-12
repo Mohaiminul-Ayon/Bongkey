@@ -16,7 +16,8 @@ func TestListOrdersRejectsInvalidFilters(t *testing.T) {
 	router := gin.New()
 	router.GET("/orders", OrderListHandler{}.ListOrders)
 	for _, query := range []url.Values{
-		{"status": {"lost"}},
+		{"status": {"missing"}},
+		{"queue": {"everything"}},
 		{"from": {"31-10-2026"}},
 		{"to": {"2026-02-30"}},
 		{"from": {"2026-10-31"}, "to": {"2026-10-01"}},

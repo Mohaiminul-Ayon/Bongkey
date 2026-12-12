@@ -14,6 +14,11 @@ var Districts = []string{
 	"Satkhira", "Shariatpur", "Sherpur", "Sirajganj", "Sunamganj", "Sylhet", "Tangail", "Thakurgaon",
 }
 
+// InsideDhaka reports whether a district pays the Dhaka delivery fee.
+func InsideDhaka(district string) bool {
+	return strings.EqualFold(strings.TrimSpace(district), "Dhaka")
+}
+
 // ValidDistrict accepts only a district supplied in the published checkout list.
 func ValidDistrict(value string) bool {
 	for _, district := range Districts {
