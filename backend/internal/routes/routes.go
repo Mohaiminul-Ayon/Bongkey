@@ -119,6 +119,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 		Notes:  orders.StaffNoteService{Store: orders.PostgresFulfillmentStore{DB: database.DB}}}
 
 	orderContact := handlers.OrderContactHandler{Service: orders.ContactService{Store: orders.PostgresFulfillmentStore{DB: database.DB}}}
+	missingStock := handlers.MissingStockHandler{Service: orders.MissingStockService{Store: orders.PostgresFulfillmentStore{DB: database.DB}}}
 	courierCash := handlers.CourierCashHandler{Service: couriercash.Service{Store: couriercash.PostgresStore{DB: database.DB}}}
 
 	router.GET("/health", handlers.Health)
@@ -194,6 +195,9 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.GET("/orders/:id/events", orderContact.Events)
 	admin.POST("/orders/:id/calls", orderContact.RecordCall)
 	admin.PUT("/orders/:id/address", orderContact.UpdateAddress)
+	admin.POST("/orders/:id/items/:itemId/not-in-stock", missingStock.MarkMissing)
+	admin.DELETE("/orders/:id/items/:itemId/not-in-stock", missingStock.MarkFound)
+	admin.POST("/orders/:id/refund", missingStock.SaveRefund)
 	admin.GET("/courier-cash", courierCash.Overview)
 	admin.POST("/courier-cash", courierCash.Record)
 	admin.DELETE("/courier-cash/:id", courierCash.Remove)
