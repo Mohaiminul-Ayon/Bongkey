@@ -147,6 +147,11 @@ type CheckoutRequest struct {
 	// PaymentMethod is the customer's choice: "", PayCashOnDelivery or PayBkash.
 	PaymentMethod string
 	Items         []CheckoutItem
+	// Source is where staff took the order; empty is the website. StaffDiscount is a special price staff agreed, in
+	// taka, with its reason. Only the admin route sets these, never the public checkout.
+	Source         string
+	StaffDiscount  int
+	DiscountReason string
 }
 
 // CheckoutReceipt contains the accepted order totals and one-time guest token.
@@ -235,6 +240,9 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 	// that still sends a proof keeps the email marked verified, which also keeps its retries' fingerprint unchanged.
 	verifiedEmail, proofErr := security.VerifyEmailProof(s.EmailProofSecret, request.EmailProof)
 	request.EmailVerified = request.EmailProof != "" && proofErr == nil && verifiedEmail == request.CustomerEmail
+	if err := checkStaffOrder(&request); err != nil {
+		return CheckoutReceipt{}, err
+	}
 	if err := s.limit(ctx, request); err != nil {
 		return CheckoutReceipt{}, err
 	}
@@ -377,6 +385,13 @@ func (s CheckoutService) Place(ctx context.Context, request CheckoutRequest) (Ch
 				return ErrCouponChanged
 			}
 		}
+		if request.StaffDiscount > 0 {
+			// The limit needs the server's own prices, so it is checked here. A discount without a coupon ID is staff's.
+			if request.StaffDiscount > staffDiscountLimit(subtotal) {
+				return ErrStaffDiscount
+			}
+			coupon.Discount = request.StaffDiscount
+		}
 		total := subtotal - coupon.Discount + deliveryFee
 		terms := terms.withAmount(total, deliveryFee)
 		// Read the phone's history before inserting, so this order does not count itself.
@@ -511,9 +526,10 @@ func plainEmail(value string) bool {
 }
 
 // limit counts this checkout against the phone's and the client's 15-minute budgets. The keys are HMACs, so the
-// limiter table never stores a phone number or IP address.
+// limiter table never stores a phone number or IP address. Signed-in staff type many orders from one place, so their
+// orders are not counted.
 func (s CheckoutService) limit(ctx context.Context, request CheckoutRequest) error {
-	if s.Limiter == nil {
+	if s.Limiter == nil || request.Source != "" {
 		return nil
 	}
 	phoneCount, err := s.Limiter.Count(ctx, security.EmailKey(s.EmailProofSecret, "checkout-phone", request.CustomerPhone))
@@ -549,13 +565,17 @@ func checkoutRequestHash(request CheckoutRequest) (string, error) {
 		PaymentMethod string `json:",omitempty"`
 		// CouponCode is left out when empty so orders placed before coupons existed keep their fingerprint.
 		CouponCode string `json:",omitempty"`
+		// The staff fields are empty on every website order, so those keep their fingerprint too.
+		Source         string `json:",omitempty"`
+		StaffDiscount  int    `json:",omitempty"`
+		DiscountReason string `json:",omitempty"`
 	}{
 		CustomerName: request.CustomerName, CustomerPhone: request.CustomerPhone, CustomerEmail: request.CustomerEmail,
 		ShippingAddress: request.ShippingAddress, City: request.City, DeliveryNote: request.DeliveryNote,
 		// The field once meant "email given" (every order needed a code); keeping that meaning keeps old fingerprints
 		// valid, and a retry with an expired proof still matches its accepted order.
 		EmailVerified: request.CustomerEmail != "", Items: request.Items, PaymentMethod: request.PaymentMethod,
-		CouponCode: request.CouponCode,
+		CouponCode: request.CouponCode, Source: request.Source, StaffDiscount: request.StaffDiscount, DiscountReason: request.DiscountReason,
 	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {

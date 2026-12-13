@@ -54,7 +54,7 @@ func TestDeliveryProblemsPostgres(t *testing.T) {
 		return err
 	}
 	late := func(queue string) bool {
-		filter, err := NewAdminOrderFilter("", "", queue, "", "")
+		filter, err := NewAdminOrderFilter("", "", queue, "", "", "")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AdminGuard } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import { OrderContactButtons } from "@/components/OrderContactButtons";
+import { orderSourceLabel } from "@/components/OrderSource";
 import { OrderStatusActions, orderStatusLabel } from "@/components/OrderStatusActions";
 import { RiskFlags } from "@/components/RiskFlags";
 import { adminRequest, updateAdminOrderStatus, type StatusDetails } from "@/lib/api";
@@ -22,6 +23,7 @@ type OrderRow = {
   lens_order: boolean;
   created_at: string;
   risk_flags?: string[];
+  source: string;
 };
 
 // orderPageSize matches the backend AdminOrderPageSize so a full page means older orders may exist.
@@ -111,7 +113,10 @@ export default function AdminOrdersPage() {
       <section className="mx-auto max-w-7xl px-4 py-8 md:px-6">
         <AdminNav />
         <div className="rounded-xl bg-white p-6 shadow-sm">
-          <h1 className="text-3xl font-black">Orders</h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-3xl font-black">Orders</h1>
+            <Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/orders/new">New order</Link>
+          </div>
           <form key={`${opened.status}-${opened.queue}`} aria-label="Find orders" className="mt-5 flex flex-wrap items-end gap-3" onSubmit={applyFilter} onReset={clearFilter}>
             <label className="grid gap-1 text-sm font-bold">Order number or phone
               <input name="search" maxLength={50} className="w-64 rounded-md border border-neutral-300 px-3 py-2 font-normal" />
@@ -128,6 +133,12 @@ export default function AdminOrdersPage() {
                 <option value="stale">Stuck new orders</option>
                 <option value="out_of_stock">Not in stock or refund due</option>
                 <option value="late">Late parcels</option>
+              </select>
+            </label>
+            <label className="grid gap-1 text-sm font-bold">Came from
+              <select name="source" className="rounded-md border border-neutral-300 px-3 py-2 font-normal">
+                <option value="">Anywhere</option>
+                {Object.entries(orderSourceLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
             <label className="grid gap-1 text-sm font-bold">From
@@ -156,6 +167,7 @@ export default function AdminOrdersPage() {
                         <strong>{formatPrice(order.total)}</strong>
                         {payment ? <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${payment.className}`}>{payment.label}</span> : null}
                         {order.lens_order ? <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-bold">Lens</span> : null}
+                        {order.source !== "website" ? <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-bold">{orderSourceLabel[order.source] ?? order.source}</span> : null}
                       </p>
                       <RiskFlags flags={order.risk_flags} />
                       <Link className="mt-1 inline-flex min-h-11 items-center text-sm font-black text-[#173c34] underline" href={`/admin/orders/${order.id}`}>View details</Link>
