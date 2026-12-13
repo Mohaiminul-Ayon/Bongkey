@@ -67,7 +67,7 @@ var (
 )
 
 // orderQueues maps a public queue name to its fixed condition; names never reach SQL themselves.
-var orderQueues = map[string]string{"": "true", "late": LateParcelSQL, "stale": StaleOrderSQL}
+var orderQueues = map[string]string{"": "true", "late": LateParcelSQL, "stale": StaleOrderSQL, "out_of_stock": OutOfStockSQL}
 
 // NewAdminOrderFilter validates raw filter text; from and to are inclusive YYYY-MM-DD days.
 func NewAdminOrderFilter(search, status, queue, from, to string) (AdminOrderFilter, error) {
@@ -139,7 +139,7 @@ const findOrderSQL = `
 		NOT EXISTS (SELECT 1 FROM order_items x WHERE x.order_id = o.id AND x.lens_kind <> 'none' AND x.lens_quote_id IS NULL),
 		o.advance_mode, o.advance_required, o.amount_paid,
 		o.created_at, o.confirmed_at, o.preparing_at, o.shipped_at, o.delivered_at, o.cancelled_at,
-		o.courier_name, o.tracking_code, o.tracking_url, o.email_confirmed, o.risk_flags, o.staff_note,
+		o.courier_name, o.tracking_code, o.tracking_url, o.email_confirmed, o.risk_flags, o.staff_note, o.refund_due, o.refund_reference,
 		o.discount, o.coupon_code
 	FROM orders o LEFT JOIN invoices i ON i.order_id = o.id
 	WHERE `
@@ -164,7 +164,7 @@ func (r PostgresReader) Find(ctx context.Context, id string) (Record, error) {
 		&record.LensOrder, &record.LensAgreed, &record.AdvanceMode, &record.AdvanceRequired, &record.AmountPaid,
 		&record.Tracking.PlacedAt, &record.Tracking.ConfirmedAt, &record.Tracking.PreparingAt, &record.Tracking.ShippedAt,
 		&record.Tracking.DeliveredAt, &record.Tracking.CancelledAt,
-		&record.Tracking.Courier, &record.Tracking.TrackingCode, &record.Tracking.TrackingURL, &record.EmailConfirmed, pq.Array(&record.RiskFlags), &record.StaffNote,
+		&record.Tracking.Courier, &record.Tracking.TrackingCode, &record.Tracking.TrackingURL, &record.EmailConfirmed, pq.Array(&record.RiskFlags), &record.StaffNote, &record.RefundDue, &record.RefundReference,
 		&record.Discount, &record.CouponCode,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -182,7 +182,7 @@ func (r PostgresReader) Items(ctx context.Context, orderID int) ([]Item, error) 
 	rows, err := r.DB.QueryContext(ctx, `
 		SELECT id, product_name, sku, lens_option, quantity, unit_price, total_price,
 			lens_kind, lens_name, lens_power, sph_right, sph_left, lens_price, lens_price_final,
-			prescription_status, prescription_file <> '', prescription_note, lens_request
+			prescription_status, prescription_file <> '', prescription_note, lens_request, out_of_stock
 		FROM order_items WHERE order_id = $1 ORDER BY id
 	`, orderID)
 	if err != nil {
@@ -194,7 +194,7 @@ func (r PostgresReader) Items(ctx context.Context, orderID int) ([]Item, error) 
 		var item Item
 		if err := rows.Scan(&item.ID, &item.ProductName, &item.SKU, &item.LensOption, &item.Quantity, &item.UnitPrice, &item.TotalPrice,
 			&item.LensKind, &item.LensName, &item.LensPower, &item.SPHRight, &item.SPHLeft, &item.LensPrice, &item.LensPriceFinal,
-			&item.PrescriptionStatus, &item.HasPrescription, &item.PrescriptionNote, &item.LensRequest); err != nil {
+			&item.PrescriptionStatus, &item.HasPrescription, &item.PrescriptionNote, &item.LensRequest, &item.OutOfStock); err != nil {
 			return nil, err
 		}
 		items = append(items, item)

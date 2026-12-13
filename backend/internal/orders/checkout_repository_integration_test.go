@@ -48,7 +48,7 @@ func localCheckoutDB(t *testing.T) *sql.DB {
 		t.Fatal("local PostgreSQL is not reachable with app credentials")
 	}
 	// Status changes write the delivery-tracking times, order reads include the email tick and red flags, orders may link a customer, stock changes write history and failed parcels write events, so every order test needs those migrations.
-	for _, name := range []string{"005_checkout_idempotency.sql", "016_delivery_tracking.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql", "031_delivery_problems.sql"} {
+	for _, name := range []string{"005_checkout_idempotency.sql", "016_delivery_tracking.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql", "031_delivery_problems.sql", "032_not_in_stock.sql"} {
 		migration, err := os.ReadFile(filepath.Join(cfg.ProjectRoot, "backend", "migrations", name))
 		if err != nil {
 			t.Fatal(err)
