@@ -38,6 +38,12 @@ func (*handlerFulfillmentStore) ReserveReplacement(context.Context, int) error {
 	return orders.ErrNoStockToResend
 }
 
+// OnHold reports that every frame is on the shelf.
+func (*handlerFulfillmentStore) OnHold(context.Context, int) (bool, error) { return false, nil }
+
+// SetRefundDue is a no-op because service tests cover refunds.
+func (*handlerFulfillmentStore) SetRefundDue(context.Context, int) error { return nil }
+
 // AddEvent is a no-op because service tests cover the history.
 func (*handlerFulfillmentStore) AddEvent(context.Context, int, string, string) error { return nil }
 

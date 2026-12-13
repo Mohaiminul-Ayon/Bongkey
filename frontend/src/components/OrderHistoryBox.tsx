@@ -12,6 +12,9 @@ const eventLabel: Record<string, string> = {
   returned: "Parcel came back",
   lost: "Parcel lost by the courier",
   replacement: "Replacement being packed",
+  not_in_stock: "Not in stock",
+  stock_found: "Back in stock",
+  refunded: "Refund sent",
   address_changed: "Delivery details changed",
 };
 
