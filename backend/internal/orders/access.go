@@ -52,13 +52,16 @@ type Summary struct {
 // Record keeps the access hash inside the order boundary.
 type Record struct {
 	Summary
-	GuestTokenHash  string
-	CustomerEmail   string
-	EmailVerified   bool
-	EmailConfirmed  bool
-	RiskFlags       []string
-	DeliveryNote    string
-	StaffNote       string
+	GuestTokenHash string
+	CustomerEmail  string
+	EmailVerified  bool
+	EmailConfirmed bool
+	RiskFlags      []string
+	DeliveryNote   string
+	StaffNote      string
+	// RefundDue is owed to the customer after a not-in-stock cancel; RefundReference is empty until it is sent.
+	RefundDue       int
+	RefundReference string
 	PaymentMethod   string
 	PaymentStatus   string
 	CreatedAt       string
@@ -88,6 +91,8 @@ type Item struct {
 	PrescriptionNote string `json:"prescription_note"`
 	// LensRequest is the customer's custom lens description; only admin JSON exposes items.
 	LensRequest string `json:"lens_request"`
+	// OutOfStock means staff did not find this frame on the shelf.
+	OutOfStock bool `json:"out_of_stock"`
 }
 
 // AdminDetail adds operational fields and item snapshots to the private order summary.
@@ -100,7 +105,10 @@ type AdminDetail struct {
 	EmailConfirmed bool
 	DeliveryNote   string
 	// StaffNote is the team's private note on the order; it is never part of a customer response.
-	StaffNote       string
+	StaffNote string
+	// RefundDue is owed to the customer after a not-in-stock cancel; RefundReference is empty until it is sent.
+	RefundDue       int
+	RefundReference string
 	PaymentMethod   string
 	PaymentStatus   string
 	CreatedAt       string
@@ -185,7 +193,7 @@ func (s AccessService) detail(ctx context.Context, record Record) (AdminDetail, 
 		return AdminDetail{}, err
 	}
 	return AdminDetail{
-		Summary: record.Summary, CustomerEmail: record.CustomerEmail, DeliveryNote: record.DeliveryNote, StaffNote: record.StaffNote,
+		Summary: record.Summary, CustomerEmail: record.CustomerEmail, DeliveryNote: record.DeliveryNote, RefundDue: record.RefundDue, RefundReference: record.RefundReference, StaffNote: record.StaffNote,
 		PaymentMethod: record.PaymentMethod, PaymentStatus: record.PaymentStatus, CreatedAt: record.CreatedAt, Items: items,
 		InvoiceIssuedAt: record.InvoiceIssuedAt, EmailConfirmed: record.EmailConfirmed, RiskFlags: record.RiskFlags,
 	}, nil

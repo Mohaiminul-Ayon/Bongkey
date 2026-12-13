@@ -31,6 +31,8 @@ const reasonNames: Record<string, string> = {
   order_cancelled: "Order cancelled (restocked)",
   order_returned: "Parcel came back (restocked)",
   order_replaced: "Replacement sent",
+  order_missing: "Not found on the shelf",
+  order_found: "Taken for a waiting order",
   admin_edit: "Edited by owner",
   unlabelled: "Changed outside the app",
 };
