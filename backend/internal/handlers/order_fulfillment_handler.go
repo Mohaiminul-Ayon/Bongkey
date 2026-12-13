@@ -133,6 +133,10 @@ func (h OrderFulfillmentHandler) ChangeStatus(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "order not found"})
 	case errors.Is(err, orders.ErrInvalidFailReason):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "choose why the delivery failed"})
+	case errors.Is(err, orders.ErrOrderOnHold):
+		c.JSON(http.StatusConflict, gin.H{"error": "a frame of this order is not in stock; bring it back or cancel the order"})
+	case errors.Is(err, orders.ErrPaymentWaiting):
+		c.JSON(http.StatusConflict, gin.H{"error": "check the waiting bKash payment first, so the refund amount is right"})
 	case errors.Is(err, orders.ErrNoStockToResend):
 		c.JSON(http.StatusConflict, gin.H{"error": "not enough stock to send a replacement; add stock first"})
 	case errors.Is(err, orders.ErrLensPriceNotFinal):

@@ -21,7 +21,8 @@ type queryer interface {
 const orderStateSQL = `
 	SELECT o.payment_status, o.order_status, o.total,
 		EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND NOT i.lens_price_final),
-		o.advance_required, o.amount_paid
+		o.advance_required, o.amount_paid,
+		EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.out_of_stock)
 	FROM orders o WHERE o.id = $1`
 
 // readOrderState reads an order's payable state, locking the order row when lock is true.
@@ -31,7 +32,7 @@ func readOrderState(ctx context.Context, q queryer, orderID int, lock bool) (Ord
 		query += " FOR UPDATE OF o"
 	}
 	var state OrderState
-	err := q.QueryRowContext(ctx, query, orderID).Scan(&state.PaymentStatus, &state.OrderStatus, &state.Total, &state.PriceOpen, &state.Required, &state.Paid)
+	err := q.QueryRowContext(ctx, query, orderID).Scan(&state.PaymentStatus, &state.OrderStatus, &state.Total, &state.PriceOpen, &state.Required, &state.Paid, &state.OnHold)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OrderState{}, ErrNotFound
 	}

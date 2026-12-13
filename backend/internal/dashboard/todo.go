@@ -19,7 +19,9 @@ type Todo struct {
 	// StaleOrders are new orders nobody confirmed for two days or whose customer does not answer.
 	StaleOrders      int `json:"stale_orders"`
 	DeliveriesFailed int `json:"deliveries_failed"`
-	LateParcels      int `json:"late_parcels"`
+	// OutOfStock counts orders waiting for a missing frame or for their refund.
+	OutOfStock  int `json:"out_of_stock"`
+	LateParcels int `json:"late_parcels"`
 	// CourierCash is the money couriers collected from customers and have not paid to the shop yet.
 	CourierCash     int `json:"courier_cash"`
 	PaymentsToCheck int `json:"payments_to_check"`
@@ -42,12 +44,13 @@ func (r Reader) Todo(ctx context.Context) (Todo, error) {
 			(SELECT count(*) FROM orders WHERE order_status = 'pending'),
 			(SELECT count(*) FROM orders WHERE `+orders.StaleOrderSQL+`),
 			(SELECT count(*) FROM orders WHERE order_status = 'delivery_failed'),
+			(SELECT count(*) FROM orders WHERE `+orders.OutOfStockSQL+`),
 			(SELECT count(*) FROM orders WHERE `+orders.LateParcelSQL+`),
 			(SELECT COALESCE(sum(total - amount_paid), 0) FROM orders WHERE `+couriercash.OwedSQL+`),
 			(SELECT count(*) FROM payments WHERE status = 'pending'),
 			(SELECT count(*) FROM callback_requests WHERE status = 'open'),
 			(SELECT count(*) FROM return_requests WHERE status = 'open'),
 			(SELECT count(*) FROM return_requests WHERE status <> 'closed' AND kind <> 'exchange' AND created_at < $1)
-	`, overdueBefore).Scan(&todo.OrdersToConfirm, &todo.StaleOrders, &todo.DeliveriesFailed, &todo.LateParcels, &todo.CourierCash, &todo.PaymentsToCheck, &todo.CallbacksOpen, &todo.ReturnsNew, &todo.ReturnsOverdue)
+	`, overdueBefore).Scan(&todo.OrdersToConfirm, &todo.StaleOrders, &todo.DeliveriesFailed, &todo.OutOfStock, &todo.LateParcels, &todo.CourierCash, &todo.PaymentsToCheck, &todo.CallbacksOpen, &todo.ReturnsNew, &todo.ReturnsOverdue)
 	return todo, err
 }

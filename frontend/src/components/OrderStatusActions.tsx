@@ -49,6 +49,8 @@ type Props = {
   order: { id: number; order_number: string; order_status: string; payment_status: string };
   /** items are the order lines staff check when a parcel comes back; without them that step links to the order page. */
   items?: { id: number; product_name: string; lens_kind: string; quantity: number }[];
+  /** onHold means a frame is missing, so the order can only be cancelled. */
+  onHold?: boolean;
   busy: boolean;
   /** onChange performs the status change; the parent owns the request and the error message. */
   onChange: (status: string, details?: StatusDetails) => void;
@@ -57,10 +59,10 @@ type Props = {
 /** OrderStatusActions shows the next fulfilment steps for one order. A failed delivery asks why, and a parcel that
  * came back asks which frames can be sold again. Confirm waits while a bKash payment is due, so staff don't press a
  * button the server will refuse. */
-export function OrderStatusActions({ order, items, busy, onChange }: Props) {
+export function OrderStatusActions({ order, items, onHold = false, busy, onChange }: Props) {
   const [asking, setAsking] = useState<"" | "delivery_failed" | "returned">("");
   const waitingForPayment = order.payment_status === "advance_due";
-  const steps = nextSteps[order.order_status] ?? [];
+  const steps = onHold ? [{ status: "cancelled", label: "Cancel order", danger: true }] : nextSteps[order.order_status] ?? [];
   const shown = steps.filter((step) => !(step.status === "confirmed" && waitingForPayment));
 
   // choose opens the matching small form, or asks first where a mistake is costly.
@@ -69,7 +71,7 @@ export function OrderStatusActions({ order, items, busy, onChange }: Props) {
       setAsking(status);
       return;
     }
-    const text = question(order.order_status, status, order.order_number);
+    const text = onHold ? `Cancel ${order.order_number}? The missing frame stays out of stock, and you return everything the customer paid.` : question(order.order_status, status, order.order_number);
     if (text && !window.confirm(text)) return;
     onChange(status);
   }
@@ -119,7 +121,7 @@ export function OrderStatusActions({ order, items, busy, onChange }: Props) {
       ) : (
         <button key={step.status} type="button" disabled={busy} onClick={() => choose(step.status)} className={step.danger ? red : dark}>{step.label}</button>
       ))}
-      {order.order_status === "pending" && waitingForPayment ? <span className="text-sm font-semibold text-[#7b531c]">Confirm after the bKash payment is approved</span> : null}
+      {order.order_status === "pending" && waitingForPayment && !onHold ? <span className="text-sm font-semibold text-[#7b531c]">Confirm after the bKash payment is approved</span> : null}
       {steps.length === 0 ? <span className="text-sm font-semibold text-neutral-500">No further fulfillment action</span> : null}
     </div>
   );
