@@ -85,9 +85,12 @@ export type AdminOrderDetail = {
   city: string;
   delivery_note: string;
   subtotal: number;
-  /** discount and coupon_code are the coupon saved at checkout; 0 and "" without one. */
+  /** discount is the saved coupon or staff discount; coupon_code is "" unless a coupon gave it. */
   discount: number;
   coupon_code: string;
+  /** source is where the order came from; discount_reason is why staff gave a special price ("" for a coupon). */
+  source: string;
+  discount_reason: string;
   delivery_fee: number;
   total: number;
   order_status: string;
@@ -640,6 +643,32 @@ export async function deleteCoupon(id: number) {
 }
 
 /** createOrder submits one retry-safe checkout attempt and receives its guest access token. */
+/** StaffOrder is an order staff took by chat or phone. staff_discount is taka off the frames and needs a reason. */
+export type StaffOrder = {
+  source: "whatsapp" | "facebook" | "phone";
+  customer_name: string;
+  customer_phone: string;
+  shipping_address: string;
+  city: string;
+  delivery_note: string;
+  expected_delivery_fee: number;
+  payment_method: "cash_on_delivery" | "bkash";
+  coupon_code?: string;
+  expected_discount?: number;
+  staff_discount: number;
+  discount_reason: string;
+  items: { product_id: number; quantity: number }[];
+};
+
+/** createStaffOrder places a staff order; the same key never creates a second one. */
+export async function createStaffOrder(order: StaffOrder, idempotencyKey: string) {
+  return adminRequest<{ id: number; order_number: string; total: number; guest_access_token: string }>("/api/admin/orders", {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(order),
+  });
+}
+
 /** LensPackage is one fixed-price lens type; max_power is hundredths (600 = ±6.00); category_ids is only sent to the owner. */
 export type LensPackage = {
   id: number;
