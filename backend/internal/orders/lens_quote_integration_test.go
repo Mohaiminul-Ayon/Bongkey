@@ -47,6 +47,16 @@ func TestLensQuoteOneUsePostgres(t *testing.T) {
 		VALUES ($1, '01712345601', $2, 'QA -9.00 both, thin 1.67', 4500, CURRENT_DATE + 1) RETURNING id`, code, productID).Scan(&quoteID); err != nil {
 		t.Fatalf("could not create lens quote fixture: %v", err)
 	}
+	// The log can never be cleaned, so a customer's phone must not enter it.
+	var priceLogged, phoneLogged bool
+	if err := db.QueryRowContext(ctx, `
+		SELECT changes ? 'price', changes::text LIKE '%01712345601%' FROM audit_log
+		WHERE table_name = 'lens_quotes' AND record_id = $1 AND action = 'insert'`, fmt.Sprint(quoteID)).Scan(&priceLogged, &phoneLogged); err != nil {
+		t.Fatalf("could not read the lens quote audit entry: %v", err)
+	}
+	if !priceLogged || phoneLogged {
+		t.Errorf("audit entry: price logged %v, phone logged %v; want the price without the phone", priceLogged, phoneLogged)
+	}
 	// Registered before any order exists, so it runs after the order cleanup below (cleanups run last-in first-out).
 	t.Cleanup(func() {
 		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)

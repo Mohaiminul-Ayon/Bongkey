@@ -20,7 +20,7 @@ CREATE INDEX IF NOT EXISTS lens_quotes_created_idx ON lens_quotes (created_at DE
 ALTER TABLE order_items ADD COLUMN IF NOT EXISTS lens_quote_id BIGINT REFERENCES lens_quotes(id);
 CREATE INDEX IF NOT EXISTS order_items_lens_quote_idx ON order_items (lens_quote_id) WHERE lens_quote_id IS NOT NULL;
 
--- Quotes set lens prices, so every change is in the audit log (022).
+-- Quotes set lens prices, so every change is in the audit log (022), without the customer's phone: that log is permanent.
 DROP TRIGGER IF EXISTS audit_lens_quotes ON lens_quotes;
 CREATE TRIGGER audit_lens_quotes AFTER INSERT OR UPDATE OR DELETE ON lens_quotes
-    FOR EACH ROW EXECUTE FUNCTION audit_change('id', 'code', 'phone', 'product_id', 'description', 'price', 'expires_on', 'active');
+    FOR EACH ROW EXECUTE FUNCTION audit_change('id', 'code', 'product_id', 'description', 'price', 'expires_on', 'active');
