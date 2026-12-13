@@ -29,13 +29,13 @@ Status: in development, not live yet.
 | Part | Tools |
 |---|---|
 | Frontend | Next.js 15, React 19, TypeScript, Tailwind CSS 4 |
-| Backend | Go 1.25, Gin |
+| Backend | Go 1.26, Gin |
 | Database | PostgreSQL 16 |
 | CI | GitHub Actions |
 
 ## Run it locally
 
-You need Go 1.25+, Node.js 20+ and Docker Desktop.
+You need Go 1.26+, Node.js 20+ and Docker Desktop.
 
 1. Copy the settings file, then set `JWT_SECRET` (at least 32 random characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 12 characters) in `.env`. [`.env.example`](.env.example) explains every setting.
 
