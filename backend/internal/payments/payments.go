@@ -94,6 +94,8 @@ type OrderState struct {
 	OrderStatus   string
 	Total         int
 	PriceOpen     bool
+	// OnHold means a frame is missing from the shelf, so the customer must not send money now.
+	OnHold bool
 	// Required is the advance saved on the order at checkout; Paid is what has been recorded as received.
 	Required int
 	Paid     int
@@ -107,7 +109,7 @@ func checkPayable(state OrderState) error {
 	case "cancelled", "delivered", "returned", "lost":
 		return ErrNotPayable
 	}
-	if state.Paid >= state.Total {
+	if state.OnHold || state.Paid >= state.Total {
 		return ErrNotPayable
 	}
 	if state.PriceOpen {

@@ -39,13 +39,17 @@ type StatusChange struct {
 // FulfillmentTx persists one status change and any required stock restoration atomically.
 type FulfillmentTx interface {
 	LockOrder(context.Context, int) (string, error)
-	// RestoreStock puts the order's frames back; a nil itemIDs means every line, otherwise only those lines.
+	// RestoreStock puts the order's frames back, except ones flagged not in stock; a nil itemIDs means every line, otherwise only those lines.
 	RestoreStock(ctx context.Context, orderID int, reason string, itemIDs []int) error
 	// ReserveReplacement takes the order's frames out of stock a second time, all or ErrNoStockToResend.
 	ReserveReplacement(ctx context.Context, orderID int) error
 	// AddEvent writes one line of the order's history.
 	AddEvent(ctx context.Context, orderID int, kind, detail string) error
 	UpdateStatus(context.Context, int, string, string) error
+	// OnHold reports whether a frame of the order is missing from the shelf.
+	OnHold(ctx context.Context, orderID int) (bool, error)
+	// SetRefundDue records everything paid as owed back, or ErrPaymentWaiting.
+	SetRefundDue(ctx context.Context, orderID int) error
 	// LensReadiness returns nil, or the first lens step still open: price, prescription, then advance.
 	LensReadiness(context.Context, int) error
 }
@@ -82,13 +86,27 @@ func (s FulfillmentService) ChangeStatus(ctx context.Context, orderID int, chang
 			status = current
 			return nil
 		}
-		if !allowedOrderTransition(current, next) {
+		hold, err := tx.OnHold(ctx, orderID)
+		if err != nil {
+			return err
+		}
+		// A missing frame may be noticed only while packing, so a waiting order can be cancelled there too.
+		if !allowedOrderTransition(current, next) && !(hold && current == "preparing" && next == "cancelled") {
 			return ErrInvalidOrderTransition
+		}
+		if hold && next != "cancelled" {
+			return ErrOrderOnHold
 		}
 		// Lens orders are made to measure, so they are confirmed only after the price, prescription and advance are settled;
 		// a frame order paid by bKash is confirmed only after its payment is received.
 		if next == "confirmed" {
 			if err := tx.LensReadiness(ctx, orderID); err != nil {
+				return err
+			}
+		}
+		// The shop's own stock mistake: the customer gets everything back, delivery charge included.
+		if hold {
+			if err := tx.SetRefundDue(ctx, orderID); err != nil {
 				return err
 			}
 		}

@@ -126,6 +126,7 @@ export default function AdminOrdersPage() {
               <select name="queue" defaultValue={opened.queue} className="rounded-md border border-neutral-300 px-3 py-2 font-normal">
                 <option value="">Any</option>
                 <option value="stale">Stuck new orders</option>
+                <option value="out_of_stock">Not in stock or refund due</option>
                 <option value="late">Late parcels</option>
               </select>
             </label>

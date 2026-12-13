@@ -62,7 +62,8 @@ func (p postgresFulfillmentTx) prepareStockMove(ctx context.Context, orderID int
 }
 
 // RestoreStock returns each surviving product's aggregated order quantity once inside the locked transaction.
-// Line IDs of another order match nothing here, so they can never move its stock.
+// Line IDs of another order match nothing here, so they can never move its stock, and a line flagged not in stock
+// holds no real frame to put back.
 func (p postgresFulfillmentTx) RestoreStock(ctx context.Context, orderID int, reason string, itemIDs []int) error {
 	if err := p.prepareStockMove(ctx, orderID, reason); err != nil {
 		return err
@@ -71,7 +72,7 @@ func (p postgresFulfillmentTx) RestoreStock(ctx context.Context, orderID int, re
 		WITH restored AS (
 			SELECT product_id, SUM(quantity)::INTEGER AS quantity
 			FROM order_items
-			WHERE order_id = $1 AND product_id IS NOT NULL AND ($2::INTEGER[] IS NULL OR id = ANY($2))
+			WHERE order_id = $1 AND product_id IS NOT NULL AND NOT out_of_stock AND ($2::INTEGER[] IS NULL OR id = ANY($2))
 			GROUP BY product_id
 		)
 		UPDATE products AS product

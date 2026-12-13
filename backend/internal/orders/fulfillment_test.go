@@ -15,6 +15,9 @@ type fulfillmentTxStub struct {
 	restored     []int
 	events       []string
 	noStock      bool
+	hold         bool
+	refunds      int
+	refundBlock  error
 }
 
 // LensReadiness returns the stub's open lens step, if any.
@@ -38,6 +41,17 @@ func (tx *fulfillmentTxStub) ReserveReplacement(context.Context, int) error {
 		return ErrNoStockToResend
 	}
 	return nil
+}
+
+// OnHold returns whether the stub order has a missing frame.
+func (tx *fulfillmentTxStub) OnHold(context.Context, int) (bool, error) { return tx.hold, nil }
+
+// SetRefundDue counts refunds, or refuses like a waiting payment does.
+func (tx *fulfillmentTxStub) SetRefundDue(context.Context, int) error {
+	if tx.refundBlock == nil {
+		tx.refunds++
+	}
+	return tx.refundBlock
 }
 
 // AddEvent keeps the history kinds in order.
@@ -151,6 +165,26 @@ func TestDeliveryProblems(t *testing.T) {
 	want := []string{"delivery_failed", "shipped_again", "lost", "replacement", "delivery_failed", "returned"}
 	if !reflect.DeepEqual(tx.events, want) {
 		t.Fatalf("history = %v", tx.events)
+	}
+}
+
+// TestOrderOnHold lets an order with a missing frame go nowhere but cancelled, with a refund, even while packing.
+func TestOrderOnHold(t *testing.T) {
+	for current, next := range map[string]string{"pending": "confirmed", "confirmed": "preparing", "preparing": "shipped"} {
+		tx := &fulfillmentTxStub{status: current, hold: true, refundBlock: ErrPaymentWaiting}
+		service := FulfillmentService{Store: &fulfillmentStoreStub{tx: tx}}
+		if _, err := service.ChangeStatus(context.Background(), 7, StatusChange{Status: next}); !errors.Is(err, ErrOrderOnHold) {
+			t.Fatalf("%s to %s on hold: %v", current, next, err)
+		}
+		if _, err := service.ChangeStatus(context.Background(), 7, StatusChange{Status: "cancelled"}); !errors.Is(err, ErrPaymentWaiting) || tx.status != current {
+			t.Fatalf("%s cancelled with a payment waiting: %v", current, err)
+		}
+		tx.refundBlock = nil
+		for range 2 {
+			if _, err := service.ChangeStatus(context.Background(), 7, StatusChange{Status: "cancelled"}); err != nil || tx.refunds != 1 || tx.restoreCount != 1 {
+				t.Fatalf("%s cancel: %v refunds=%d restores=%d", current, err, tx.refunds, tx.restoreCount)
+			}
+		}
 	}
 }
 

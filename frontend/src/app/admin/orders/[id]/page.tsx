@@ -11,7 +11,7 @@ import { OrderStatusActions, orderStatusLabel } from "@/components/OrderStatusAc
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { PaymentReviewList } from "@/components/PaymentReviewList";
 import { RiskFlags } from "@/components/RiskFlags";
-import { attachPrescription, downloadInvoice, fetchAdminOrder, fetchAdminOrderPayments, fetchDeliverySettings, fetchOrderEvents, type OrderEvent, type Payment, getAdminToken, markAdvanceReceived, openPrescription, saveOrderNote, saveOrderTracking, setEmailConfirmed, setLensPrice, setPrescriptionStatus, updateAdminOrderStatus, updateOrderAddress, type AdminOrderDetail, type AdminOrderItem } from "@/lib/api";
+import { attachPrescription, downloadInvoice, fetchAdminOrder, fetchAdminOrderPayments, fetchDeliverySettings, fetchOrderEvents, type OrderEvent, type Payment, getAdminToken, markAdvanceReceived, markFrameFound, markNotInStock, openPrescription, saveOrderRefund, saveOrderNote, saveOrderTracking, setEmailConfirmed, setLensPrice, setPrescriptionStatus, updateAdminOrderStatus, updateOrderAddress, type AdminOrderDetail, type AdminOrderItem } from "@/lib/api";
 import { formatPower } from "@/lib/lens";
 import { formatPrice } from "@/lib/products";
 
@@ -85,6 +85,9 @@ function OrderDetails({ id }: { id: string }) {
   useEffect(() => { if (payInAdvance) reloadPayments(); }, [payInAdvance, reloadPayments]);
 
   const lensItems = order?.items.filter((item) => item.lens_kind !== "none") ?? [];
+  // A frame can be reported missing only while the parcel is still in the shop.
+  const inShop = ["pending", "confirmed", "preparing"].includes(order?.order_status ?? "");
+  const missing = inShop ? order?.items.filter((item) => item.out_of_stock) ?? [] : [];
   const openPrices = lensItems.some((item) => !item.lens_price_final);
 
   return (
@@ -103,9 +106,16 @@ function OrderDetails({ id }: { id: string }) {
               Rule: {advanceLabel[order.advance_mode] ?? order.advance_mode} · due before confirming {formatPrice(order.advance_required)} · received {formatPrice(paid)} · on delivery {formatPrice(Math.max(0, order.total - Math.max(paid, order.advance_required)))}
             </p>
           ) : null}
-          <div className="mt-4"><OrderStatusActions order={order} items={order.items} busy={busy} onChange={(status, details) => void run(() => updateAdminOrderStatus(order.id, status, details))} /></div>
+          <div className="mt-4"><OrderStatusActions order={order} items={order.items} onHold={missing.length > 0} busy={busy} onChange={(status, details) => void run(() => updateAdminOrderStatus(order.id, status, details))} /></div>
+          {missing.length > 0 ? (
+            <div className="mt-4 rounded-md bg-amber-50 p-4 text-sm text-[#7b531c]">
+              <p className="font-bold">On hold. Not in stock: {missing.map((item) => item.product_name).join(", ")}</p>
+              <p className="mt-1">Call the customer. If they wait, correct the stock on the product page when the frame arrives, then press &quot;Frame is here now&quot; under Items. If not, cancel the order{paid > 0 ? ` and return ${formatPrice(paid)}` : ""}. For another frame, cancel and make a new order.</p>
+            </div>
+          ) : null}
+          {order.refund_due > 0 ? <RefundBox order={order} busy={busy} run={run} /> : null}
           {order.order_status === "delivery_failed" ? <p className="mt-3 text-sm text-neutral-600">Call the customer, correct the address if needed, save the new tracking code below, then press Ship again.</p> : null}
-          {paid > 0 && ["cancelled", "returned", "lost"].includes(order.order_status) ? <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm font-bold text-[#7b531c]">The customer already paid {formatPrice(paid)}. Agree by phone what you send back, and write it in the team note.</p> : null}
+          {paid > 0 && order.refund_due === 0 && ["cancelled", "returned", "lost"].includes(order.order_status) ? <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm font-bold text-[#7b531c]">The customer already paid {formatPrice(paid)}. Agree by phone what you send back, and write it in the team note.</p> : null}
           <button type="button" disabled={busy} onClick={saveInvoice} className="site-button button-secondary mt-4 disabled:opacity-50">Download invoice PDF</button>
         </div>
 
@@ -209,13 +219,36 @@ function OrderDetails({ id }: { id: string }) {
           <h2 className="text-xl font-black">Items ({order.items.length})</h2>
           <div className="mt-4 grid gap-3">
             {order.items.map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-3 border-t pt-3">
-              <div><strong>{item.product_name}</strong><p className="text-sm text-neutral-600">{item.sku ? `${item.sku} · ` : ""}{item.lens_option} · {item.quantity} × {formatPrice(item.unit_price)}{item.lens_kind !== "none" ? ` + lens ${item.lens_price_final ? formatPrice(item.lens_price) : "(price open)"}` : ""}</p></div>
+              <div><strong>{item.product_name}</strong><p className="text-sm text-neutral-600">{item.sku ? `${item.sku} · ` : ""}{item.lens_option} · {item.quantity} × {formatPrice(item.unit_price)}{item.lens_kind !== "none" ? ` + lens ${item.lens_price_final ? formatPrice(item.lens_price) : "(price open)"}` : ""}</p>
+                {item.out_of_stock ? <p className="mt-1 text-sm font-bold text-red-700">Not in stock</p> : null}
+                {!inShop ? null : item.out_of_stock ? (
+                  <button type="button" disabled={busy} onClick={() => void run(() => markFrameFound(order.id, item.id))} className="mt-2 rounded-md border border-neutral-300 px-3 py-2 text-sm font-bold disabled:opacity-50">Frame is here now</button>
+                ) : (
+                  <button type="button" disabled={busy} onClick={() => { if (window.confirm(`${item.product_name} is not on the shelf? Its stock becomes 0 and this order waits.`)) void run(() => markNotInStock(order.id, item.id)); }} className="mt-2 rounded-md border border-red-300 px-3 py-2 text-sm font-bold text-red-700 disabled:opacity-50">Not in stock</button>
+                )}
+              </div>
               <strong>{formatPrice(item.total_price)}</strong>
             </div>)}
           </div>
         </div>
       </div> : null}
     </section>
+  );
+}
+
+/** RefundBox shows what to send back after a not-in-stock cancel and records the refund once it is sent. */
+function RefundBox({ order, busy, run }: { order: AdminOrderDetail; busy: boolean; run: (action: () => Promise<unknown>) => Promise<void> }) {
+  if (order.refund_reference) return <p className="mt-4 text-sm font-bold text-green-800">Refund of {formatPrice(order.refund_due)} sent ({order.refund_reference})</p>;
+  return (
+    <form className="mt-4 grid gap-3 rounded-md bg-amber-50 p-4 text-sm text-[#7b531c]" onSubmit={(event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const reference = String(new FormData(event.currentTarget).get("reference") ?? "");
+      void run(() => saveOrderRefund(order.id, reference));
+    }}>
+      <p className="font-bold">Send back {formatPrice(order.refund_due)} to {order.customer_phone}. This is everything the customer paid, with the delivery charge.</p>
+      <label className="grid gap-1 font-bold">bKash TrxID of the refund<input name="reference" required maxLength={60} className="max-w-xs rounded-md border border-neutral-300 px-3 py-2 font-normal" /></label>
+      <button type="submit" disabled={busy} className="site-button button-primary w-fit disabled:opacity-50">Refund sent</button>
+    </form>
   );
 }
 

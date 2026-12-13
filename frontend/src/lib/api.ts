@@ -105,6 +105,9 @@ export type AdminOrderDetail = {
   risk_flags?: string[];
   /** staff_note is the team's private note; customers never see it. */
   staff_note: string;
+  /** refund_due is owed after a not-in-stock cancel; refund_reference is empty until staff sent the money. */
+  refund_due: number;
+  refund_reference: string;
   items: AdminOrderItem[];
 };
 
@@ -114,6 +117,8 @@ export type AdminTodo = {
   /** stale_orders are new orders unconfirmed for two days or with three calls in a row unanswered. */
   stale_orders: number;
   deliveries_failed: number;
+  /** out_of_stock counts orders waiting for a missing frame or for their refund. */
+  out_of_stock: number;
   late_parcels: number;
   /** courier_cash is the money couriers collected and have not paid to the shop yet. */
   courier_cash: number;
@@ -262,6 +267,8 @@ export type AdminOrderItem = {
   has_prescription: boolean;
   prescription_note: string;
   lens_request: string;
+  /** out_of_stock means staff did not find this frame on the shelf; the order waits. */
+  out_of_stock: boolean;
 };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
@@ -356,6 +363,21 @@ export async function recordOrderCall(id: number, result: "no_answer" | "wrong_n
 /** updateOrderAddress corrects the delivery phone, address and district while the parcel is not on the way. */
 export async function updateOrderAddress(id: number, body: { phone: string; address: string; city: string }) {
   return adminRequest(`/api/admin/orders/${id}/address`, { method: "PUT", body: JSON.stringify(body) });
+}
+
+/** markNotInStock puts the order on hold and the frame's stock at zero. */
+export async function markNotInStock(orderId: number, itemId: number) {
+  return adminRequest(`/api/admin/orders/${orderId}/items/${itemId}/not-in-stock`, { method: "POST" });
+}
+
+/** markFrameFound takes the frame from stock for this order again and ends its hold. */
+export async function markFrameFound(orderId: number, itemId: number) {
+  return adminRequest(`/api/admin/orders/${orderId}/items/${itemId}/not-in-stock`, { method: "DELETE" });
+}
+
+/** saveOrderRefund records the reference of a refund already sent to the customer. */
+export async function saveOrderRefund(orderId: number, reference: string) {
+  return adminRequest(`/api/admin/orders/${orderId}/refund`, { method: "POST", body: JSON.stringify({ reference }) });
 }
 
 /** CourierCash is the delivered orders whose cash the courier still holds, and the latest courier payouts. */
