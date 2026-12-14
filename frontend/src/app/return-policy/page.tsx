@@ -23,7 +23,9 @@ const sections: { title: string; points: string[] }[] = [
   {
     title: "Exchange a frame (change of mind)",
     points: [
-      "You can exchange a frame for another one within 3 days of delivery.",
+      "You can exchange sunglasses or a frame without lenses for another one. Ask within 3 days of delivery.",
+      "Send your frame back to us first. We check that it is in good condition, then call you to choose the new one.",
+      "The new frame reaches you 5 to 7 days after that.",
       "Same price: nothing more to pay. A pricier frame: you pay the difference.",
       "A change of mind is an exchange only. We don't give the money back.",
     ],
@@ -38,8 +40,8 @@ const sections: { title: string; points: string[] }[] = [
   {
     title: "Glasses with lenses",
     points: [
-      "Lenses are made to your prescription, so they are not refunded or exchanged.",
-      "The frame follows the rules above. If you return the frame, the lens price is taken off the refund, and a new lens for an exchanged frame is paid again.",
+      "Glasses with lenses are made for you, so they can't be exchanged for a change of mind.",
+      "If the frame has a defect or is the wrong one, tell us within 15 days. The lens price is taken off a refund.",
     ],
   },
   {

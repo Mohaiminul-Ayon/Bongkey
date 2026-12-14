@@ -83,6 +83,15 @@ function TicketCard({ ticket, onChanged }: { ticket: ReturnTicket; onChanged: ()
             <a className="site-button button-secondary" target="_blank" rel="noopener noreferrer" href={whatsAppLinkTo(ticket.customer_phone, `Hi ${ticket.customer_name}, this is Bongkey about your request #${ticket.id} for order ${ticket.order_number}.`)}>WhatsApp</a>
             {ticket.status === "open" ? <button type="button" className="site-button button-secondary" onClick={() => void run(() => updateReturn(ticket.id, { status: "in_progress", outcome: "", note }))}>Mark in progress</button> : null}
           </div>
+          {ticket.kind === "exchange" ? (
+            <ol className="list-decimal rounded-md bg-amber-50 py-3 pl-8 pr-3 text-sm leading-6 text-[#7b531c]">
+              <li>Ask the customer to send the frame back. Do not send a new one yet.</li>
+              <li>When it arrives, check it. If it is damaged, or it has lenses, decline and write why.</li>
+              <li>If it is fresh, add it back to its stock on the product page.</li>
+              <li>Call the customer, choose the new frame and collect any price difference.</li>
+              <li>Take the new frame off its stock, send it, and close this as exchanged. Tell the customer 5 to 7 days.</li>
+            </ol>
+          ) : null}
           <label className="grid gap-1 text-sm font-bold">Staff note (what you agreed)
             <textarea value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} className={`${inputClass} min-h-16`} />
           </label>

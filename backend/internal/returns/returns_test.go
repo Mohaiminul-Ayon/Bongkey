@@ -97,6 +97,8 @@ func TestEligibleWindows(t *testing.T) {
 		"wrong item on day 16":     {order, KindWrongItem, 16 * day, ErrWindowClosed},
 		"not delivered yet":        {Order{ID: 1, Status: "shipped"}, KindDefect, 0, ErrNotDelivered},
 		"cancelled after delivery": {Order{ID: 1, Status: "cancelled", DeliveredAt: &delivered}, KindDefect, day, ErrNotDelivered},
+		"exchange with lenses":     {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, LensOnly: true}, KindExchange, day, ErrLensExchange},
+		"defect with lenses":       {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, LensOnly: true}, KindDefect, day, nil},
 		"unknown kind":             {order, "refund", day, ErrInvalid},
 	} {
 		if err := Eligible(tc.order, tc.kind, delivered.Add(tc.after)); !errors.Is(err, tc.want) {
