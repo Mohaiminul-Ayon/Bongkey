@@ -78,7 +78,7 @@ func (s Service) OrderPlaced(ctx context.Context, orderID int) {
 	}
 	fmt.Fprintf(&b, "Subtotal: %s\n", taka(order.Subtotal))
 	if order.Discount > 0 {
-		fmt.Fprintf(&b, "Coupon %s: -%s\n", order.CouponCode, taka(order.Discount))
+		fmt.Fprintf(&b, "%s: -%s\n", strings.TrimSpace("Discount "+order.CouponCode), taka(order.Discount))
 	}
 	fmt.Fprintf(&b, "Delivery: %s\nTotal: %s\n\nWhat happens next: %s\n\n", taka(order.DeliveryFee), taka(order.Total), nextStep(order))
 	fmt.Fprintf(&b, "Track your order any time at %s/track with your order number and phone number.\n\nIf you did not place this order, you can ignore this email.\n\nBongkey", s.SiteURL)

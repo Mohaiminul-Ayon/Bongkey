@@ -186,6 +186,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.PUT("/categories/:id", categories.UpdateCategory)
 	admin.DELETE("/categories/:id", categories.DeleteCategory)
 	admin.GET("/orders", orderList.ListOrders)
+	admin.POST("/orders", checkout.CreateStaffOrder)
 	admin.GET("/orders/:id", orderAccess.GetAdminOrder)
 	admin.GET("/orders/:id/invoice.pdf", orderAccess.GetAdminInvoice)
 	admin.PATCH("/orders/:id/status", orderFulfillment.ChangeStatus)

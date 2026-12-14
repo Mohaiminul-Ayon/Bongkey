@@ -129,44 +129,7 @@ func (h CheckoutHandler) CreateOrder(c *gin.Context) {
 		ClientIP: c.ClientIP(), FastSubmit: fast,
 	})
 	if err != nil {
-		switch {
-		case errors.Is(err, orders.ErrInvalidCheckout):
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid order data"})
-		case errors.Is(err, orders.ErrInvalidPhone):
-			c.JSON(http.StatusBadRequest, gin.H{"error": "enter a Bangladesh mobile number like 01712345678"})
-		case errors.Is(err, orders.ErrInvalidEmail):
-			c.JSON(http.StatusBadRequest, gin.H{"error": "enter one email address like name@example.com, or leave it empty"})
-		case errors.Is(err, orders.ErrCheckoutLimited):
-			c.JSON(http.StatusTooManyRequests, gin.H{"error": "too many orders in a short time; please wait 15 minutes or message us on WhatsApp"})
-		case errors.Is(err, lens.ErrInvalidPrescription):
-			c.JSON(http.StatusBadRequest, gin.H{"error": "each prescription must be a clear PDF, JPG, PNG or HEIC file up to 5 MB"})
-		case errors.Is(err, orders.ErrUnavailable):
-			c.JSON(http.StatusConflict, gin.H{"error": "item unavailable or out of stock"})
-		case errors.Is(err, orders.ErrLensUnavailable):
-			c.JSON(http.StatusConflict, gin.H{"error": "a lens type in your bag is no longer available for that frame; please choose again"})
-		case errors.Is(err, orders.ErrPaymentUnavailable):
-			c.JSON(http.StatusConflict, gin.H{"error": "bKash is not available right now; please choose cash on delivery"})
-		case errors.Is(err, orders.ErrIdempotencyConflict):
-			c.JSON(http.StatusConflict, gin.H{"error": "idempotency key was reused with different order data"})
-		case errors.Is(err, orders.ErrDeliveryUnavailable):
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "delivery settings unavailable"})
-		case errors.Is(err, orders.ErrDeliveryFeeChanged):
-			c.JSON(http.StatusConflict, gin.H{"error": "delivery charge changed; review the updated total and submit again"})
-		case errors.Is(err, orders.ErrCouponChanged):
-			c.JSON(http.StatusConflict, gin.H{"error": "your coupon discount changed; review the updated total and submit again", "coupon_changed": true})
-		default:
-			// A coupon that stopped working since "Apply" is a conflict with what the customer saw, whatever the reason.
-			if _, message, known := couponProblem(err); known {
-				c.JSON(http.StatusConflict, gin.H{"error": message, "coupon_changed": true})
-				return
-			}
-			// A lens code that stopped working since it was added to the bag; checkout names the problem.
-			if _, message, known := lensQuoteProblem(err); known {
-				c.JSON(http.StatusConflict, gin.H{"error": message})
-				return
-			}
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create order"})
-		}
+		respondCheckoutError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{
@@ -178,6 +141,50 @@ func (h CheckoutHandler) CreateOrder(c *gin.Context) {
 		"total": receipt.Total, "payment_method": receipt.PaymentMethod,
 		"order_status": "pending", "guest_access_token": receipt.GuestAccessToken,
 	})
+}
+
+// respondCheckoutError maps a refused order to a safe message, for the shop's checkout and for staff orders.
+func respondCheckoutError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, orders.ErrInvalidCheckout):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid order data"})
+	case errors.Is(err, orders.ErrStaffDiscount):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "a special price needs a reason and can be at most 10% of the frames; make a coupon for a bigger one"})
+	case errors.Is(err, orders.ErrInvalidPhone):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "enter a Bangladesh mobile number like 01712345678"})
+	case errors.Is(err, orders.ErrInvalidEmail):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "enter one email address like name@example.com, or leave it empty"})
+	case errors.Is(err, orders.ErrCheckoutLimited):
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "too many orders in a short time; please wait 15 minutes or message us on WhatsApp"})
+	case errors.Is(err, lens.ErrInvalidPrescription):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "each prescription must be a clear PDF, JPG, PNG or HEIC file up to 5 MB"})
+	case errors.Is(err, orders.ErrUnavailable):
+		c.JSON(http.StatusConflict, gin.H{"error": "item unavailable or out of stock"})
+	case errors.Is(err, orders.ErrLensUnavailable):
+		c.JSON(http.StatusConflict, gin.H{"error": "a lens type in your bag is no longer available for that frame; please choose again"})
+	case errors.Is(err, orders.ErrPaymentUnavailable):
+		c.JSON(http.StatusConflict, gin.H{"error": "bKash is not available right now; please choose cash on delivery"})
+	case errors.Is(err, orders.ErrIdempotencyConflict):
+		c.JSON(http.StatusConflict, gin.H{"error": "idempotency key was reused with different order data"})
+	case errors.Is(err, orders.ErrDeliveryUnavailable):
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "delivery settings unavailable"})
+	case errors.Is(err, orders.ErrDeliveryFeeChanged):
+		c.JSON(http.StatusConflict, gin.H{"error": "delivery charge changed; review the updated total and submit again"})
+	case errors.Is(err, orders.ErrCouponChanged):
+		c.JSON(http.StatusConflict, gin.H{"error": "your coupon discount changed; review the updated total and submit again", "coupon_changed": true})
+	default:
+		// A coupon that stopped working since "Apply" is a conflict with what the customer saw, whatever the reason.
+		if _, message, known := couponProblem(err); known {
+			c.JSON(http.StatusConflict, gin.H{"error": message, "coupon_changed": true})
+			return
+		}
+		// A lens code that stopped working since it was added to the bag; checkout names the problem.
+		if _, message, known := lensQuoteProblem(err); known {
+			c.JSON(http.StatusConflict, gin.H{"error": message})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create order"})
+	}
 }
 
 // readOrderRequest parses a bounded JSON or multipart checkout body; files[i] belongs to item i.
