@@ -13,10 +13,19 @@ const sections: { title: string; points: string[] }[] = [
     ],
   },
   {
+    title: "If you refuse a good parcel",
+    points: ["If nothing is wrong and you refuse the parcel, the delivery charge you paid is not refunded."],
+  },
+  {
+    title: "If your frame is out of stock",
+    points: ["If we can't find your frame after you order, you can wait for it or cancel. If you cancel, we refund everything you paid, delivery charge included."],
+  },
+  {
     title: "Exchange a frame (change of mind)",
     points: [
       "You can exchange a frame for another one within 3 days of delivery.",
       "Same price: nothing more to pay. A pricier frame: you pay the difference.",
+      "A change of mind is an exchange only. We don't give the money back.",
     ],
   },
   {
@@ -37,7 +46,7 @@ const sections: { title: string; points: string[] }[] = [
     title: "Courier charge",
     points: [
       "After the delivery person has left, the courier charge for sending the item back is yours. It is taken off a refund or paid with an exchange.",
-      "The delivery charge you paid for the original order is not refunded.",
+      "The delivery charge you paid for the original order is not refunded, unless we had no stock.",
     ],
   },
   {
