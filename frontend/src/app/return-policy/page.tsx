@@ -24,6 +24,7 @@ const sections: { title: string; points: string[] }[] = [
     title: "Exchange a frame (change of mind)",
     points: [
       "You can exchange sunglasses or a frame without lenses for another one. Ask within 15 days of delivery and tell us why you want to change it.",
+      "Each order can be exchanged once.",
       "Send your frame back to us first. We check that it is clean, with no scratches or damage, then call you to choose the new one.",
       "The new frame reaches you 5 to 7 days after that.",
       "Same price: nothing more to pay. A pricier frame: you pay the difference.",
@@ -33,7 +34,7 @@ const sections: { title: string; points: string[] }[] = [
   {
     title: "Defect, wrong colour or wrong item",
     points: [
-      "Tell us within 7 days of delivery what happened, with photos if you can. We replace the frame, or refund it if we can't.",
+      "Tell us within 7 days of delivery what happened, with at least one photo. We replace the frame, or refund it if we can't.",
       "After 7 days we can still exchange a frame without lenses, but not refund it.",
       "A refund is paid by bKash within 15 days of your request.",
     ],
@@ -65,7 +66,7 @@ const sections: { title: string; points: string[] }[] = [
     title: "How to ask",
     points: [
       "Open the return request page, enter your order number and the phone you ordered with, and tell us what you need.",
-      "Tell us what happened and add photos if you can. We call you to agree a solution, and you can chat with us on WhatsApp.",
+      "Tell us what happened and add photos. We call you to agree a solution, and you can chat with us on WhatsApp.",
     ],
   },
 ];

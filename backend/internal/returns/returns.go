@@ -54,6 +54,10 @@ var (
 	ErrWindowClosed = errors.New("return window closed")
 	// ErrLensExchange means every frame in the order has lenses, which are made to order and never exchanged.
 	ErrLensExchange = errors.New("glasses with lenses cannot be exchanged")
+	// ErrPhotoRequired means a problem was reported without a photo, so staff could not see it before the call.
+	ErrPhotoRequired = errors.New("problem needs a photo")
+	// ErrExchangeUsed means this order already had its one exchange.
+	ErrExchangeUsed = errors.New("order already exchanged once")
 	// ErrOpenTicket means the order already has a ticket staff are working on.
 	ErrOpenTicket = errors.New("order already has an open ticket")
 	// ErrNotFound means no ticket (or photo) has that ID.
@@ -190,6 +194,9 @@ func (s Service) Create(ctx context.Context, order Order, sub Submission) (Ticke
 	}
 	if err := Eligible(order, sub.Kind, s.now()); err != nil {
 		return Ticket{}, err
+	}
+	if sub.Kind != KindExchange && len(sub.Photos) == 0 {
+		return Ticket{}, ErrPhotoRequired
 	}
 	var names []string
 	cleanup := func() {
