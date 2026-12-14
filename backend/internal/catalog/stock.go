@@ -8,6 +8,9 @@ import (
 // maxLowStockThreshold matches the database check on products.low_stock_threshold.
 const maxLowStockThreshold = 100000
 
+// maxStock stops a mistyped number, such as a phone number, from becoming the stock.
+const maxStock = 100000
+
 // LowStockItem is one frame or option at or below its alert level.
 type LowStockItem struct {
 	ID        int    `json:"id"`
@@ -29,14 +32,27 @@ type StockChange struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-// StockStore reads stock alerts and history; the history itself is written by a database trigger.
+// StockStore sets one item's stock and reads stock alerts and history; the history itself is written by a database trigger.
 type StockStore interface {
+	SetStock(ctx context.Context, productID, stock, expected int) error
 	LowStock(ctx context.Context) ([]LowStockItem, error)
 	StockHistory(ctx context.Context, productID int) ([]StockChange, error)
 }
 
-// StockService serves the owner's low-stock list and stock history.
+// StockService changes stock by hand and serves the low-stock list and stock history.
 type StockService struct{ Store StockStore }
+
+// SetStock corrects one item's stock and nothing else, so a moderator can do it without reaching prices. expected is
+// the number the person saw; if a sale changed it meanwhile, the change is refused instead of hiding that sale.
+func (s StockService) SetStock(ctx context.Context, productID, stock, expected int) error {
+	if productID <= 0 {
+		return ErrNotFound
+	}
+	if stock < 0 || stock > maxStock {
+		return ErrInvalidStock
+	}
+	return s.Store.SetStock(ctx, productID, stock, expected)
+}
 
 // LowStock lists active items whose stock fell to their alert level, lowest first.
 func (s StockService) LowStock(ctx context.Context) ([]LowStockItem, error) {
@@ -99,4 +115,30 @@ func (r PostgresProductRepository) StockHistory(ctx context.Context, productID i
 		changes = append(changes, change)
 	}
 	return changes, rows.Err()
+}
+
+// SetStock writes the new stock in one transaction labelled "admin_edit", so the history trigger records the reason.
+func (r PostgresProductRepository) SetStock(ctx context.Context, productID, stock, expected int) error {
+	if r.DB == nil {
+		return ErrUnavailable
+	}
+	tx, err := r.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	// After a commit this returns ErrTxDone; on every other path the failed transaction has nothing to keep.
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('bongkey.stock_reason', 'admin_edit', true)`); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE products SET stock_quantity = $2, updated_at = NOW() WHERE id = $1 AND stock_quantity = $3`, productID, stock, expected)
+	if err != nil {
+		return err
+	}
+	if count, err := result.RowsAffected(); err != nil {
+		return err
+	} else if count == 0 {
+		return ErrStaleStock
+	}
+	return tx.Commit()
 }

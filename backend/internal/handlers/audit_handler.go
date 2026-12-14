@@ -14,11 +14,25 @@ type auditReader interface {
 	Recent(ctx context.Context, beforeID int64) ([]audit.Entry, error)
 }
 
-// AuditHandler shows the owner the audit log; routes put it behind AdminAuth.
-type AuditHandler struct{ Reader auditReader }
+// actionReader is the "who did what" read used by AuditHandler.
+type actionReader interface {
+	Recent(ctx context.Context, beforeID int64) ([]audit.Action, error)
+}
 
-// List returns one page, newest first; ?before=<id> pages back.
-func (h AuditHandler) List(c *gin.Context) {
+// AuditHandler shows the owner what changed and who did it; routes keep it owner-only.
+type AuditHandler struct {
+	Reader  auditReader
+	Actions actionReader
+}
+
+// List returns one page of changed values, newest first; ?before=<id> pages back.
+func (h AuditHandler) List(c *gin.Context) { auditPage(c, h.Reader.Recent) }
+
+// ListActions returns one page of who did what, newest first; ?before=<id> pages back.
+func (h AuditHandler) ListActions(c *gin.Context) { auditPage(c, h.Actions.Recent) }
+
+// auditPage reads the page position and answers with that page.
+func auditPage[T any](c *gin.Context, recent func(context.Context, int64) ([]T, error)) {
 	c.Header("Cache-Control", "no-store")
 	var before int64
 	if raw := c.Query("before"); raw != "" {
@@ -29,7 +43,7 @@ func (h AuditHandler) List(c *gin.Context) {
 		}
 		before = parsed
 	}
-	entries, err := h.Reader.Recent(c.Request.Context(), before)
+	entries, err := recent(c.Request.Context(), before)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the audit log"})
 		return

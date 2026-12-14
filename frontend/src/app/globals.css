@@ -487,7 +487,7 @@ html[data-theme="dark"] .brand-logo-name--shine { fill: #fff6e2; }
 section:has(> .admin-nav) { display: grid; grid-template-columns: 232px minmax(0, 1fr); align-content: start; gap: 0 40px; max-width: none; min-height: 100vh; margin: 0; padding: 0 40px 64px 0; }
 section:has(> .admin-nav) > :not(.admin-nav) { grid-column: 2; }
 section:has(> .admin-nav) > :nth-child(2) { margin-top: 32px; }
-.admin-nav { grid-column: 1; grid-row: 1 / span 50; position: sticky; top: 0; display: flex; height: 100vh; flex-direction: column; gap: 28px; padding: 24px 16px; border-right: 1px solid var(--border); background: var(--surface-raised); }
+.admin-nav { grid-column: 1; grid-row: 1 / span 50; position: sticky; top: 0; display: flex; height: 100vh; overflow-y: auto; flex-direction: column; gap: 28px; padding: 24px 16px; border-right: 1px solid var(--border); background: var(--surface-raised); }
 /* relative: on phones this row scrolls sideways, and its hidden screen-reader labels must not stretch the page. */
 .admin-nav-links { position: relative; display: grid; gap: 4px; }
 .admin-nav-links a { padding: 10px 12px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 500; }
@@ -499,6 +499,8 @@ section:has(> .admin-nav) > :nth-child(2) { margin-top: 32px; }
 .admin-nav-links a[aria-current="page"] .admin-nav-badge:not([data-alert]) { background: var(--inverse); color: var(--foreground); }
 .admin-nav-badge[data-alert] { background: var(--sale); color: var(--inverse); }
 .admin-nav-footer { display: grid; gap: 12px; margin-top: auto; font-size: 14px; }
+.admin-nav-who { display: grid; font-weight: 600; overflow-wrap: anywhere; }
+.admin-nav-who small { color: var(--muted); font-size: 12px; font-weight: 400; }
 .admin-nav-row { display: flex; align-items: center; justify-content: space-between; }
 .admin-nav-row button:last-child { padding: 8px 14px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--foreground); font-size: 13px; }
 .admin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
@@ -527,10 +529,11 @@ section:has(> .admin-nav) [class~="bg-[#173c34]"] { background: var(--foreground
 @media (max-width: 1000px) {
   section:has(> .admin-nav) { grid-template-columns: minmax(0, 1fr); padding: 0 16px 48px; }
   section:has(> .admin-nav) > :not(.admin-nav) { grid-column: 1; }
-  .admin-nav { grid-row: auto; position: static; height: auto; margin: 0 -16px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .admin-nav { grid-row: auto; position: static; height: auto; overflow: visible; margin: 0 -16px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
   .admin-nav-links { display: flex; order: 3; width: 100%; overflow-x: auto; }
   .admin-nav-links a { white-space: nowrap; }
   .admin-nav-footer { display: flex; align-items: center; margin: 0 0 0 auto; gap: 12px; }
+  .admin-nav-who { display: none; }
   .admin-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .admin-card { padding: 14px; }
   .header-inner { grid-template-columns: 1fr auto; }

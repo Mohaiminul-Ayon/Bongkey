@@ -339,6 +339,42 @@ export async function loginAdmin(email: string, password: string) {
   });
 }
 
+/** StaffMember is one moderator; has_password is false until they use their first link. */
+export type StaffMember = { id: number; name: string; email: string; has_password: boolean; invite_expires_at: string | null };
+
+/** StaffInvite is a new link's secret; the server shows it only in this answer. */
+export type StaffInvite = { id: number; token: string; expires_at: string };
+
+/** fetchStaff lists the current moderators (owner only). */
+export async function fetchStaff() {
+  return adminRequest<StaffMember[]>("/api/admin/staff", { cache: "no-store" });
+}
+
+/** addStaff creates a moderator and returns the link they set their password with. */
+export async function addStaff(name: string, email: string) {
+  return adminRequest<StaffInvite>("/api/admin/staff", { method: "POST", body: JSON.stringify({ name, email }) });
+}
+
+/** newStaffLink replaces a moderator's link, for an expired one or a forgotten password. */
+export async function newStaffLink(id: number) {
+  return adminRequest<StaffInvite>(`/api/admin/staff/${id}/link`, { method: "POST" });
+}
+
+/** removeStaff ends a moderator's access at once. */
+export async function removeStaff(id: number) {
+  return adminRequest(`/api/admin/staff/${id}`, { method: "DELETE" });
+}
+
+/** acceptStaffInvite sets the moderator's own password from their link; it needs no sign-in. */
+export async function acceptStaffInvite(token: string, password: string) {
+  return request<{ email: string }>("/api/admin/accept-invite", { method: "POST", body: JSON.stringify({ token, password }) });
+}
+
+/** setStock saves one item's counted stock; expected is the number on screen, so a sale in between is never hidden. */
+export async function setStock(productId: number, stock: number, expected: number) {
+  return adminRequest(`/api/admin/products/${productId}/stock`, { method: "PUT", body: JSON.stringify({ stock_quantity: stock, expected_stock_quantity: expected }) });
+}
+
 /** StatusDetails is what some steps need: why a delivery failed, or the line IDs fit to sell after a return. */
 export type StatusDetails = { reason?: string; sellable_items?: number[] };
 

@@ -240,6 +240,8 @@ func productError(c *gin.Context, err error, fallback string) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "product name and price are required"})
 	case errors.Is(err, catalog.ErrNegativeStock):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "stock quantity cannot be negative"})
+	case errors.Is(err, catalog.ErrInvalidStock):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "stock must be between 0 and 100000"})
 	case errors.Is(err, catalog.ErrInvalidThreshold):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "low-stock alert must be between 0 and 100000"})
 	case errors.Is(err, catalog.ErrExpectedStockMissing):
