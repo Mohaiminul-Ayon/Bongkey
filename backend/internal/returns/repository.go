@@ -37,17 +37,25 @@ func scanTicket(row rowScanner) (Ticket, error) {
 }
 
 // Create opens a ticket; the partial unique index turns a second open ticket on the same order into ErrOpenTicket.
+// Owner rule (2026-12-14): an order is exchanged once; a declined request or a reported problem does not use it up.
 func (s PostgresStore) Create(ctx context.Context, orderID int, kind, message string, photos []string) (Ticket, error) {
 	if photos == nil {
 		photos = []string{}
 	}
 	var id int64
 	err := s.DB.QueryRowContext(ctx, `
-		INSERT INTO return_requests (order_id, kind, message, photos) VALUES ($1, $2, $3, $4) RETURNING id`,
+		INSERT INTO return_requests (order_id, kind, message, photos)
+		SELECT $1, $2, $3, $4
+		WHERE $2 <> 'exchange' OR NOT EXISTS (
+			SELECT 1 FROM return_requests WHERE order_id = $1 AND kind = 'exchange' AND outcome = 'exchanged')
+		RETURNING id`,
 		orderID, kind, message, pq.Array(photos)).Scan(&id)
 	var pqErr *pq.Error
 	if errors.As(err, &pqErr) && pqErr.Code == "23505" {
 		return Ticket{}, ErrOpenTicket
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return Ticket{}, ErrExchangeUsed
 	}
 	if err != nil {
 		return Ticket{}, err

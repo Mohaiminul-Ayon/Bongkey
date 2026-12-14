@@ -66,7 +66,7 @@ func (h ReturnsHandler) CreateFromOrderPage(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the order"})
 		return
 	}
-	h.create(c, returns.Order{ID: order.ID, Status: order.Status, DeliveredAt: order.Tracking.DeliveredAt})
+	h.create(c, returns.Order{ID: order.ID, Status: order.Status, DeliveredAt: order.Tracking.DeliveredAt, LensOnly: order.LensOnly})
 }
 
 // CreateFromTrack opens a ticket after the same order number + phone check as the Track page, which is
@@ -93,7 +93,7 @@ func (h ReturnsHandler) CreateFromTrack(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the order"})
 		return
 	}
-	h.save(c, returns.Order{ID: view.ID, Status: view.Status, DeliveredAt: view.Tracking.DeliveredAt}, sub)
+	h.save(c, returns.Order{ID: view.ID, Status: view.Status, DeliveredAt: view.Tracking.DeliveredAt, LensOnly: view.LensOnly}, sub)
 }
 
 // create reads the form for an already authorized order and saves the ticket.
@@ -120,7 +120,13 @@ func (h ReturnsHandler) save(c *gin.Context, order returns.Order, sub returns.Su
 	case errors.Is(err, returns.ErrNotDelivered):
 		c.JSON(http.StatusConflict, gin.H{"error": "you can ask for a return or exchange after the order is delivered"})
 	case errors.Is(err, returns.ErrWindowClosed):
-		c.JSON(http.StatusConflict, gin.H{"error": "the time for this request is over (exchange: 3 days, problem: 15 days after delivery); please message us on WhatsApp"})
+		c.JSON(http.StatusConflict, gin.H{"error": "the time for this request is over (problem: 7 days, exchange: 15 days after delivery); please message us on WhatsApp"})
+	case errors.Is(err, returns.ErrLensExchange):
+		c.JSON(http.StatusConflict, gin.H{"error": "glasses with lenses are made for you, so they cannot be exchanged; if the power or the frame is wrong, choose the problem within 7 days of delivery or message us on WhatsApp"})
+	case errors.Is(err, returns.ErrPhotoRequired):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "add at least one photo of the problem"})
+	case errors.Is(err, returns.ErrExchangeUsed):
+		c.JSON(http.StatusConflict, gin.H{"error": "this order was already exchanged once, so it cannot be exchanged again"})
 	case errors.Is(err, returns.ErrOpenTicket):
 		c.JSON(http.StatusConflict, gin.H{"error": "this order already has an open request; we will contact you about it"})
 	case err != nil:

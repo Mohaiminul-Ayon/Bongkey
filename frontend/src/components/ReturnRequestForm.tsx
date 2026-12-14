@@ -22,9 +22,9 @@ const photoAccept = ".jpg,.jpeg,.png,.heic,image/jpeg,image/png,image/heic";
 
 // The same windows the server enforces (returns.Window); the server decides, this only hides closed choices.
 const kinds: { kind: ReturnKind; label: string; hint: string; days: number; icon: typeof ArrowLeftRight }[] = [
-  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind. A pricier frame means you pay the difference.", days: 3, icon: ArrowLeftRight },
-  { kind: "defect", label: "Defect or colour problem", hint: "Something is broken, loose or not the colour shown.", days: 15, icon: AlertTriangle },
-  { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: 15, icon: PackageX },
+  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind, not for glasses with lenses. Once per order. You send the frame back first.", days: 15, icon: ArrowLeftRight },
+  { kind: "defect", label: "Defect, colour or lens power", hint: "Broken, loose, not the colour shown, or the power does not match your prescription.", days: 7, icon: AlertTriangle },
+  { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: 7, icon: PackageX },
 ];
 
 type ReturnRequestFormProps = {
@@ -96,6 +96,10 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
   // submit sends the request with the chosen reason and photos; the server checks everything again.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (kind !== "exchange" && photos.length === 0) {
+      setError("Add at least one photo of the problem.");
+      return;
+    }
     const form = new FormData(event.currentTarget);
     form.set("kind", kind);
     form.set("message", message);
@@ -168,16 +172,16 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
 
           <div className="grid gap-2">
             <div className="flex items-baseline justify-between gap-2">
-              <Label htmlFor="return-message">Tell us what happened</Label>
+              <Label htmlFor="return-message">{kind === "exchange" ? "Why do you want to change it?" : "Tell us what happened"}</Label>
               <span className="text-xs text-muted-foreground" aria-live="polite">{message.length}/{maxMessage}</span>
             </div>
             <Textarea id="return-message" required minLength={5} maxLength={maxMessage} value={message} onChange={(event) => setMessage(event.target.value)}
-              className="min-h-28" placeholder="e.g. The left hinge is loose. Or: I'd like the same frame in black." />
+              className="min-h-28" placeholder={kind === "exchange" ? "e.g. It is too wide for my face. I'd like a smaller frame in black." : "e.g. The left hinge was loose when I opened the box."} />
           </div>
 
           <div className="grid gap-2">
             <div className="flex items-baseline justify-between gap-2">
-              <Label htmlFor="return-photos">Photos <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Label htmlFor="return-photos">Photos <span className="font-normal text-muted-foreground">{kind === "exchange" ? "(optional)" : "(at least one; for a wrong power, show the glasses)"}</span></Label>
               <span className="text-xs text-muted-foreground">{photos.length}/{maxPhotos}</span>
             </div>
             {photos.length > 0 ? (
@@ -206,7 +210,7 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
 
           <p className="flex gap-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
             <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>Lenses are made for you and are not refunded. After the delivery person leaves, the courier charge for sending it back is yours. Full rules: {policyLink}.</span>
+            <span>We pay the courier when the mistake is ours, such as a defect or the wrong power. For a change of mind, or if the power was right, you pay it. Full rules: {policyLink}.</span>
           </p>
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         </CardContent>

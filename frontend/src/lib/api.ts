@@ -447,7 +447,7 @@ export async function openPrescription(orderId: number, itemId: number) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** ReturnKind is what the customer needs: an exchange (3 days), or a defect / wrong item (15 days). */
+/** ReturnKind is what the customer needs: an exchange (15 days), or a defect, wrong lens power or wrong item (7 days). */
 export type ReturnKind = "exchange" | "defect" | "wrong_item";
 
 /** ReturnTicket is one return or exchange request as staff see it. */

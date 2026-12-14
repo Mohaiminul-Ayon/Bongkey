@@ -97,6 +97,8 @@ type TrackView struct {
 	LensPricePending bool        `json:"lens_price_pending"`
 	Customer         string      `json:"customer"`
 	City             string      `json:"city"`
+	// LensOnly decides whether the order can ask for an exchange; it is not sent to the page.
+	LensOnly bool `json:"-"`
 }
 
 // Track finds an order by its number and the phone given at checkout. Order numbers count up, so the phone
@@ -131,7 +133,7 @@ func (s AccessService) Track(ctx context.Context, orderNumber, phone, clientIP s
 		ID: record.ID, OrderNumber: record.OrderNumber, Status: record.Status, Tracking: record.Tracking,
 		Subtotal: record.Subtotal, Discount: record.Discount, CouponCode: record.CouponCode, DeliveryFee: record.DeliveryFee, Total: record.Total,
 		AdvanceRequired: record.AdvanceRequired, AmountPaid: record.AmountPaid, PaymentMethod: record.PaymentMethod,
-		LensPricePending: record.LensPricePending, Customer: maskName(record.CustomerName), City: record.City,
+		LensPricePending: record.LensPricePending, Customer: maskName(record.CustomerName), City: record.City, LensOnly: record.LensOnly,
 		Items: make([]TrackItem, len(items)),
 	}
 	for i, item := range items {

@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = { title: "Return & exchange policy · Bongkey" };
 
-// The rules here must match the server's returns package (3 and 15 days, refunds for problems only).
+// The rules here must match the server's returns package (problems 7 days, exchange 15 days, refunds for problems only).
 const sections: { title: string; points: string[] }[] = [
   {
     title: "Check your parcel at delivery",
@@ -13,38 +13,60 @@ const sections: { title: string; points: string[] }[] = [
     ],
   },
   {
+    title: "If you refuse a good parcel",
+    points: ["If nothing is wrong and you refuse the parcel, the delivery charge you paid is not refunded."],
+  },
+  {
+    title: "If your frame is out of stock",
+    points: ["If we can't find your frame after you order, you can wait for it or cancel. If you cancel, we refund everything you paid, delivery charge included."],
+  },
+  {
     title: "Exchange a frame (change of mind)",
     points: [
-      "You can exchange a frame for another one within 3 days of delivery.",
+      "You can exchange sunglasses or a frame without lenses for another one. Ask within 15 days of delivery and tell us why you want to change it.",
+      "Each order can be exchanged once.",
+      "Send your frame back to us first. We check that it is clean, with no scratches or damage, then call you to choose the new one.",
+      "The new frame reaches you 5 to 7 days after that.",
       "Same price: nothing more to pay. A pricier frame: you pay the difference.",
+      "A change of mind is an exchange only. We don't give the money back.",
     ],
   },
   {
     title: "Defect, wrong colour or wrong item",
     points: [
-      "Tell us within 15 days of delivery. We replace the frame, or refund it if we can't.",
+      "Tell us within 7 days of delivery what happened, with at least one photo. We replace the frame, or refund it if we can't.",
+      "After 7 days we can still exchange a frame without lenses, but not refund it.",
       "A refund is paid by bKash within 15 days of your request.",
+    ],
+  },
+  {
+    title: "Wrong lens power",
+    points: [
+      "If you think the power doesn't match your prescription, tell us within 7 days of delivery and send the glasses to us.",
+      "We check them against the prescription on your order. If the mistake is ours, we remake the lenses free and pay the courier both ways.",
+      "If the power matches your prescription, we send the same glasses back and you pay the courier both ways.",
     ],
   },
   {
     title: "Glasses with lenses",
     points: [
-      "Lenses are made to your prescription, so they are not refunded or exchanged.",
-      "The frame follows the rules above. If you return the frame, the lens price is taken off the refund, and a new lens for an exchanged frame is paid again.",
+      "Glasses with lenses are made for you, so they can't be exchanged for a change of mind.",
+      "If the frame has a defect or is the wrong one, tell us within 7 days. The lens price is taken off a refund.",
     ],
   },
   {
     title: "Courier charge",
     points: [
-      "After the delivery person has left, the courier charge for sending the item back is yours. It is taken off a refund or paid with an exchange.",
-      "The delivery charge you paid for the original order is not refunded.",
+      "If the mistake is ours (a defect, the wrong item or the wrong power), we pay the courier both ways.",
+      "For a change of mind, the courier charge for sending the item back is yours and is paid with the exchange.",
+      "The delivery charge you paid for the original order is not refunded, unless we had no stock.",
     ],
   },
   {
     title: "How to ask",
     points: [
       "Open the return request page, enter your order number and the phone you ordered with, and tell us what you need.",
-      "Tell us what happened and add photos if you can. We call you to agree a solution, and you can chat with us on WhatsApp.",
+      "Tell us what happened and add photos. We call you to agree a solution, and you can chat with us on WhatsApp.",
     ],
   },
 ];

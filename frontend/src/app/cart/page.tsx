@@ -60,7 +60,7 @@ export default function CartPage() {
             </div>
             <Button className="w-full" href="/checkout">Checkout</Button>
             <p className="rounded-md bg-[var(--surface-raised)] p-3 text-sm leading-6">{paymentNote(hasLens, bkashOn)}</p>
-            <p className="text-xs text-[var(--muted)]">Frames can be exchanged within 3 days of delivery. <Link href="/return-policy" className="underline underline-offset-4">Return &amp; exchange policy</Link></p>
+            <p className="text-xs text-[var(--muted)]">Frames without lenses can be exchanged within 15 days of delivery. <Link href="/return-policy" className="underline underline-offset-4">Return &amp; exchange policy</Link></p>
           </aside>
         </div>
       )}

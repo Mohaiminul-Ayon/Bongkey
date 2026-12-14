@@ -69,12 +69,23 @@ func TestReturnTicketsPostgres(t *testing.T) {
 	if err := store.RecordRefund(ctx, exchange.ID, Refund{Amount: 100, Method: "cash", PaidAt: time.Now()}, ""); !errors.Is(err, ErrNotRefundable) {
 		t.Fatalf("refund on an exchange: %v", err)
 	}
+	// A declined request does not use up the order's one exchange.
+	if err := service.Update(ctx, exchange.ID, StatusClosed, OutcomeDeclined, "QA scratched"); err != nil {
+		t.Fatal(err)
+	}
+	if exchange, err = store.Create(ctx, orderID, KindExchange, "QA cleaned, try again", nil); err != nil {
+		t.Fatalf("exchange after a declined one: %v", err)
+	}
 	if err := service.Update(ctx, exchange.ID, StatusClosed, OutcomeExchanged, "QA swapped for black"); err != nil {
 		t.Fatal(err)
 	}
 	// A closed ticket stays as it ended.
 	if err := service.Update(ctx, exchange.ID, StatusOpen, "", ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("reopened a closed ticket: %v", err)
+	}
+
+	if _, err := store.Create(ctx, orderID, KindExchange, "QA swap again", nil); !errors.Is(err, ErrExchangeUsed) {
+		t.Fatalf("second exchange: %v", err)
 	}
 
 	defect, err := store.Create(ctx, orderID, KindDefect, "QA hinge broke", []string{"0123456789abcdef0123456789abcdef.jpg"})
