@@ -10,8 +10,10 @@ import (
 	"unicode/utf8"
 )
 
-// Ticket kinds. Owner rules (2026-11-12): a change of mind is an exchange for another frame within 3 days of
-// delivery; a defect, wrong colour or wrong item may be reported within 15 days. Only problems are refunded.
+// Ticket kinds. Owner rules (2026-12-14): a change of mind is an exchange for another frame within 15 days of
+// delivery; a defect, wrong colour, wrong lens power or wrong item must be reported within 7 days. Only problems are
+// refunded.
+// Glasses with lenses are never exchanged (owner, 2026-12-14).
 const (
 	KindExchange  = "exchange"
 	KindDefect    = "defect"
@@ -32,8 +34,8 @@ const (
 
 const (
 	day            = 24 * time.Hour
-	exchangeWindow = 3 * day
-	problemWindow  = 15 * day
+	exchangeWindow = 15 * day
+	problemWindow  = 7 * day
 	// RefundDeadline counts from the request, not from approval (PRD 10.1), so slow review cannot stretch it.
 	RefundDeadline = 15 * day
 	// MaxPhotos bounds one ticket's pictures; each file is checked by the photo store.
@@ -50,6 +52,12 @@ var (
 	ErrNotDelivered = errors.New("order not delivered")
 	// ErrWindowClosed means the time for this kind of request is over.
 	ErrWindowClosed = errors.New("return window closed")
+	// ErrLensExchange means every frame in the order has lenses, which are made to order and never exchanged.
+	ErrLensExchange = errors.New("glasses with lenses cannot be exchanged")
+	// ErrPhotoRequired means a problem was reported without a photo, so staff could not see it before the call.
+	ErrPhotoRequired = errors.New("problem needs a photo")
+	// ErrExchangeUsed means this order already had its one exchange.
+	ErrExchangeUsed = errors.New("order already exchanged once")
 	// ErrOpenTicket means the order already has a ticket staff are working on.
 	ErrOpenTicket = errors.New("order already has an open ticket")
 	// ErrNotFound means no ticket (or photo) has that ID.
@@ -63,6 +71,8 @@ type Order struct {
 	ID          int
 	Status      string
 	DeliveredAt *time.Time
+	// LensOnly is true when every line has a lens. A mixed order may still exchange its plain frames; staff check which.
+	LensOnly bool
 }
 
 // Submission is the customer's request; Photos are raw file contents, checked by the photo store.
@@ -166,6 +176,8 @@ func Eligible(order Order, kind string, now time.Time) error {
 		return ErrInvalid
 	case order.Status != "delivered" || order.DeliveredAt == nil:
 		return ErrNotDelivered
+	case kind == KindExchange && order.LensOnly:
+		return ErrLensExchange
 	case now.After(order.DeliveredAt.Add(window)):
 		return ErrWindowClosed
 	}
@@ -182,6 +194,9 @@ func (s Service) Create(ctx context.Context, order Order, sub Submission) (Ticke
 	}
 	if err := Eligible(order, sub.Kind, s.now()); err != nil {
 		return Ticket{}, err
+	}
+	if sub.Kind != KindExchange && len(sub.Photos) == 0 {
+		return Ticket{}, ErrPhotoRequired
 	}
 	var names []string
 	cleanup := func() {

@@ -81,7 +81,7 @@ func at(after time.Duration) func() time.Time {
 	return func() time.Time { return delivered.Add(after) }
 }
 
-// TestEligibleWindows applies 3 days for an exchange and 15 days for a problem, counted from delivery.
+// TestEligibleWindows applies 15 days for an exchange and 7 days for a problem, counted from delivery.
 func TestEligibleWindows(t *testing.T) {
 	order := Order{ID: 1, Status: "delivered", DeliveredAt: &delivered}
 	for name, tc := range map[string]struct {
@@ -90,13 +90,15 @@ func TestEligibleWindows(t *testing.T) {
 		after time.Duration
 		want  error
 	}{
-		"exchange on day 2":        {order, KindExchange, 2 * day, nil},
-		"exchange at exactly 3d":   {order, KindExchange, 3 * day, nil},
-		"exchange on day 4":        {order, KindExchange, 3*day + time.Minute, ErrWindowClosed},
-		"defect on day 14":         {order, KindDefect, 14 * day, nil},
-		"wrong item on day 16":     {order, KindWrongItem, 16 * day, ErrWindowClosed},
+		"exchange on day 14":       {order, KindExchange, 14 * day, nil},
+		"exchange at exactly 15d":  {order, KindExchange, 15 * day, nil},
+		"exchange on day 16":       {order, KindExchange, 15*day + time.Minute, ErrWindowClosed},
+		"defect at exactly 7d":     {order, KindDefect, 7 * day, nil},
+		"wrong item on day 8":      {order, KindWrongItem, 7*day + time.Minute, ErrWindowClosed},
 		"not delivered yet":        {Order{ID: 1, Status: "shipped"}, KindDefect, 0, ErrNotDelivered},
 		"cancelled after delivery": {Order{ID: 1, Status: "cancelled", DeliveredAt: &delivered}, KindDefect, day, ErrNotDelivered},
+		"exchange with lenses":     {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, LensOnly: true}, KindExchange, day, ErrLensExchange},
+		"defect with lenses":       {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, LensOnly: true}, KindDefect, day, nil},
 		"unknown kind":             {order, "refund", day, ErrInvalid},
 	} {
 		if err := Eligible(tc.order, tc.kind, delivered.Add(tc.after)); !errors.Is(err, tc.want) {
@@ -134,8 +136,16 @@ func TestCreateRefusesAndCleansUp(t *testing.T) {
 			t.Fatalf("%s: err = %v, saved %d", name, err, photos.saved)
 		}
 	}
+	store := &storeStub{}
+	service := Service{Store: store, Photos: &photoStub{}, Now: at(day)}
+	if _, err := service.Create(context.Background(), order, Submission{Kind: KindWrongItem, Message: "not my frame"}); !errors.Is(err, ErrPhotoRequired) || store.created != 0 {
+		t.Fatalf("problem without a photo: err = %v, created %d", err, store.created)
+	}
+	if _, err := service.Create(context.Background(), order, Submission{Kind: KindExchange, Message: "want the black one"}); err != nil {
+		t.Fatalf("exchange without a photo: %v", err)
+	}
 	photos := &photoStub{failOn: 2}
-	service := Service{Store: &storeStub{}, Photos: photos, Now: at(day)}
+	service = Service{Store: &storeStub{}, Photos: photos, Now: at(day)}
 	if _, err := service.Create(context.Background(), order, Submission{Kind: KindDefect, Message: "hinge broke", Photos: [][]byte{{1}, {2}}}); err == nil || len(photos.removed) != 1 {
 		t.Fatalf("bad second photo: err = %v, removed %v", err, photos.removed)
 	}
@@ -144,7 +154,7 @@ func TestCreateRefusesAndCleansUp(t *testing.T) {
 	if _, err := service.Create(context.Background(), order, Submission{Kind: KindDefect, Message: "hinge broke", Photos: [][]byte{{1}}}); err == nil || len(photos.removed) != 1 {
 		t.Fatalf("database failure: err = %v, removed %v", err, photos.removed)
 	}
-	service = Service{Store: &storeStub{}, Photos: &photoStub{}, Now: at(4 * day)}
+	service = Service{Store: &storeStub{}, Photos: &photoStub{}, Now: at(16 * day)}
 	if _, err := service.Create(context.Background(), order, Submission{Kind: KindExchange, Message: "want the black one"}); !errors.Is(err, ErrWindowClosed) {
 		t.Fatalf("late exchange: %v", err)
 	}
