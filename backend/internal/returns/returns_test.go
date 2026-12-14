@@ -136,8 +136,16 @@ func TestCreateRefusesAndCleansUp(t *testing.T) {
 			t.Fatalf("%s: err = %v, saved %d", name, err, photos.saved)
 		}
 	}
+	store := &storeStub{}
+	service := Service{Store: store, Photos: &photoStub{}, Now: at(day)}
+	if _, err := service.Create(context.Background(), order, Submission{Kind: KindWrongItem, Message: "not my frame"}); !errors.Is(err, ErrPhotoRequired) || store.created != 0 {
+		t.Fatalf("problem without a photo: err = %v, created %d", err, store.created)
+	}
+	if _, err := service.Create(context.Background(), order, Submission{Kind: KindExchange, Message: "want the black one"}); err != nil {
+		t.Fatalf("exchange without a photo: %v", err)
+	}
 	photos := &photoStub{failOn: 2}
-	service := Service{Store: &storeStub{}, Photos: photos, Now: at(day)}
+	service = Service{Store: &storeStub{}, Photos: photos, Now: at(day)}
 	if _, err := service.Create(context.Background(), order, Submission{Kind: KindDefect, Message: "hinge broke", Photos: [][]byte{{1}, {2}}}); err == nil || len(photos.removed) != 1 {
 		t.Fatalf("bad second photo: err = %v, removed %v", err, photos.removed)
 	}

@@ -22,7 +22,7 @@ const photoAccept = ".jpg,.jpeg,.png,.heic,image/jpeg,image/png,image/heic";
 
 // The same windows the server enforces (returns.Window); the server decides, this only hides closed choices.
 const kinds: { kind: ReturnKind; label: string; hint: string; days: number; icon: typeof ArrowLeftRight }[] = [
-  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind, not for glasses with lenses. You send the frame back first.", days: 15, icon: ArrowLeftRight },
+  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind, not for glasses with lenses. Once per order. You send the frame back first.", days: 15, icon: ArrowLeftRight },
   { kind: "defect", label: "Defect, colour or lens power", hint: "Broken, loose, not the colour shown, or the power does not match your prescription.", days: 7, icon: AlertTriangle },
   { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: 7, icon: PackageX },
 ];
@@ -96,6 +96,10 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
   // submit sends the request with the chosen reason and photos; the server checks everything again.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (kind !== "exchange" && photos.length === 0) {
+      setError("Add at least one photo of the problem.");
+      return;
+    }
     const form = new FormData(event.currentTarget);
     form.set("kind", kind);
     form.set("message", message);
@@ -177,7 +181,7 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
 
           <div className="grid gap-2">
             <div className="flex items-baseline justify-between gap-2">
-              <Label htmlFor="return-photos">Photos <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Label htmlFor="return-photos">Photos <span className="font-normal text-muted-foreground">{kind === "exchange" ? "(optional)" : "(at least one; for a wrong power, show the glasses)"}</span></Label>
               <span className="text-xs text-muted-foreground">{photos.length}/{maxPhotos}</span>
             </div>
             {photos.length > 0 ? (
