@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// AdminAuth requires a current owner session after CORS and supplies admin_id to protected handlers.
+// AdminAuth requires a current owner or moderator session after CORS and supplies admin_id, admin_name and admin_role.
 // It aborts invalid requests before the handler; database failures return a generic server error.
 func AdminAuth(service auth.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -29,6 +29,8 @@ func AdminAuth(service auth.Service) gin.HandlerFunc {
 			return
 		}
 		c.Set("admin_id", admin.ID)
+		c.Set("admin_name", admin.Name)
+		c.Set("admin_role", admin.Role)
 		c.Next()
 	}
 }

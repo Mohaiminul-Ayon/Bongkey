@@ -3,14 +3,14 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { AdminGuard } from "@/components/AdminGuard";
+import { AdminGuard, OwnerOnly, useAdmin } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import { ProductForm } from "@/components/ProductForm";
-import { adminRequest, fetchStockHistory, toProduct, type ApiProduct, type StockChange } from "@/lib/api";
+import { adminRequest, fetchStockHistory, setStock, toProduct, type ApiProduct, type StockChange } from "@/lib/api";
 import type { Product } from "@/lib/products";
 import { formatPrice } from "@/lib/products";
 
-/** EditProductPage loads one sellable item and its group controls for the owner. */
+/** EditProductPage loads one sellable item: the owner edits everything, a moderator only its stock. */
 export default function EditProductPage() {
   const params = useParams<{ id: string }>();
   const [product, setProduct] = useState<Product | null>(null);
@@ -22,7 +22,7 @@ export default function EditProductPage() {
     });
   }, [params.id]);
 
-  return <AdminGuard><section className="mx-auto max-w-5xl px-4 py-8 md:px-6"><AdminNav /><h1 className="mb-6 text-3xl font-black">Edit product</h1>{product ? <><ProductForm product={product} /><StockHistory productId={product.id!} />{!product.parentProductId ? <VariantEditor productId={product.id!} /> : <p className="mt-5 text-sm">This variant belongs to <Link className="underline" href={`/admin/products/${product.parentProductId}/edit`}>its parent product</Link>.</p>}</> : <p>Loading product...</p>}</section></AdminGuard>;
+  return <AdminGuard><section className="mx-auto max-w-5xl px-4 py-8 md:px-6"><AdminNav /><h1 className="mb-6 text-3xl font-black">{product ? product.name : "Product"}</h1>{product ? <><OwnerOnly><ProductForm product={product} /></OwnerOnly><StockForm product={product} /><StockHistory productId={product.id!} />{!product.parentProductId ? <OwnerOnly><VariantEditor productId={product.id!} /></OwnerOnly> : <p className="mt-5 text-sm">This variant belongs to <Link className="underline" href={`/admin/products/${product.parentProductId}/edit`}>its parent product</Link>.</p>}</> : <p>Loading product...</p>}</section></AdminGuard>;
 }
 
 const reasonNames: Record<string, string> = {
@@ -33,9 +33,42 @@ const reasonNames: Record<string, string> = {
   order_replaced: "Replacement sent",
   order_missing: "Not found on the shelf",
   order_found: "Taken for a waiting order",
-  admin_edit: "Edited by owner",
+  admin_edit: "Corrected by hand",
   unlabelled: "Changed outside the app",
 };
+
+/** StockForm lets a moderator correct the stock after counting or a return; the owner does it in the full form. */
+function StockForm({ product }: { product: Product }) {
+  const admin = useAdmin();
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  if (admin?.role === "owner") return null;
+
+  /** save sends the new count, then reloads so the number and the history below come from the server. */
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const stock = Number(new FormData(event.currentTarget).get("stock"));
+    setSaving(true);
+    setError("");
+    try {
+      await setStock(product.id!, stock, product.stockQuantity ?? 0);
+      window.location.reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the stock.");
+      setSaving(false);
+    }
+  }
+
+  return <form onSubmit={save} className="rounded-xl border border-black/10 bg-white p-6 shadow-sm">
+    <p className="text-sm text-neutral-600">{product.sku} · {product.color} · {product.size} · {formatPrice(product.price)}</p>
+    <div className="mt-4 flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-sm font-bold">Pairs in the shop now<input name="stock" type="number" required min={0} max={100000} step={1} defaultValue={product.stockQuantity} className="w-40 rounded-md border border-neutral-300 px-3 py-2 font-normal" /></label>
+      <button type="submit" disabled={saving} className="site-button button-primary disabled:opacity-50">{saving ? "Saving..." : "Save stock"}</button>
+    </div>
+    {error ? <p role="alert" className="mt-3 text-sm text-red-700">{error}</p> : null}
+    <p className="mt-3 text-sm text-neutral-600">Count first. The site already takes one off for each order.</p>
+  </form>;
+}
 
 /** StockHistory shows the latest stock changes of this one frame or option, newest first. */
 function StockHistory({ productId }: { productId: number }) {

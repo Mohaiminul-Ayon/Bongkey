@@ -243,7 +243,7 @@ func TestLiveOrderAccessQA(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT id FROM admins WHERE role = 'owner' ORDER BY id LIMIT 1`).Scan(&ownerID); err != nil {
 		t.Fatal("local owner account is not available")
 	}
-	ownerToken, err := security.IssueAdminToken(cfg.JWTSecret, ownerID)
+	ownerToken, err := security.IssueAdminToken(cfg.JWTSecret, ownerID, security.RoleOwner)
 	if err != nil {
 		t.Fatal("could not issue local owner QA token")
 	}

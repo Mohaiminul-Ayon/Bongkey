@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -81,6 +82,22 @@ func TestStockAlertsPostgres(t *testing.T) {
 	}
 	if again, _ := repo.StockHistory(ctx, product.ID); len(again) != 2 {
 		t.Fatalf("unchanged stock added history: %+v", again)
+	}
+	// SetStock moves only the stock, refuses a number that a sale has already changed, and refuses impossible numbers.
+	stock := StockService{Store: repo}
+	if err := stock.SetStock(ctx, product.ID, 4, 3); !errors.Is(err, ErrStaleStock) {
+		t.Fatalf("stale stock: %v", err)
+	}
+	for _, bad := range []int{-1, 100001} {
+		if err := stock.SetStock(ctx, product.ID, bad, 1); !errors.Is(err, ErrInvalidStock) {
+			t.Fatalf("stock %d: %v", bad, err)
+		}
+	}
+	if err := stock.SetStock(ctx, product.ID, 4, 1); err != nil {
+		t.Fatal(err)
+	}
+	if history, err := stock.History(ctx, product.ID); err != nil || history[0].Reason != "admin_edit" || history[0].StockAfter != 4 {
+		t.Fatalf("history after SetStock = %+v, %v", history, err)
 	}
 }
 

@@ -6,7 +6,7 @@ import { Button } from "@/components/Button";
 import { BrandLogo } from "@/components/BrandLogo";
 import { loginAdmin, setAdminToken } from "@/lib/api";
 
-// AdminLoginPage submits owner credentials without bundling demo credentials.
+// AdminLoginPage signs in the owner or a moderator; the pages then show what that role may do.
 export default function AdminLoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -14,7 +14,7 @@ export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  // submit stores only a successful owner session in this browser tab.
+  // submit stores only a successful session in this browser tab.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -56,7 +56,7 @@ export default function AdminLoginPage() {
                 name="email"
                 required
                 className="rounded-md border border-neutral-300 px-4 py-3 font-normal outline-none focus:border-[#173c34]"
-                placeholder="Owner email"
+                placeholder="Your email"
                 type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
@@ -75,6 +75,7 @@ export default function AdminLoginPage() {
               />
             </label>
             <Button className="mt-2 w-full" type="submit">{loading ? "Signing In..." : "Sign In"}</Button>
+            <p className="text-sm text-neutral-500">Moderator and forgot your password? Ask the owner for a new link.</p>
           </form>
         </div>
       </div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AdminGuard } from "@/components/AdminGuard";
+import { AdminGuard, OwnerOnly, useAdmin } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import { adminRequest, assetUrl, toProduct, type ApiProduct } from "@/lib/api";
 import { formatPrice, type Product } from "@/lib/products";
@@ -36,7 +36,7 @@ export default function AdminProductsPage() {
         <AdminNav />
         <div className="mb-6 flex items-center justify-between rounded-xl bg-white p-6 shadow-sm">
           <div><h1 className="text-3xl font-black">Products</h1><p className="mt-2 text-sm text-neutral-600">Manage Bongkey product catalog.</p></div>
-          <Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/products/new">Add Product</Link>
+          <OwnerOnly><Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/products/new">Add Product</Link></OwnerOnly>
         </div>
         {error ? <p className="rounded-md bg-red-50 p-3 text-red-700">{error}</p> : null}
         <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
@@ -51,8 +51,8 @@ export default function AdminProductsPage() {
                   <td className="hidden sm:table-cell">{product.stockQuantity} · {product.stockStatus}</td>
                   <td className="hidden sm:table-cell">{product.isActive ? "Active" : "Inactive"}</td>
                   <td className="whitespace-nowrap pr-2">
-                    <Link className="inline-flex min-h-11 items-center px-2 font-black text-[#173c34]" href={`/admin/products/${product.id}/edit`}>Edit</Link>
-                    <button className="inline-flex min-h-11 items-center px-2 font-black text-red-600" onClick={() => void remove(product)}>Delete</button>
+                    <Link className="inline-flex min-h-11 items-center px-2 font-black text-[#173c34]" href={`/admin/products/${product.id}/edit`}><EditLabel /></Link>
+                    <OwnerOnly><button className="inline-flex min-h-11 items-center px-2 font-black text-red-600" onClick={() => void remove(product)}>Delete</button></OwnerOnly>
                   </td>
                 </tr>
               ))}
@@ -62,4 +62,9 @@ export default function AdminProductsPage() {
       </section>
     </AdminGuard>
   );
+}
+
+/** EditLabel names what this role can change on the product page. */
+function EditLabel() {
+  return useAdmin()?.role === "owner" ? "Edit" : "Stock";
 }

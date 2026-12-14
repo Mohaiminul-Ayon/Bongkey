@@ -80,7 +80,7 @@ func TestLocalDatabaseAccessQA(t *testing.T) {
 	if bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte("admin12345")) == nil {
 		t.Error("existing owner still uses the old demo password")
 	}
-	token, err := security.IssueAdminToken(cfg.JWTSecret, adminID)
+	token, err := security.IssueAdminToken(cfg.JWTSecret, adminID, security.RoleOwner)
 	if err != nil {
 		t.Fatal("could not issue a local QA admin token")
 	}
