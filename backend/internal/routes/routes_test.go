@@ -126,6 +126,7 @@ func TestPaymentReviewRoutesRequireAdmin(t *testing.T) {
 		{http.MethodPost, "/api/admin/orders/1/items/1/not-in-stock", http.StatusUnauthorized},
 		{http.MethodDelete, "/api/admin/orders/1/items/1/not-in-stock", http.StatusUnauthorized},
 		{http.MethodPost, "/api/admin/orders/1/refund", http.StatusUnauthorized},
+		{http.MethodPost, "/api/admin/orders", http.StatusUnauthorized},
 		{http.MethodGet, "/api/admin/courier-cash", http.StatusUnauthorized},
 		{http.MethodPost, "/api/admin/courier-cash", http.StatusUnauthorized},
 		{http.MethodDelete, "/api/admin/courier-cash/1", http.StatusUnauthorized},

@@ -130,11 +130,11 @@ func (p postgresCheckoutTx) InsertOrder(ctx context.Context, request CheckoutReq
 	}
 	number := fmt.Sprintf("ORD-%06d", id)
 	_, err := p.Tx.ExecContext(ctx, `
-		INSERT INTO orders (id, order_number, customer_name, customer_phone, customer_email, email_verified, shipping_address, city, delivery_note, subtotal, delivery_fee, total, guest_token_hash, idempotency_key_hash, idempotency_request_hash, payment_method, payment_status, advance_mode, advance_value, advance_required, customer_id, coupon_id, coupon_code, discount)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NULLIF($21::bigint, 0), NULLIF($22::int, 0), $23, $24)
+		INSERT INTO orders (id, order_number, customer_name, customer_phone, customer_email, email_verified, shipping_address, city, delivery_note, subtotal, delivery_fee, total, guest_token_hash, idempotency_key_hash, idempotency_request_hash, payment_method, payment_status, advance_mode, advance_value, advance_required, customer_id, coupon_id, coupon_code, discount, source, discount_reason)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NULLIF($21::bigint, 0), NULLIF($22::int, 0), $23, $24, COALESCE(NULLIF($25, ''), 'website'), $26)
 	`, id, number, request.CustomerName, request.CustomerPhone, request.CustomerEmail, request.EmailVerified, request.ShippingAddress, request.City, request.DeliveryNote, subtotal, deliveryFee, total, tokenHash, idempotencyKeyHash, requestHash,
 		terms.Method, terms.Status, terms.AdvanceMode, terms.AdvanceValue, terms.AdvanceRequired, request.CustomerID,
-		coupon.ID, coupon.Code, coupon.Discount)
+		coupon.ID, coupon.Code, coupon.Discount, request.Source, request.DiscountReason)
 	if err != nil {
 		return 0, "", err
 	}

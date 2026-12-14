@@ -176,6 +176,7 @@ func (h OrderAccessHandler) GetAdminOrder(c *gin.Context) {
 		"id": order.ID, "order_number": order.OrderNumber, "invoice_number": order.InvoiceNumber,
 		"customer_name": order.CustomerName, "customer_phone": order.CustomerPhone, "customer_email": order.CustomerEmail,
 		"shipping_address": order.ShippingAddress, "city": order.City, "delivery_note": order.DeliveryNote, "staff_note": order.StaffNote, "refund_due": order.RefundDue, "refund_reference": order.RefundReference,
+		"source": order.Source, "discount_reason": order.DiscountReason,
 		"subtotal": order.Subtotal, "discount": order.Discount, "coupon_code": order.CouponCode, "delivery_fee": order.DeliveryFee, "total": order.Total,
 		"order_status": order.Status, "payment_method": order.PaymentMethod, "payment_status": order.PaymentStatus,
 		"advance_mode": order.AdvanceMode, "advance_required": order.AdvanceRequired, "amount_paid": order.AmountPaid,
