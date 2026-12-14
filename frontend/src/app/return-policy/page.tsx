@@ -27,7 +27,7 @@ const sections: { title: string; points: string[] }[] = [
       "Each order can be exchanged once.",
       "Send your frame back to us first. We check that it is clean, with no scratches or damage, then call you to choose the new one.",
       "The new frame reaches you 5 to 7 days after that.",
-      "Same price: nothing more to pay. A pricier frame: you pay the difference.",
+      "A pricier frame: you pay the difference. A cheaper frame: the difference is not given back.",
       "A change of mind is an exchange only. We don't give the money back.",
     ],
   },
@@ -58,7 +58,7 @@ const sections: { title: string; points: string[] }[] = [
     title: "Courier charge",
     points: [
       "If the mistake is ours (a defect, the wrong item or the wrong power), we pay the courier both ways.",
-      "For a change of mind, the courier charge for sending the item back is yours and is paid with the exchange.",
+      "For a change of mind, you pay the courier both ways: sending your frame back and sending you the new one.",
       "The delivery charge you paid for the original order is not refunded, unless we had no stock.",
     ],
   },
