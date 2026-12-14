@@ -7,6 +7,7 @@ import { AdminGuard } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import { OrderContactButtons } from "@/components/OrderContactButtons";
 import { OrderHistoryBox } from "@/components/OrderHistoryBox";
+import { orderSourceLabel } from "@/components/OrderSource";
 import { OrderStatusActions, orderStatusLabel } from "@/components/OrderStatusActions";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { PaymentReviewList } from "@/components/PaymentReviewList";
@@ -99,7 +100,7 @@ function OrderDetails({ id }: { id: string }) {
       {order ? <div className="mt-5 grid gap-5">
         <div className="rounded-xl bg-white p-6 shadow-sm">
           <h1 className="text-3xl font-black">{order.order_number}</h1>
-          <p className="mt-2 text-sm text-neutral-600">Invoice {order.invoice_number || "Pending"} · {new Date(order.created_at).toLocaleString("en-BD")}</p>
+          <p className="mt-2 text-sm text-neutral-600">Invoice {order.invoice_number || "Pending"} · {new Date(order.created_at).toLocaleString("en-BD")} · From {orderSourceLabel[order.source] ?? order.source}</p>
           <p className="mt-3 font-bold">Order: {orderStatusLabel[order.order_status] ?? order.order_status} · Payment: {paymentStatusLabel[order.payment_status] ?? order.payment_status} · {paymentMethodLabel[order.payment_method] ?? order.payment_method}</p>
           {payInAdvance ? (
             <p className="mt-1 text-sm">
@@ -209,7 +210,7 @@ function OrderDetails({ id }: { id: string }) {
             <h2 className="text-xl font-black">{openPrices ? "Total (lens price open)" : "Accepted total"}</h2>
             <div className="mt-4 grid gap-2">
               <p className="flex justify-between"><span>Items</span><strong>{formatPrice(order.subtotal)}</strong></p>
-              {order.discount > 0 ? <p className="flex justify-between text-green-800"><span>Coupon {order.coupon_code}</span><strong>−{formatPrice(order.discount)}</strong></p> : null}
+              {order.discount > 0 ? <p className="flex justify-between text-green-800"><span>{order.coupon_code ? `Coupon ${order.coupon_code}` : `Staff discount: ${order.discount_reason}`}</span><strong>−{formatPrice(order.discount)}</strong></p> : null}
               <p className="flex justify-between"><span>Delivery</span><strong>{formatPrice(order.delivery_fee)}</strong></p>
               <p className="flex justify-between border-t pt-3 text-xl"><span>Total</span><strong>{formatPrice(order.total)}</strong></p>
             </div>

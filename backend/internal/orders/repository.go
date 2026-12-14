@@ -33,6 +33,8 @@ type AdminOrder struct {
 	CreatedAt string `json:"created_at"`
 	// RiskFlags are the red-flag codes from checkout; staff look twice at these orders.
 	RiskFlags []string `json:"risk_flags"`
+	// Source is where the order came from: website, whatsapp, facebook or phone.
+	Source string `json:"source"`
 }
 
 // AdminOrderPageSize bounds one admin order list response so the page stays fast as orders grow.
@@ -52,6 +54,7 @@ type AdminOrderFilter struct {
 	Search string
 	Status string
 	Queue  string     // a work list from orderQueues, or empty
+	Source string     // where the order came from, or empty
 	From   *time.Time // first instant included
 	Until  *time.Time // first instant excluded
 }
@@ -70,9 +73,9 @@ var (
 var orderQueues = map[string]string{"": "true", "late": LateParcelSQL, "stale": StaleOrderSQL, "out_of_stock": OutOfStockSQL}
 
 // NewAdminOrderFilter validates raw filter text; from and to are inclusive YYYY-MM-DD days.
-func NewAdminOrderFilter(search, status, queue, from, to string) (AdminOrderFilter, error) {
-	filter := AdminOrderFilter{Search: strings.TrimSpace(search), Status: status, Queue: queue}
-	if utf8.RuneCountInString(filter.Search) > maxOrderSearchLength || (status != "" && !knownOrderStatus(status)) || orderQueues[queue] == "" {
+func NewAdminOrderFilter(search, status, queue, source, from, to string) (AdminOrderFilter, error) {
+	filter := AdminOrderFilter{Search: strings.TrimSpace(search), Status: status, Queue: queue, Source: source}
+	if utf8.RuneCountInString(filter.Search) > maxOrderSearchLength || (status != "" && !knownOrderStatus(status)) || orderQueues[queue] == "" || (source != "" && source != "website" && !staffSources[source]) {
 		return AdminOrderFilter{}, ErrInvalidOrderFilter
 	}
 	if from != "" {
@@ -102,16 +105,17 @@ func (r PostgresReader) ListAdmin(ctx context.Context, beforeID int, filter Admi
 	}
 	rows, err := r.DB.QueryContext(ctx, `
 		SELECT id, order_number, customer_name, customer_phone, city, total, order_status, payment_status,
-			EXISTS (SELECT 1 FROM order_items x WHERE x.order_id = orders.id AND x.lens_kind <> 'none'), created_at, risk_flags
+			EXISTS (SELECT 1 FROM order_items x WHERE x.order_id = orders.id AND x.lens_kind <> 'none'), created_at, risk_flags, source
 		FROM orders
 		WHERE ($1 = 0 OR id < $1)
 			AND ($3 = '' OR position(lower($3) IN lower(order_number)) > 0 OR position($3 IN customer_phone) > 0)
 			AND ($4 = '' OR order_status = $4)
 			AND ($5::timestamptz IS NULL OR created_at >= $5)
 			AND ($6::timestamptz IS NULL OR created_at < $6)
+			AND ($7 = '' OR source = $7)
 			AND (`+orderQueues[filter.Queue]+`)
 		ORDER BY id DESC LIMIT $2
-	`, beforeID, AdminOrderPageSize, filter.Search, filter.Status, filter.From, filter.Until)
+	`, beforeID, AdminOrderPageSize, filter.Search, filter.Status, filter.From, filter.Until, filter.Source)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +123,7 @@ func (r PostgresReader) ListAdmin(ctx context.Context, beforeID int, filter Admi
 	orders := make([]AdminOrder, 0)
 	for rows.Next() {
 		var order AdminOrder
-		if err := rows.Scan(&order.ID, &order.OrderNumber, &order.CustomerName, &order.CustomerPhone, &order.City, &order.Total, &order.OrderStatus, &order.PaymentStatus, &order.LensOrder, &order.CreatedAt, pq.Array(&order.RiskFlags)); err != nil {
+		if err := rows.Scan(&order.ID, &order.OrderNumber, &order.CustomerName, &order.CustomerPhone, &order.City, &order.Total, &order.OrderStatus, &order.PaymentStatus, &order.LensOrder, &order.CreatedAt, pq.Array(&order.RiskFlags), &order.Source); err != nil {
 			return nil, err
 		}
 		orders = append(orders, order)
@@ -140,7 +144,7 @@ const findOrderSQL = `
 		o.advance_mode, o.advance_required, o.amount_paid,
 		o.created_at, o.confirmed_at, o.preparing_at, o.shipped_at, o.delivered_at, o.cancelled_at,
 		o.courier_name, o.tracking_code, o.tracking_url, o.email_confirmed, o.risk_flags, o.staff_note, o.refund_due, o.refund_reference,
-		o.discount, o.coupon_code
+		o.discount, o.coupon_code, o.source, o.discount_reason
 	FROM orders o LEFT JOIN invoices i ON i.order_id = o.id
 	WHERE `
 
@@ -165,7 +169,7 @@ func (r PostgresReader) Find(ctx context.Context, id string) (Record, error) {
 		&record.Tracking.PlacedAt, &record.Tracking.ConfirmedAt, &record.Tracking.PreparingAt, &record.Tracking.ShippedAt,
 		&record.Tracking.DeliveredAt, &record.Tracking.CancelledAt,
 		&record.Tracking.Courier, &record.Tracking.TrackingCode, &record.Tracking.TrackingURL, &record.EmailConfirmed, pq.Array(&record.RiskFlags), &record.StaffNote, &record.RefundDue, &record.RefundReference,
-		&record.Discount, &record.CouponCode,
+		&record.Discount, &record.CouponCode, &record.Source, &record.DiscountReason,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Record{}, ErrNotFound

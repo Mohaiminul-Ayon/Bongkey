@@ -24,7 +24,7 @@ type Summary struct {
 	ShippingAddress string
 	City            string
 	Subtotal        int
-	// Discount and CouponCode are the coupon saved at checkout; zero and empty without one.
+	// Discount is the saved coupon or staff discount; CouponCode is empty unless a coupon gave it.
 	Discount    int
 	CouponCode  string
 	DeliveryFee int
@@ -59,6 +59,9 @@ type Record struct {
 	RiskFlags      []string
 	DeliveryNote   string
 	StaffNote      string
+	// Source is where the order came from; DiscountReason is why staff gave a special price. Customers see neither.
+	Source         string
+	DiscountReason string
 	// RefundDue is owed to the customer after a not-in-stock cancel; RefundReference is empty until it is sent.
 	RefundDue       int
 	RefundReference string
@@ -106,6 +109,9 @@ type AdminDetail struct {
 	DeliveryNote   string
 	// StaffNote is the team's private note on the order; it is never part of a customer response.
 	StaffNote string
+	// Source and DiscountReason say where the order came from and why staff gave a special price; also staff only.
+	Source         string
+	DiscountReason string
 	// RefundDue is owed to the customer after a not-in-stock cancel; RefundReference is empty until it is sent.
 	RefundDue       int
 	RefundReference string
@@ -194,6 +200,7 @@ func (s AccessService) detail(ctx context.Context, record Record) (AdminDetail, 
 	}
 	return AdminDetail{
 		Summary: record.Summary, CustomerEmail: record.CustomerEmail, DeliveryNote: record.DeliveryNote, RefundDue: record.RefundDue, RefundReference: record.RefundReference, StaffNote: record.StaffNote,
+		Source: record.Source, DiscountReason: record.DiscountReason,
 		PaymentMethod: record.PaymentMethod, PaymentStatus: record.PaymentStatus, CreatedAt: record.CreatedAt, Items: items,
 		InvoiceIssuedAt: record.InvoiceIssuedAt, EmailConfirmed: record.EmailConfirmed, RiskFlags: record.RiskFlags,
 	}, nil

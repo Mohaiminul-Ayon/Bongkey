@@ -284,7 +284,7 @@ func TestCheckoutOrderPostgres(t *testing.T) {
 	}
 	today := time.Now().In(shopZone).Format("2006-01-02")
 	for _, search := range []string{receipt.OrderNumber, strings.ToLower(receipt.OrderNumber), request.CustomerPhone} {
-		filter, err := NewAdminOrderFilter(search, "pending", "", today, today)
+		filter, err := NewAdminOrderFilter(search, "pending", "", "", today, today)
 		if err != nil {
 			t.Fatal(err)
 		}

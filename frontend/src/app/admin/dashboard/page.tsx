@@ -14,7 +14,7 @@ const totalRows: { key: keyof AdminTotals; label: string; note?: string; money?:
   { key: "orders", label: "Orders", note: "Without cancelled, returned and lost orders" },
   { key: "sales", label: "Sales", note: "Frames and lenses after coupons, without delivery", money: true },
   { key: "average", label: "Average order", money: true },
-  { key: "discount", label: "Coupon discounts given", money: true },
+  { key: "discount", label: "Discounts given", money: true },
   { key: "delivery", label: "Delivery charges", money: true },
   { key: "received", label: "Received", note: "Confirmed bKash payments and advances", money: true },
   { key: "collected_on_delivery", label: "Cash collected on delivery", note: "Delivered orders' unpaid part", money: true },
