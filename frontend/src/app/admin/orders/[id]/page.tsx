@@ -115,7 +115,7 @@ function OrderDetails({ id }: { id: string }) {
           ) : null}
           {order.refund_due > 0 ? <RefundBox order={order} busy={busy} run={run} /> : null}
           {order.order_status === "delivery_failed" ? <p className="mt-3 text-sm text-neutral-600">Call the customer, correct the address if needed, save the new tracking code below, then press Ship again.</p> : null}
-          {paid > 0 && order.refund_due === 0 && ["cancelled", "returned", "lost"].includes(order.order_status) ? <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm font-bold text-[#7b531c]">The customer already paid {formatPrice(paid)}. Agree by phone what you send back, and write it in the team note.</p> : null}
+          {paid > 0 && order.refund_due === 0 && ["cancelled", "returned", "lost"].includes(order.order_status) ? <p className="mt-3 rounded-md bg-amber-50 p-3 text-sm font-bold text-[#7b531c]">The customer already paid {formatPrice(paid)}. {order.order_status === "returned" ? `If they refused a good parcel, the ${formatPrice(order.delivery_fee)} delivery charge is not refunded. ` : ""}Agree by phone what you send back, and write it in the team note.</p> : null}
           <button type="button" disabled={busy} onClick={saveInvoice} className="site-button button-secondary mt-4 disabled:opacity-50">Download invoice PDF</button>
         </div>
 
