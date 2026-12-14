@@ -435,7 +435,7 @@ func (d *doc) totals(rows []totalRow, badge string) {
 func (d *doc) notes() {
 	lines := []string{
 		"Change of mind: exchange sunglasses or a frame without lenses within 15 days of delivery. Send it back first.",
-		"Defect, wrong colour or wrong item: tell us within 3 days of delivery and we replace it, or refund it if we can't.",
+		"Defect, wrong lens power or wrong item: tell us within 7 days of delivery and we replace it, or refund it if we can't.",
 	}
 	if d.shop.Website != "" {
 		lines = append(lines, "Track your order at "+strings.TrimRight(d.shop.Website, "/")+"/track with your order number and phone number.")

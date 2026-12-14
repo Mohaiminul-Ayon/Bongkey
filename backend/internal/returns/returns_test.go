@@ -81,7 +81,7 @@ func at(after time.Duration) func() time.Time {
 	return func() time.Time { return delivered.Add(after) }
 }
 
-// TestEligibleWindows applies 15 days for an exchange and 3 days for a problem, counted from delivery.
+// TestEligibleWindows applies 15 days for an exchange and 7 days for a problem, counted from delivery.
 func TestEligibleWindows(t *testing.T) {
 	order := Order{ID: 1, Status: "delivered", DeliveredAt: &delivered}
 	for name, tc := range map[string]struct {
@@ -93,8 +93,8 @@ func TestEligibleWindows(t *testing.T) {
 		"exchange on day 14":       {order, KindExchange, 14 * day, nil},
 		"exchange at exactly 15d":  {order, KindExchange, 15 * day, nil},
 		"exchange on day 16":       {order, KindExchange, 15*day + time.Minute, ErrWindowClosed},
-		"defect at exactly 3d":     {order, KindDefect, 3 * day, nil},
-		"wrong item on day 4":      {order, KindWrongItem, 3*day + time.Minute, ErrWindowClosed},
+		"defect at exactly 7d":     {order, KindDefect, 7 * day, nil},
+		"wrong item on day 8":      {order, KindWrongItem, 7*day + time.Minute, ErrWindowClosed},
 		"not delivered yet":        {Order{ID: 1, Status: "shipped"}, KindDefect, 0, ErrNotDelivered},
 		"cancelled after delivery": {Order{ID: 1, Status: "cancelled", DeliveredAt: &delivered}, KindDefect, day, ErrNotDelivered},
 		"exchange with lenses":     {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, LensOnly: true}, KindExchange, day, ErrLensExchange},

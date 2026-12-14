@@ -23,8 +23,8 @@ const photoAccept = ".jpg,.jpeg,.png,.heic,image/jpeg,image/png,image/heic";
 // The same windows the server enforces (returns.Window); the server decides, this only hides closed choices.
 const kinds: { kind: ReturnKind; label: string; hint: string; days: number; icon: typeof ArrowLeftRight }[] = [
   { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind, not for glasses with lenses. You send the frame back first.", days: 15, icon: ArrowLeftRight },
-  { kind: "defect", label: "Defect or colour problem", hint: "Something is broken, loose or not the colour shown.", days: 3, icon: AlertTriangle },
-  { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: 3, icon: PackageX },
+  { kind: "defect", label: "Defect, colour or lens power", hint: "Broken, loose, not the colour shown, or the power does not match your prescription.", days: 7, icon: AlertTriangle },
+  { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: 7, icon: PackageX },
 ];
 
 type ReturnRequestFormProps = {
