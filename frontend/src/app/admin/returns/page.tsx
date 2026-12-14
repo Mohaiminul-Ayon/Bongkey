@@ -9,7 +9,7 @@ import { formatPrice } from "@/lib/products";
 import { whatsAppLinkTo } from "@/lib/whatsapp";
 
 const filters = [["open", "New"], ["in_progress", "In progress"], ["closed", "Closed"], ["", "All"]] as const;
-const kindLabel = { exchange: "Exchange", defect: "Defect / colour", wrong_item: "Wrong item" } as const;
+const kindLabel = { exchange: "Exchange", defect: "Defect / colour / power", wrong_item: "Wrong item" } as const;
 const outcomeLabel = { "": "", exchanged: "Exchanged", replaced: "Replaced", refunded: "Refunded", declined: "Declined" } as const;
 const inputClass = "rounded-md border border-neutral-300 px-3 py-2 font-normal";
 const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dhaka" });
@@ -92,6 +92,17 @@ function TicketCard({ ticket, onChanged }: { ticket: ReturnTicket; onChanged: ()
               <li>Take the new frame off its stock, send it, and close this as exchanged. Tell the customer 5 to 7 days.</li>
             </ol>
           ) : null}
+          {ticket.kind === "defect" ? (
+            <div className="rounded-md bg-amber-50 p-3 text-sm leading-6 text-[#7b531c]">
+              <p className="font-bold">If the customer says the lens power is wrong:</p>
+              <ol className="list-decimal pl-5">
+                <li>Ask for the glasses back and measure the lenses.</li>
+                <li>Compare them with the prescription on the order page.</li>
+                <li>They do not match: remake the lenses free. We pay the courier both ways. Close as remade.</li>
+                <li>They match: collect the courier charge both ways, send the same glasses back, and decline with the numbers you measured.</li>
+              </ol>
+            </div>
+          ) : null}
           <label className="grid gap-1 text-sm font-bold">Staff note (what you agreed)
             <textarea value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} className={`${inputClass} min-h-16`} />
           </label>
@@ -99,7 +110,7 @@ function TicketCard({ ticket, onChanged }: { ticket: ReturnTicket; onChanged: ()
             <label className="grid gap-1 text-sm font-bold">Close as
               <select value={outcome} onChange={(event) => setOutcome(event.target.value as typeof outcome)} className={inputClass}>
                 <option value="exchanged">Exchanged for another frame</option>
-                <option value="replaced">Replaced (same frame)</option>
+                <option value="replaced">Replaced or lenses remade</option>
                 <option value="declined">Declined (write why in the note)</option>
               </select>
             </label>
@@ -108,7 +119,7 @@ function TicketCard({ ticket, onChanged }: { ticket: ReturnTicket; onChanged: ()
           </div>
           {showRefund ? (
             <form onSubmit={refund} className="grid gap-2 rounded-md border border-neutral-200 p-3 text-sm">
-              <p className="text-neutral-600">Usually the frame price, minus any lens price, minus the {formatPrice(ticket.delivery_fee)} courier charge. Record it only after the money is sent.</p>
+              <p className="text-neutral-600">Usually the frame price, minus any lens price. Do not take off the courier charge: we pay it for our own mistake. Record it only after the money is sent.</p>
               <div className="flex flex-wrap items-end gap-2">
                 <label className="grid gap-1 font-bold">Amount (৳)<input name="amount" type="number" required min={1} max={ticket.order_total} step={1} className={`${inputClass} w-32`} /></label>
                 <label className="grid gap-1 font-bold">Method<select name="method" className={inputClass}><option value="bkash">bKash</option><option value="cash">Cash</option></select></label>

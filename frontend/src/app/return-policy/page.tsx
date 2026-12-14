@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = { title: "Return & exchange policy · Bongkey" };
 
-// The rules here must match the server's returns package (problems 3 days, exchange 15 days, refunds for problems only).
+// The rules here must match the server's returns package (problems 7 days, exchange 15 days, refunds for problems only).
 const sections: { title: string; points: string[] }[] = [
   {
     title: "Check your parcel at delivery",
@@ -33,22 +33,31 @@ const sections: { title: string; points: string[] }[] = [
   {
     title: "Defect, wrong colour or wrong item",
     points: [
-      "Tell us within 3 days of delivery what happened, with photos if you can. We replace the frame, or refund it if we can't.",
-      "After 3 days we can still exchange a frame without lenses, but not refund it.",
+      "Tell us within 7 days of delivery what happened, with photos if you can. We replace the frame, or refund it if we can't.",
+      "After 7 days we can still exchange a frame without lenses, but not refund it.",
       "A refund is paid by bKash within 15 days of your request.",
+    ],
+  },
+  {
+    title: "Wrong lens power",
+    points: [
+      "If you think the power doesn't match your prescription, tell us within 7 days of delivery and send the glasses to us.",
+      "We check them against the prescription on your order. If the mistake is ours, we remake the lenses free and pay the courier both ways.",
+      "If the power matches your prescription, we send the same glasses back and you pay the courier both ways.",
     ],
   },
   {
     title: "Glasses with lenses",
     points: [
       "Glasses with lenses are made for you, so they can't be exchanged for a change of mind.",
-      "If the frame has a defect or is the wrong one, tell us within 3 days. The lens price is taken off a refund.",
+      "If the frame has a defect or is the wrong one, tell us within 7 days. The lens price is taken off a refund.",
     ],
   },
   {
     title: "Courier charge",
     points: [
-      "After the delivery person has left, the courier charge for sending the item back is yours. It is taken off a refund or paid with an exchange.",
+      "If the mistake is ours (a defect, the wrong item or the wrong power), we pay the courier both ways.",
+      "For a change of mind, the courier charge for sending the item back is yours and is paid with the exchange.",
       "The delivery charge you paid for the original order is not refunded, unless we had no stock.",
     ],
   },
