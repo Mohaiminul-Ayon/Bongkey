@@ -434,8 +434,8 @@ func (d *doc) totals(rows []totalRow, badge string) {
 // notes prints the exchange rules and where to track or ask, matching the shop's return policy page.
 func (d *doc) notes() {
 	lines := []string{
-		"Change of mind: exchange the frame for another one within 3 days of delivery.",
-		"Defect, wrong colour or wrong item: tell us within 15 days of delivery and we replace it, or refund it if we can't.",
+		"Change of mind: exchange sunglasses or a frame without lenses within 15 days of delivery. Send it back first.",
+		"Defect, wrong colour or wrong item: tell us within 3 days of delivery and we replace it, or refund it if we can't.",
 	}
 	if d.shop.Website != "" {
 		lines = append(lines, "Track your order at "+strings.TrimRight(d.shop.Website, "/")+"/track with your order number and phone number.")

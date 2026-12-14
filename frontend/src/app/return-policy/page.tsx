@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = { title: "Return & exchange policy · Bongkey" };
 
-// The rules here must match the server's returns package (3 and 15 days, refunds for problems only).
+// The rules here must match the server's returns package (problems 3 days, exchange 15 days, refunds for problems only).
 const sections: { title: string; points: string[] }[] = [
   {
     title: "Check your parcel at delivery",
@@ -23,8 +23,8 @@ const sections: { title: string; points: string[] }[] = [
   {
     title: "Exchange a frame (change of mind)",
     points: [
-      "You can exchange sunglasses or a frame without lenses for another one. Ask within 3 days of delivery.",
-      "Send your frame back to us first. We check that it is in good condition, then call you to choose the new one.",
+      "You can exchange sunglasses or a frame without lenses for another one. Ask within 15 days of delivery and tell us why you want to change it.",
+      "Send your frame back to us first. We check that it is clean, with no scratches or damage, then call you to choose the new one.",
       "The new frame reaches you 5 to 7 days after that.",
       "Same price: nothing more to pay. A pricier frame: you pay the difference.",
       "A change of mind is an exchange only. We don't give the money back.",
@@ -33,7 +33,8 @@ const sections: { title: string; points: string[] }[] = [
   {
     title: "Defect, wrong colour or wrong item",
     points: [
-      "Tell us within 15 days of delivery. We replace the frame, or refund it if we can't.",
+      "Tell us within 3 days of delivery what happened, with photos if you can. We replace the frame, or refund it if we can't.",
+      "After 3 days we can still exchange a frame without lenses, but not refund it.",
       "A refund is paid by bKash within 15 days of your request.",
     ],
   },
@@ -41,7 +42,7 @@ const sections: { title: string; points: string[] }[] = [
     title: "Glasses with lenses",
     points: [
       "Glasses with lenses are made for you, so they can't be exchanged for a change of mind.",
-      "If the frame has a defect or is the wrong one, tell us within 15 days. The lens price is taken off a refund.",
+      "If the frame has a defect or is the wrong one, tell us within 3 days. The lens price is taken off a refund.",
     ],
   },
   {

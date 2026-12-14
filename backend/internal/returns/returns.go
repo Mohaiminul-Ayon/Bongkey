@@ -10,8 +10,8 @@ import (
 	"unicode/utf8"
 )
 
-// Ticket kinds. Owner rules (2026-11-12): a change of mind is an exchange for another frame within 3 days of
-// delivery; a defect, wrong colour or wrong item may be reported within 15 days. Only problems are refunded.
+// Ticket kinds. Owner rules (2026-12-14): a change of mind is an exchange for another frame within 15 days of
+// delivery; a defect, wrong colour or wrong item must be reported within 3 days. Only problems are refunded.
 // Glasses with lenses are never exchanged (owner, 2026-12-14).
 const (
 	KindExchange  = "exchange"
@@ -33,8 +33,8 @@ const (
 
 const (
 	day            = 24 * time.Hour
-	exchangeWindow = 3 * day
-	problemWindow  = 15 * day
+	exchangeWindow = 15 * day
+	problemWindow  = 3 * day
 	// RefundDeadline counts from the request, not from approval (PRD 10.1), so slow review cannot stretch it.
 	RefundDeadline = 15 * day
 	// MaxPhotos bounds one ticket's pictures; each file is checked by the photo store.

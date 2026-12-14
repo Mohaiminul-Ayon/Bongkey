@@ -89,7 +89,7 @@ export default function ProductDetailsPage() {
             {/* Try on appears only once the owner adds a try-on mockup for this frame. */}
             {variant.tryOnImageUrl ? <Button variant="secondary" onClick={() => setShowTryOn(true)}>Try on</Button> : null}
           </div>
-          <p className="info-note">Exchange the frame within 3 days of delivery. See our <Link href="/return-policy" className="underline underline-offset-4">return &amp; exchange policy</Link>.</p>
+          <p className="info-note">Exchange a frame without lenses within 15 days of delivery. See our <Link href="/return-policy" className="underline underline-offset-4">return &amp; exchange policy</Link>.</p>
 
           <div className="product-block">
             <h2>Frame details</h2>

@@ -328,7 +328,7 @@ export default function CheckoutPage() {
                 <p className="font-black">bKash before we make your lenses (no cash on delivery)</p>
                 {total !== null ? <p className="font-bold">{pricePending ? "Estimated: " : ""}Pay the full {formatPrice(total)} by bKash in one transfer.</p> : null}
                 <p>{lensAgreed ? "Your lens is already agreed. Pay by bKash on the order page and we start making it." : <>We check your prescription{pricePending ? " and confirm the final lens price by phone" : ""}. Then you pay by bKash on the order page. Nothing is made before that.</>}</p>
-                <p className="text-neutral-600">Lenses are made for you and can&apos;t be returned. The frame can be exchanged; a new lens is paid again.</p>
+                <p className="text-neutral-600">Glasses with lenses are made for you, so they can&apos;t be exchanged. If something is wrong, tell us within 3 days of delivery.</p>
               </div>
             ) : (
               <fieldset className="grid gap-3">
