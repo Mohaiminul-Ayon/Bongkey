@@ -22,9 +22,9 @@ const photoAccept = ".jpg,.jpeg,.png,.heic,image/jpeg,image/png,image/heic";
 
 // The same windows the server enforces (returns.Window); the server decides, this only hides closed choices.
 const kinds: { kind: ReturnKind; label: string; hint: string; days: number; icon: typeof ArrowLeftRight }[] = [
-  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind, not for glasses with lenses. You send the frame back first.", days: 3, icon: ArrowLeftRight },
-  { kind: "defect", label: "Defect or colour problem", hint: "Something is broken, loose or not the colour shown.", days: 15, icon: AlertTriangle },
-  { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: 15, icon: PackageX },
+  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind, not for glasses with lenses. You send the frame back first.", days: 15, icon: ArrowLeftRight },
+  { kind: "defect", label: "Defect or colour problem", hint: "Something is broken, loose or not the colour shown.", days: 3, icon: AlertTriangle },
+  { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: 3, icon: PackageX },
 ];
 
 type ReturnRequestFormProps = {
@@ -168,11 +168,11 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
 
           <div className="grid gap-2">
             <div className="flex items-baseline justify-between gap-2">
-              <Label htmlFor="return-message">Tell us what happened</Label>
+              <Label htmlFor="return-message">{kind === "exchange" ? "Why do you want to change it?" : "Tell us what happened"}</Label>
               <span className="text-xs text-muted-foreground" aria-live="polite">{message.length}/{maxMessage}</span>
             </div>
             <Textarea id="return-message" required minLength={5} maxLength={maxMessage} value={message} onChange={(event) => setMessage(event.target.value)}
-              className="min-h-28" placeholder="e.g. The left hinge is loose. Or: I'd like the same frame in black." />
+              className="min-h-28" placeholder={kind === "exchange" ? "e.g. It is too wide for my face. I'd like a smaller frame in black." : "e.g. The left hinge was loose when I opened the box."} />
           </div>
 
           <div className="grid gap-2">

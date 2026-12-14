@@ -81,7 +81,7 @@ func at(after time.Duration) func() time.Time {
 	return func() time.Time { return delivered.Add(after) }
 }
 
-// TestEligibleWindows applies 3 days for an exchange and 15 days for a problem, counted from delivery.
+// TestEligibleWindows applies 15 days for an exchange and 3 days for a problem, counted from delivery.
 func TestEligibleWindows(t *testing.T) {
 	order := Order{ID: 1, Status: "delivered", DeliveredAt: &delivered}
 	for name, tc := range map[string]struct {
@@ -90,11 +90,11 @@ func TestEligibleWindows(t *testing.T) {
 		after time.Duration
 		want  error
 	}{
-		"exchange on day 2":        {order, KindExchange, 2 * day, nil},
-		"exchange at exactly 3d":   {order, KindExchange, 3 * day, nil},
-		"exchange on day 4":        {order, KindExchange, 3*day + time.Minute, ErrWindowClosed},
-		"defect on day 14":         {order, KindDefect, 14 * day, nil},
-		"wrong item on day 16":     {order, KindWrongItem, 16 * day, ErrWindowClosed},
+		"exchange on day 14":       {order, KindExchange, 14 * day, nil},
+		"exchange at exactly 15d":  {order, KindExchange, 15 * day, nil},
+		"exchange on day 16":       {order, KindExchange, 15*day + time.Minute, ErrWindowClosed},
+		"defect at exactly 3d":     {order, KindDefect, 3 * day, nil},
+		"wrong item on day 4":      {order, KindWrongItem, 3*day + time.Minute, ErrWindowClosed},
 		"not delivered yet":        {Order{ID: 1, Status: "shipped"}, KindDefect, 0, ErrNotDelivered},
 		"cancelled after delivery": {Order{ID: 1, Status: "cancelled", DeliveredAt: &delivered}, KindDefect, day, ErrNotDelivered},
 		"exchange with lenses":     {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, LensOnly: true}, KindExchange, day, ErrLensExchange},
@@ -146,7 +146,7 @@ func TestCreateRefusesAndCleansUp(t *testing.T) {
 	if _, err := service.Create(context.Background(), order, Submission{Kind: KindDefect, Message: "hinge broke", Photos: [][]byte{{1}}}); err == nil || len(photos.removed) != 1 {
 		t.Fatalf("database failure: err = %v, removed %v", err, photos.removed)
 	}
-	service = Service{Store: &storeStub{}, Photos: &photoStub{}, Now: at(4 * day)}
+	service = Service{Store: &storeStub{}, Photos: &photoStub{}, Now: at(16 * day)}
 	if _, err := service.Create(context.Background(), order, Submission{Kind: KindExchange, Message: "want the black one"}); !errors.Is(err, ErrWindowClosed) {
 		t.Fatalf("late exchange: %v", err)
 	}
