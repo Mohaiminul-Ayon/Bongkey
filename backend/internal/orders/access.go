@@ -47,6 +47,8 @@ type Summary struct {
 	// LensAgreed means every lens line came from a lens code, so its lens and price were agreed before ordering and
 	// there is no prescription left to check. Only meaningful when LensOrder is true.
 	LensAgreed bool
+	// LensOnly means every line has a lens, so nothing in the order can be exchanged for a change of mind.
+	LensOnly bool
 }
 
 // Record keeps the access hash inside the order boundary.

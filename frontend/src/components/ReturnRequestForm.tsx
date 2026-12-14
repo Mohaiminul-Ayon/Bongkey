@@ -22,7 +22,7 @@ const photoAccept = ".jpg,.jpeg,.png,.heic,image/jpeg,image/png,image/heic";
 
 // The same windows the server enforces (returns.Window); the server decides, this only hides closed choices.
 const kinds: { kind: ReturnKind; label: string; hint: string; days: number; icon: typeof ArrowLeftRight }[] = [
-  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind. A pricier frame means you pay the difference.", days: 3, icon: ArrowLeftRight },
+  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind, not for glasses with lenses. You send the frame back first.", days: 3, icon: ArrowLeftRight },
   { kind: "defect", label: "Defect or colour problem", hint: "Something is broken, loose or not the colour shown.", days: 15, icon: AlertTriangle },
   { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: 15, icon: PackageX },
 ];

@@ -12,6 +12,7 @@ import (
 
 // Ticket kinds. Owner rules (2026-11-12): a change of mind is an exchange for another frame within 3 days of
 // delivery; a defect, wrong colour or wrong item may be reported within 15 days. Only problems are refunded.
+// Glasses with lenses are never exchanged (owner, 2026-12-14).
 const (
 	KindExchange  = "exchange"
 	KindDefect    = "defect"
@@ -50,6 +51,8 @@ var (
 	ErrNotDelivered = errors.New("order not delivered")
 	// ErrWindowClosed means the time for this kind of request is over.
 	ErrWindowClosed = errors.New("return window closed")
+	// ErrLensExchange means every frame in the order has lenses, which are made to order and never exchanged.
+	ErrLensExchange = errors.New("glasses with lenses cannot be exchanged")
 	// ErrOpenTicket means the order already has a ticket staff are working on.
 	ErrOpenTicket = errors.New("order already has an open ticket")
 	// ErrNotFound means no ticket (or photo) has that ID.
@@ -63,6 +66,8 @@ type Order struct {
 	ID          int
 	Status      string
 	DeliveredAt *time.Time
+	// LensOnly is true when every line has a lens. A mixed order may still exchange its plain frames; staff check which.
+	LensOnly bool
 }
 
 // Submission is the customer's request; Photos are raw file contents, checked by the photo store.
@@ -166,6 +171,8 @@ func Eligible(order Order, kind string, now time.Time) error {
 		return ErrInvalid
 	case order.Status != "delivered" || order.DeliveredAt == nil:
 		return ErrNotDelivered
+	case kind == KindExchange && order.LensOnly:
+		return ErrLensExchange
 	case now.After(order.DeliveredAt.Add(window)):
 		return ErrWindowClosed
 	}
