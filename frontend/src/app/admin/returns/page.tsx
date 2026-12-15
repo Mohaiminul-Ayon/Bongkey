@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { AdminGuard } from "@/components/AdminGuard";
+import { AdminGuard, OwnerOnly, useAdmin } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import { fetchReturns, openReturnPhoto, recordReturnRefund, updateReturn, type ReturnTicket } from "@/lib/api";
 import { formatPrice } from "@/lib/products";
@@ -25,6 +25,7 @@ function TicketCard({ ticket, onChanged }: { ticket: ReturnTicket; onChanged: ()
   const [showRefund, setShowRefund] = useState(false);
   const [message, setMessage] = useState("");
   const closed = ticket.status === "closed";
+  const isOwner = useAdmin()?.role === "owner";
 
   // run sends one change and reloads the list; the server checks every rule again.
   async function run(change: () => Promise<unknown>) {
@@ -115,8 +116,9 @@ function TicketCard({ ticket, onChanged }: { ticket: ReturnTicket; onChanged: ()
               </select>
             </label>
             <button type="button" className="site-button button-secondary" onClick={() => void run(() => updateReturn(ticket.id, { status: "closed", outcome, note }))}>Close request</button>
-            {ticket.kind !== "exchange" ? <button type="button" className="site-button button-secondary" onClick={() => setShowRefund((value) => !value)}>Record refund</button> : null}
+            {ticket.kind !== "exchange" ? <OwnerOnly><button type="button" className="site-button button-secondary" onClick={() => setShowRefund((value) => !value)}>Record refund</button></OwnerOnly> : null}
           </div>
+          {ticket.kind !== "exchange" && !isOwner ? <p className="text-sm text-neutral-600">If you agree a refund, write it in the note and tell the owner. Only the owner sends and records refunds.</p> : null}
           {showRefund ? (
             <form onSubmit={refund} className="grid gap-2 rounded-md border border-neutral-200 p-3 text-sm">
               <p className="text-neutral-600">Usually the frame price, minus any lens price. Do not take off the courier charge: we pay it for our own mistake. Record it only after the money is sent.</p>

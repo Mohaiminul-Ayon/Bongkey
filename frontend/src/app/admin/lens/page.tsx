@@ -59,7 +59,7 @@ export default function AdminLensPage() {
   const categoryName = (id: number) => categories.find((category) => category.id === id)?.name ?? `#${id}`;
 
   return (
-    <AdminGuard>
+    <AdminGuard ownerOnly>
       <section className="mx-auto max-w-5xl px-4 py-8 md:px-6">
         <AdminNav />
         <div className="rounded-xl bg-white p-6 shadow-sm">

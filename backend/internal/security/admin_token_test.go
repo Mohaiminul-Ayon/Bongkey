@@ -11,12 +11,12 @@ const testAdminSecret = "synthetic-test-secret-at-least-thirty-two-characters"
 
 // TestAdminTokenVerification covers signed sessions and invalid claim/algorithm paths.
 func TestAdminTokenVerification(t *testing.T) {
-	valid, err := IssueAdminToken(testAdminSecret, 7)
+	valid, err := IssueAdminToken(testAdminSecret, 7, RoleModerator)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if id, err := VerifyAdminToken(testAdminSecret, valid); err != nil || id != 7 {
-		t.Fatalf("valid token: id=%d err=%v", id, err)
+	if session, err := VerifyAdminToken(testAdminSecret, valid); err != nil || session.ID != 7 || session.Role != RoleModerator || session.IssuedAt.IsZero() {
+		t.Fatalf("valid token: %+v err=%v", session, err)
 	}
 
 	now := time.Now()
@@ -58,7 +58,10 @@ func TestAdminTokenVerification(t *testing.T) {
 	if _, err := VerifyAdminToken(testAdminSecret, "malformed"); err == nil {
 		t.Fatal("malformed token accepted")
 	}
-	if _, err := IssueAdminToken("short", 7); err == nil {
+	if _, err := IssueAdminToken(testAdminSecret, 7, "customer"); err == nil {
+		t.Fatal("token issued for an unknown role")
+	}
+	if _, err := IssueAdminToken("short", 7, RoleOwner); err == nil {
 		t.Fatal("weak signing secret accepted")
 	}
 }

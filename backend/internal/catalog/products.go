@@ -15,6 +15,7 @@ var (
 	ErrCategoryRequired     = errors.New("category required")
 	ErrNamePriceRequired    = errors.New("name and price required")
 	ErrNegativeStock        = errors.New("negative stock")
+	ErrInvalidStock         = errors.New("invalid stock")
 	ErrInvalidThreshold     = errors.New("invalid low-stock threshold")
 	ErrExpectedStockMissing = errors.New("expected stock required")
 	ErrInvalidVariant       = errors.New("invalid variant")

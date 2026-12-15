@@ -9,8 +9,30 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// StockHandler serves the owner's low-stock list and stock history; routes put it behind AdminAuth.
+// StockHandler changes stock by hand and serves the low-stock list and stock history; routes put it behind AdminAuth.
 type StockHandler struct{ Service catalog.StockService }
+
+// SetStock saves one item's counted stock; it accepts no other product field.
+func (h StockHandler) SetStock(c *gin.Context) {
+	id, ok := productID(c)
+	if !ok {
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4<<10)
+	var req struct {
+		Stock    *int `json:"stock_quantity"`
+		Expected *int `json:"expected_stock_quantity"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil || req.Stock == nil || req.Expected == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "stock must be a whole number"})
+		return
+	}
+	if err := h.Service.SetStock(c.Request.Context(), id, *req.Stock, *req.Expected); err != nil {
+		productError(c, err, "could not save the stock")
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"stock_quantity": *req.Stock})
+}
 
 // LowStock lists items at or below their alert level.
 func (h StockHandler) LowStock(c *gin.Context) {

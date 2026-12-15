@@ -1,12 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { adminRequest, clearAdminToken, getAdminToken } from "@/lib/api";
 
-// AdminGuard renders owner pages only after the backend accepts the current tab session.
-export function AdminGuard({ children }: { children: React.ReactNode }) {
-  const [allowed, setAllowed] = useState(false);
+type AdminIdentity = { name: string; role: "owner" | "moderator" };
+
+const AdminContext = createContext<AdminIdentity | null>(null);
+
+/** useAdmin tells a component inside AdminGuard who is signed in. */
+export function useAdmin() {
+  return useContext(AdminContext);
+}
+
+/** OwnerOnly hides what a moderator cannot use. It only keeps the page tidy; the server refuses the requests itself. */
+export function OwnerOnly({ children }: { children: React.ReactNode }) {
+  return useAdmin()?.role === "owner" ? <>{children}</> : null;
+}
+
+// AdminGuard renders admin pages only after the backend accepts the current tab session, and tells the page who it is.
+// ownerOnly pages show a moderator a short note instead.
+export function AdminGuard({ children, ownerOnly = false }: { children: React.ReactNode; ownerOnly?: boolean }) {
+  const [admin, setAdmin] = useState<AdminIdentity | null>(null);
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
@@ -15,13 +30,13 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
       setChecked(true);
       return;
     }
-    adminRequest<{ authenticated: boolean }>("/api/admin/me")
-      .then(({ authenticated }) => {
-        if (active) setAllowed(authenticated);
+    adminRequest<AdminIdentity>("/api/admin/me")
+      .then((identity) => {
+        if (active) setAdmin(identity);
       })
       .catch(() => {
         clearAdminToken();
-        if (active) setAllowed(false);
+        if (active) setAdmin(null);
       })
       .finally(() => {
         if (active) setChecked(true);
@@ -30,7 +45,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (!checked) return <div className="p-8">Checking admin session...</div>;
-  if (!allowed) {
+  if (!admin) {
     return (
       <div className="mx-auto max-w-xl px-4 py-12 text-center">
         <h1 className="text-3xl font-black">Admin login required</h1>
@@ -38,5 +53,13 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  return <>{children}</>;
+  if (ownerOnly && admin.role !== "owner") {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12 text-center">
+        <h1 className="text-3xl font-black">Only the owner can open this page</h1>
+        <Link className="mt-5 inline-flex rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/dashboard">Back to the dashboard</Link>
+      </div>
+    );
+  }
+  return <AdminContext.Provider value={admin}>{children}</AdminContext.Provider>;
 }

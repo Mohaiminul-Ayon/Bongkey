@@ -30,7 +30,7 @@ func (r adminReader) ByID(context.Context, int64) (auth.Admin, error) { return r
 func TestAdminAuthAbortsInvalidRequests(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	const secret = "synthetic-test-secret-at-least-thirty-two-characters"
-	token, err := security.IssueAdminToken(secret, 4)
+	token, err := security.IssueAdminToken(secret, 4, security.RoleOwner)
 	if err != nil {
 		t.Fatal(err)
 	}
