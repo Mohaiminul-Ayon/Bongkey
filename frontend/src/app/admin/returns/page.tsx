@@ -89,7 +89,7 @@ function TicketCard({ ticket, onChanged }: { ticket: ReturnTicket; onChanged: ()
               <li>Ask the customer to send the frame back. Do not send a new one yet.</li>
               <li>When it arrives, check it. If it is damaged, or it has lenses, decline and write why.</li>
               <li>If it is fresh, add it back to its stock on the product page.</li>
-              <li>Call the customer, choose the new frame and collect any price difference.</li>
+              <li>Call the customer, choose the new frame, and collect the courier charge both ways plus any extra price. A cheaper frame: nothing is given back.</li>
               <li>Take the new frame off its stock, send it, and close this as exchanged. Tell the customer 5 to 7 days.</li>
             </ol>
           ) : null}
