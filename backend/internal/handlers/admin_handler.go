@@ -55,8 +55,8 @@ func (h AdminHandler) Login(c *gin.Context) {
 	})
 }
 
-// Me confirms that the admin middleware accepted the current session.
+// Me confirms the session and says who it is, so the page can show only what the role allows.
 func (h AdminHandler) Me(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{"authenticated": true})
+	c.JSON(http.StatusOK, gin.H{"authenticated": true, "name": c.GetString("admin_name"), "role": c.GetString("admin_role")})
 }

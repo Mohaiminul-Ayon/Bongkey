@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
+	"bongkey/backend/internal/middleware"
 	"bongkey/backend/internal/orders"
 	"github.com/gin-gonic/gin"
 )
@@ -56,5 +58,6 @@ func (h CheckoutHandler) CreateStaffOrder(c *gin.Context) {
 		respondCheckoutError(c, err)
 		return
 	}
+	c.Set(middleware.ActionRecordKey, strconv.Itoa(receipt.ID))
 	c.JSON(http.StatusCreated, gin.H{"id": receipt.ID, "order_number": receipt.OrderNumber, "total": receipt.Total, "guest_access_token": receipt.GuestAccessToken})
 }

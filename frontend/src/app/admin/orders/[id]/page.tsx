@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { AdminGuard } from "@/components/AdminGuard";
+import { AdminGuard, useAdmin } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import { OrderContactButtons } from "@/components/OrderContactButtons";
 import { OrderHistoryBox } from "@/components/OrderHistoryBox";
@@ -239,7 +239,9 @@ function OrderDetails({ id }: { id: string }) {
 
 /** RefundBox shows what to send back after a not-in-stock cancel and records the refund once it is sent. */
 function RefundBox({ order, busy, run }: { order: AdminOrderDetail; busy: boolean; run: (action: () => Promise<unknown>) => Promise<void> }) {
+  const admin = useAdmin();
   if (order.refund_reference) return <p className="mt-4 text-sm font-bold text-green-800">Refund of {formatPrice(order.refund_due)} sent ({order.refund_reference})</p>;
+  if (admin?.role !== "owner") return <p className="mt-4 rounded-md bg-amber-50 p-4 text-sm font-bold text-[#7b531c]">{formatPrice(order.refund_due)} must go back to the customer. Tell the owner, who sends and records refunds.</p>;
   return (
     <form className="mt-4 grid gap-3 rounded-md bg-amber-50 p-4 text-sm text-[#7b531c]" onSubmit={(event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
