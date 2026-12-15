@@ -210,7 +210,7 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
 
           <p className="flex gap-2 rounded-lg bg-muted p-3 text-sm text-muted-foreground">
             <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>We pay the courier when the mistake is ours, such as a defect or the wrong power. For a change of mind, or if the power was right, you pay it. Full rules: {policyLink}.</span>
+            <span>We pay the courier when the mistake is ours, such as a defect or the wrong power. For a change of mind, or if the power was right, you pay it both ways. Full rules: {policyLink}.</span>
           </p>
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
         </CardContent>
