@@ -34,3 +34,29 @@ func TestListProductsRejectsBadPriceQueries(t *testing.T) {
 		})
 	}
 }
+
+// TestSearchFramesRejectsBadQueries checks that the assistant's bad filters get a 400 before any database read.
+func TestSearchFramesRejectsBadQueries(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.GET("/api/assistant/frames", ProductHandler{Service: catalog.ProductService{Repository: catalog.PostgresProductRepository{}}}.SearchFrames)
+	for _, test := range []struct {
+		name, query string
+		want        int
+	}{
+		{"text price", "?max_price=cheap", http.StatusBadRequest},
+		{"unknown type", "?type=goggles", http.StatusBadRequest},
+		{"unknown shape", "?shape=heart", http.StatusBadRequest},
+		{"unknown gender", "?gender=kids", http.StatusBadRequest},
+		{"min above max", "?min_price=3000&max_price=1000", http.StatusBadRequest},
+		{"valid search reaches storage", "?type=eyeglasses&gender=women&shape=cat_eye&colour=gold&max_price=3000", http.StatusServiceUnavailable},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			response := httptest.NewRecorder()
+			router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/assistant/frames"+test.query, nil))
+			if response.Code != test.want {
+				t.Fatalf("status = %d, want %d; body %s", response.Code, test.want, response.Body.String())
+			}
+		})
+	}
+}

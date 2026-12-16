@@ -53,6 +53,7 @@ type ProductRepository interface {
 	CreateVariant(context.Context, int, VariantInput) (models.Product, error)
 	ListVariants(context.Context, int, bool) ([]models.Product, error)
 	List(context.Context, bool, bool, ListFilter) ([]models.Product, error)
+	ListFrameOptions(context.Context, FrameSearch) ([]frameOptionRow, error)
 }
 
 // VariantInput describes one sellable size and color with independent stock.

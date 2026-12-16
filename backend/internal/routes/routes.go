@@ -132,6 +132,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	router.GET("/api/products/featured", products.ListFeaturedProducts)
 	router.GET("/api/products/:slug", products.GetProduct)
 	router.GET("/api/products/:slug/lens-packages", lensPackages.ListForProduct)
+	router.GET("/api/assistant/frames", products.SearchFrames)
 	router.GET("/api/categories", categories.ListCategories)
 	router.GET("/api/frame-shapes", shapes.List)
 	router.GET("/api/delivery-settings", deliverySettings.Get)
