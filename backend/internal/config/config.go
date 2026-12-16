@@ -6,6 +6,7 @@ import (
 	"net/mail"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -35,6 +36,12 @@ type Config struct {
 	SiteURL string
 	// StorePhone is the shop's WhatsApp/phone number printed on invoices and order slips; empty leaves it out.
 	StorePhone string
+	// AssistantEnabled switches the shop's voice assistant on; it needs GeminiAPIKey.
+	AssistantEnabled bool
+	// GeminiAPIKey creates the assistant's short-lived Gemini tokens; it never leaves the server.
+	GeminiAPIKey string
+	// AssistantDailyLimit is how many assistant conversations the whole shop may start per Bangladesh day.
+	AssistantDailyLimit int
 	// FrontendOrigins are the browser origins allowed to read API responses (CORS).
 	FrontendOrigins []string
 	ProjectRoot     string
@@ -83,10 +90,35 @@ func Load() (Config, error) {
 		EnvFileHint:      envFileHint,
 	}
 	cfg.SiteURL = strings.TrimRight(getEnv("PUBLIC_SITE_URL", cfg.FrontendOrigins[0]), "/")
+	if err := cfg.loadAssistant(); err != nil {
+		return Config{}, err
+	}
 	if err := cfg.validateSecurity(); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// loadAssistant reads the voice assistant settings and fails closed: switched on without a Gemini key, or with a
+// daily limit that is not a positive whole number, stops startup instead of running without a spending limit.
+func (cfg *Config) loadAssistant() error {
+	switch getEnv("ASSISTANT_ENABLED", "false") {
+	case "true":
+		cfg.AssistantEnabled = true
+	case "false":
+	default:
+		return fmt.Errorf("ASSISTANT_ENABLED must be true or false")
+	}
+	cfg.GeminiAPIKey = getEnv("GEMINI_API_KEY", "")
+	limit, err := strconv.Atoi(getEnv("ASSISTANT_DAILY_LIMIT", "200"))
+	if err != nil || limit <= 0 {
+		return fmt.Errorf("ASSISTANT_DAILY_LIMIT must be a whole number above 0")
+	}
+	cfg.AssistantDailyLimit = limit
+	if cfg.AssistantEnabled && cfg.GeminiAPIKey == "" {
+		return fmt.Errorf("ASSISTANT_ENABLED=true needs GEMINI_API_KEY")
+	}
+	return nil
 }
 
 // validateSecurity rejects missing or known template keys before startup.

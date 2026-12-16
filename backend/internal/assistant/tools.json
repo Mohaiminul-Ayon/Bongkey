@@ -1,0 +1,112 @@
+[
+  {
+    "functionDeclarations": [
+      {
+        "name": "search_frames",
+        "description": "Find in-stock frames and sunglasses. Returns at most 10 frames with description, material, sizes and the colour options that fit; if the asked colour has none, returns the colours in stock instead. Leave out any filter the customer has not given.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "type": {"type": "STRING", "enum": ["eyeglasses", "sunglasses"]},
+            "gender": {"type": "STRING", "enum": ["men", "women", "unisex"], "description": "men and women also get unisex frames"},
+            "shape": {"type": "STRING", "enum": ["round", "oval", "rectangle", "square", "cat_eye", "aviator", "geometric", "wayfarer"]},
+            "colour": {"type": "STRING", "description": "Colour words, for example black or gold"},
+            "min_price": {"type": "INTEGER", "description": "Lowest frame price in taka"},
+            "max_price": {"type": "INTEGER", "description": "Highest frame price in taka"}
+          }
+        }
+      },
+      {
+        "name": "get_frame_details",
+        "description": "Get one frame's details, its colour and size options, prices and whether each is in stock.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {"slug": {"type": "STRING", "description": "The frame or option slug from search_frames"}},
+          "required": ["slug"]
+        }
+      },
+      {
+        "name": "open_page",
+        "description": "Open a page of the shop for the customer. Use slug only with the product page.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "page": {"type": "STRING", "enum": ["home", "shop", "product", "bag", "wishlist", "track_order", "return_policy"]},
+            "slug": {"type": "STRING"}
+          },
+          "required": ["page"]
+        }
+      },
+      {
+        "name": "add_to_bag",
+        "description": "Put one frame option in the bag without lenses, after the customer has chosen it. Ask which colour or size first when there are several.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {"slug": {"type": "STRING", "description": "The chosen option's slug"}},
+          "required": ["slug"]
+        }
+      },
+      {
+        "name": "get_bag",
+        "description": "Read the bag: each line's number, frame, colour, lens, quantity and price, and the subtotal.",
+        "behavior": "BLOCKING"
+      },
+      {
+        "name": "change_bag",
+        "description": "Change the quantity of one bag line, or remove it with quantity 0. Use the line number from get_bag; ask when two lines look alike.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "line": {"type": "INTEGER", "description": "Line number from get_bag, starting at 1"},
+            "quantity": {"type": "INTEGER", "description": "New quantity; 0 removes the line"}
+          },
+          "required": ["line", "quantity"]
+        }
+      },
+      {
+        "name": "open_lens_panel",
+        "description": "Open the lens choice for a frame. Fill in eye powers only if the customer said them; the customer checks them on screen and uploads the prescription.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "slug": {"type": "STRING"},
+            "right_eye": {"type": "NUMBER", "description": "Right eye SPH, for example -1.25"},
+            "left_eye": {"type": "NUMBER", "description": "Left eye SPH, for example -1.50"}
+          },
+          "required": ["slug"]
+        }
+      },
+      {
+        "name": "get_shop_info",
+        "description": "Get the shop's current delivery charges, payment options or return and exchange rules.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {"topic": {"type": "STRING", "enum": ["delivery", "payment", "returns"]}},
+          "required": ["topic"]
+        }
+      },
+      {
+        "name": "add_to_wishlist",
+        "description": "Save a frame the customer likes but is not buying yet.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {"slug": {"type": "STRING"}},
+          "required": ["slug"]
+        }
+      },
+      {
+        "name": "go_to_checkout",
+        "description": "Open checkout when the customer is ready. The customer fills in the form and places the order.",
+        "behavior": "BLOCKING"
+      }
+    ]
+  }
+]
