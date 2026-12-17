@@ -10,15 +10,21 @@ const GREETING: Line = { from: "assistant", text: "Hi! I'm the Bongkey assistant
 // shortcut: canned reply until the Gemini connection lands; replace it with the live assistant's answer.
 const NOT_CONNECTED = "Thanks! I can't answer here yet. For help now, message us on WhatsApp.";
 
-/** AssistantPill is the "Talk to Bongkey" button on every shop page but home (where the hero face is the assistant),
- * and the small chat panel it opens. */
-export function AssistantPill() {
+/** AssistantPill is the "Talk to Bongkey" button and the small chat panel it opens. The floating copy shows on every
+ * shop page but home; on home the hero renders an inline copy under the face, which is the assistant there. */
+export function AssistantPill({ inline = false, onOpenChange }: { inline?: boolean; onOpenChange?: (open: boolean) => void }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([GREETING]);
   const [draft, setDraft] = useState("");
 
-  if (pathname === "/" || pathname.startsWith("/admin")) return null;
+  if (!inline && (pathname === "/" || pathname.startsWith("/admin"))) return null;
+
+  /** toggle opens or closes the panel and tells the owner, so the hero face can look like it is listening. */
+  function toggle() {
+    setOpen(!open);
+    onOpenChange?.(!open);
+  }
 
   /** send adds the customer's message and the assistant's reply to the panel. */
   function send(event: FormEvent) {
@@ -30,7 +36,7 @@ export function AssistantPill() {
   }
 
   return (
-    <div className={styles.dock} data-checkout={pathname === "/checkout" || undefined}>
+    <div className={inline ? styles.inline : styles.dock} data-checkout={pathname === "/checkout" || undefined}>
       {open && (
         <section className={styles.panel} aria-label="Bongkey assistant">
           <ol className={styles.lines} aria-live="polite">
@@ -44,7 +50,7 @@ export function AssistantPill() {
           </form>
         </section>
       )}
-      <button className={styles.pill} type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+      <button className={styles.pill} type="button" aria-expanded={open} onClick={toggle}>
         <span className={styles.mark} aria-hidden="true">b</span>
         <span>{open ? "Close" : "Talk to Bongkey"}</span>
       </button>
