@@ -53,6 +53,23 @@
         }
       },
       {
+        "name": "find_frame",
+        "description": "Open a frame the customer names (\"Sylhet Green\", \"Dhaka Aviator\", \"the Noor gold one\") right away. Pass the words they said, even if they sound misheard; the shop finds the closest frame name and opens its page. need_choice lists close candidates to ask about.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "name": {
+              "type": "STRING",
+              "description": "The frame name words the customer said"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      },
+      {
         "name": "get_frame_details",
         "description": "Get one frame's details, its colour and size options, prices and whether each is in stock.",
         "behavior": "BLOCKING",
@@ -71,12 +88,12 @@
       },
       {
         "name": "get_screen",
-        "description": "See which page the customer is on and the frames on their screen, in order, with visible true for the ones in view. Use it when they say 'this one', 'the first one' or 'the black one here'.",
+        "description": "See which page the customer is on and the frames on their screen, in order, with visible true for the ones in view. Use it only for questions about the screen that a position cannot answer, like 'the black one here'. For 'the first one' or 'the second one', call open_page with position instead.",
         "behavior": "BLOCKING"
       },
       {
         "name": "open_page",
-        "description": "Open a page of the shop for the customer, right away. For the shop page you can add filters so the customer sees matching frames. Use slug only with the product page. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true.",
+        "description": "Open a page of the shop for the customer, right away. For the shop page you can add filters so the customer sees matching frames. Use slug or position only with the product page. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
@@ -145,6 +162,10 @@
             "confirmed": {
               "type": "BOOLEAN",
               "description": "True only after the customer agreed to leave checkout"
+            },
+            "position": {
+              "type": "INTEGER",
+              "description": "Product page only: open the frame at this place on the customer's screen, 1 = first one they see. Use for 'the first one', 'the second one here'."
             }
           },
           "required": [
