@@ -4,6 +4,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { CartProvider } from "@/lib/cart";
 import { BagPanel } from "@/components/BagPanel";
+import { LensCursor } from "@/components/LensCursor";
 import { ScrollEffects } from "@/components/ScrollEffects";
 import { CustomerProvider } from "@/lib/customer";
 import { WishlistProvider } from "@/lib/wishlist";
@@ -38,6 +39,7 @@ export default function RootLayout({
               <Footer />
               <BagPanel />
               <ScrollEffects />
+              <LensCursor />
             </CustomerProvider>
           </WishlistProvider>
         </CartProvider>
