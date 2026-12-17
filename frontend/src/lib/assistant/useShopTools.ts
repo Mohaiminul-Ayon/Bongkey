@@ -79,8 +79,18 @@ export function useShopTools(): ToolRunner {
           min_price: args.min_price as number | undefined, max_price: args.max_price as number | undefined,
           sort: args.sort as string | undefined, confirmed: args.confirmed === true,
         })) };
-      case "search_frames":
-        return { status: "ok", result: await searchAssistantFrames(args) };
+      case "search_frames": {
+        // Show while telling: the shop page opens with the same filters at the moment of the search, instead of
+        // after the assistant finishes talking about the results. Colour has no shop filter, and unisex is not a
+        // shop gender, so those only narrow the spoken results.
+        const shown = await openPage({
+          page: "shop", type: args.type as string | undefined,
+          gender: args.gender === "men" || args.gender === "women" ? args.gender : undefined,
+          shape: args.shape as string | undefined, min_price: args.min_price as number | undefined, max_price: args.max_price as number | undefined,
+        });
+        const result = await searchAssistantFrames(args);
+        return { status: "ok", result, shop_page: shown.status === "ok" ? "opened with these filters" : shown.status };
+      }
       case "get_frame_details": {
         const found = await loadOption(args.slug);
         return found.error ?? { status: "ok", frame: summary(found.frame) };
