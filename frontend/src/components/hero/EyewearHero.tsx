@@ -68,7 +68,10 @@ export function EyewearHero() {
         shown = style;
         applyShape(style, morphTime);
         if (!reduce) {
-          gsap.timeline({ defaults: { transformOrigin: "50% 50%", overwrite: "auto" } })
+          // A fixed origin (the glasses' centre), not "50% 50%": the frame's box changes size while it morphs, and GSAP
+          // shifts an SVG group to make up for a moving origin while it is scaled, which drifted the glasses right
+          // a little with every shape change.
+          gsap.timeline({ defaults: { svgOrigin: "260 300", smoothOrigin: false, overwrite: "auto" } })
             .to(q("[data-pop]"), { y: -9, scale: 1.02, duration: 0.45, ease: "power2.out" })
             .to(q("[data-pop]"), { y: 0, scale: 1, duration: 0.6, ease: "power2.inOut" });
         }
