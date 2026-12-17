@@ -14,6 +14,8 @@ import (
 const (
 	// geminiTokenURL creates Live API tokens; tokens only work with the v1beta Live endpoint.
 	geminiTokenURL = "https://generativelanguage.googleapis.com/v1beta/auth_tokens"
+	// assistantVoice is Gemini's prebuilt voice for the shop; a woman's voice to match the hero drawing.
+	assistantVoice = "Aoede"
 	// liveModel is the Gemini Live model every conversation uses.
 	liveModel = "models/gemini-4-live"
 	// tokenLifetime ends a conversation's messages; the shop caps talking at 5 minutes, so no reconnect is needed.
