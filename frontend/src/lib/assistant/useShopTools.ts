@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { usePathname } from "next/navigation";
 import { fetchPaymentOptions, fetchProduct, searchAssistantFrames } from "@/lib/api";
 import { useCart } from "@/lib/cart";
@@ -56,12 +57,27 @@ export function useShopTools(): ToolRunner {
   const { openPage } = useNavigator();
   const cart = useCart();
   const wishlist = useWishlist();
+  // Slugs the shop returned in this conversation (search results, the screen, fetched frames).
+  const known = useRef(new Set<string>());
+
+  /** remember stores every slug inside a shop answer, frames and their options alike. */
+  function remember(value: unknown) {
+    if (Array.isArray(value)) value.forEach(remember);
+    else if (value && typeof value === "object") {
+      for (const [key, inner] of Object.entries(value)) {
+        if (key === "slug" && typeof inner === "string") known.current.add(inner);
+        else remember(inner);
+      }
+    }
+  }
 
   /** loadOption fetches the frame for a slug and finds that option; not_found when either is missing. */
   async function loadOption(slug: unknown) {
     if (typeof slug !== "string" || !slug) return { error: fail("A frame slug is needed.") };
     try {
       const frame = await fetchProduct(slug);
+      remember(frame.variants ?? []);
+      known.current.add(frame.slug);
       const chosen = option(frame, slug);
       return chosen ? { frame, chosen } : { error: { status: "not_found" } };
     } catch (error) {
@@ -78,7 +94,7 @@ export function useShopTools(): ToolRunner {
           type: args.type as string | undefined, gender: args.gender as string | undefined, shape: args.shape as string | undefined,
           min_price: args.min_price as number | undefined, max_price: args.max_price as number | undefined,
           sort: args.sort as string | undefined, confirmed: args.confirmed === true,
-        })) };
+        }, { known: typeof args.slug === "string" && known.current.has(args.slug) })) };
       case "search_frames": {
         // Show while telling: the shop page opens with the same filters at the moment of the search, instead of
         // after the assistant finishes talking about the results. Colour has no shop filter, and unisex is not a
@@ -89,14 +105,18 @@ export function useShopTools(): ToolRunner {
           shape: args.shape as string | undefined, min_price: args.min_price as number | undefined, max_price: args.max_price as number | undefined,
         });
         const result = await searchAssistantFrames(args);
+        remember(result);
         return { status: "ok", result, shop_page: shown.status === "ok" ? "opened with these filters" : shown.status };
       }
       case "get_frame_details": {
         const found = await loadOption(args.slug);
         return found.error ?? { status: "ok", frame: summary(found.frame) };
       }
-      case "get_screen":
-        return readScreen(pathname);
+      case "get_screen": {
+        const screen = readScreen(pathname);
+        remember(screen.frames);
+        return screen;
+      }
       case "add_to_bag": {
         const found = await loadOption(args.slug);
         if (found.error) return found.error;
@@ -142,7 +162,7 @@ export function useShopTools(): ToolRunner {
       case "open_lens_panel": {
         const found = await loadOption(args.slug);
         if (found.error) return found.error;
-        return { ...(await openPage({ page: "product", slug: found.chosen.slug, lens: true, right_eye: args.right_eye as number | undefined, left_eye: args.left_eye as number | undefined, confirmed: args.confirmed === true })) };
+        return { ...(await openPage({ page: "product", slug: found.chosen.slug, lens: true, right_eye: args.right_eye as number | undefined, left_eye: args.left_eye as number | undefined, confirmed: args.confirmed === true }, { known: true })) };
       }
       case "go_to_checkout":
         if (!cart.items.length) return fail("The bag is empty. Help the customer choose a frame first.");

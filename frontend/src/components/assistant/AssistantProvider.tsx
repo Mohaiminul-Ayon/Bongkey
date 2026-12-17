@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { startAssistantSession } from "@/lib/api";
 import { startLiveSession } from "@/lib/assistant/liveSession";
 import { useShopTools } from "@/lib/assistant/useShopTools";
@@ -47,6 +48,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
   // Read through a ref, so a long conversation always acts on the current page, bag and wishlist.
   const runTool = useShopTools();
+  const router = useRouter();
   const toolRef = useRef(runTool);
   toolRef.current = runTool;
 
@@ -79,6 +81,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       setStatus("Voice doesn't work in this browser. You can type instead.");
       return;
     }
+    // The token request runs while the browser asks for the mic, so the customer waits for the slower of the two,
+    // not both. A refused mic wastes one token, which expires unused within a minute.
+    const session = startAssistantSession();
+    session.catch(() => undefined);
+    // Load the shop page's code now, so the first page the assistant opens appears without a pause.
+    router.prefetch("/products");
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
@@ -89,7 +97,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     if (modeRef.current !== "voice") return stream.getTracks().forEach((track) => track.stop());
     mic.current = stream;
     try {
-      const { token } = await startAssistantSession();
+      const { token } = await session;
       if (modeRef.current !== "voice") return endVoice();
       stopLive.current = await startLiveSession(token, stream, (name, args) => toolRef.current(name, args), {
         onSpeaking: setSpeaking,

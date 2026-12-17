@@ -20,7 +20,7 @@ export function useNavigator() {
 
   /** openPage checks the request, guards checkout and product existence, then moves to the page. */
   const openPage = useCallback(
-    async (request: OpenPageRequest): Promise<OpenPageResult> => {
+    async (request: OpenPageRequest, options: { known?: boolean } = {}): Promise<OpenPageResult> => {
       const target = pagePath(request);
       if (!target.ok) return { status: "error", now_on: pathname, message: target.message };
 
@@ -30,7 +30,8 @@ export function useNavigator() {
         return { status: "need_choice", now_on: pathname, message: "Ask the customer before leaving checkout." };
       }
 
-      if (request.page === "product") {
+      // A slug the shop itself just returned (search, screen) is known to exist; skipping the check saves a round trip.
+      if (request.page === "product" && !options.known) {
         try {
           await fetchProduct(request.slug!);
         } catch (error) {
