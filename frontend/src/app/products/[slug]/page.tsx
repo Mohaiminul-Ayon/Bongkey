@@ -25,6 +25,8 @@ export default function ProductDetailsPage() {
   const [showTryOn, setShowTryOn] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
   const [showLenses, setShowLenses] = useState(search.get("lens") === "open");
+  // Every new ?lens=open link opens the panel, also when the customer is already on this frame's page.
+  useEffect(() => { if (search.get("lens") === "open") setShowLenses(true); }, [search]);
   const { addItem, buyNow, openBag } = useCart();
 
   useEffect(() => {
@@ -34,13 +36,19 @@ export default function ProductDetailsPage() {
     setError("");
     setSelectedVariantId(null);
     fetchProduct(params.slug)
-      .then((item) => { if (active) { setProduct(item); setShowLenses(new URLSearchParams(window.location.search).get("lens") === "open"); } })
+      .then((item) => { if (active) setProduct(item); })
       .catch(() => { if (active) setError("This product is unavailable right now."); });
     fetchProducts()
       .then((items) => { if (active) setRelated(items.filter((item) => item.slug !== params.slug).slice(0, 4)); })
       .catch(() => { if (active) setRelated([]); });
     return () => { active = false; };
   }, [params.slug]);
+
+  /** closeLenses hides the panel and drops the assistant's lens link, so the same link can open it again later. */
+  function closeLenses() {
+    setShowLenses(false);
+    if (search.get("lens")) router.replace(`/products/${params.slug}`, { scroll: false });
+  }
 
   if (error) return <p className="mx-auto max-w-7xl px-4 py-12" role="alert">{error}</p>;
   if (!product || product.slug !== params.slug) return <p className="mx-auto max-w-7xl px-4 py-12" role="status">Loading product...</p>;
@@ -61,7 +69,7 @@ export default function ProductDetailsPage() {
       {showTryOn ? <TryOnModal product={variant} onClose={() => setShowTryOn(false)} /> : null}
       {/* Rendered outside the sticky info column, which is its own layer and would sit under the site header. */}
       {showLenses ? <LensPanel slug={product.slug} productName={product.name} framePrice={variant.price} initialPowers={lensPowers}
-        onAdd={(lens) => { addItem(variant, lens); openBag(); }} onClose={() => setShowLenses(false)} /> : null}
+        key={search.toString()} onAdd={(lens) => { addItem(variant, lens); openBag(); }} onClose={closeLenses} /> : null}
       <div className="product-layout">
         <div className="product-gallery"><ProductGallery key={variant.id} product={variant} /></div>
 
