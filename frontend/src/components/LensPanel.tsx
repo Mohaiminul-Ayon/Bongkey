@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, Eye, KeyRound, MessageSquareText, Monitor, PhoneCall, Upload, X } from "lucide-react";
 import { checkLensQuote, fetchLensPackages, requestCallback, type LensPackage } from "@/lib/api";
+import { LensBridge, type LensControl } from "@/lib/assistant/lensBridge";
 import { useCustomer } from "@/lib/customer";
 import { formatPower, lensFromPackage, lensPrice, lensPriceKnown, maxLensRequest, normalizeLensCode, sphOptions, type CartLens } from "@/lib/lens";
 import { acceptedPrescriptionTypes, keepPrescription, prescriptionProblem } from "@/lib/prescriptionFiles";
@@ -153,11 +154,11 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
   const withPower = choice?.kind === "package" && power === "with_power";
 
   // checkCode asks the server what the code stands for on this frame, then shows it for review.
-  async function checkCode() {
+  async function checkCode(value = code) {
     setCodeState("checking");
     setCodeError("");
     try {
-      const found = await checkLensQuote(normalizeLensCode(code), slug);
+      const found = await checkLensQuote(normalizeLensCode(value), slug);
       setQuote({ kind: "custom", code: found.code, description: found.description, price: found.price });
       go("review");
     } catch (reason) {
@@ -172,6 +173,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
     const problem = next ? prescriptionProblem(next) : "";
     setFileError(problem);
     if (!problem) setFile(next ?? null);
+    if (!problem && next) bridge?.fileAdded(next.name);
   }
 
   // addToBag remembers the prescription for checkout under the same line the cart creates, then adds the pair.
@@ -221,6 +223,74 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
     review: { label: "Add to bag", ready: choice !== null, action: () => { if (choice) addToBag(choice); } },
   };
   const action = footer[step];
+
+  // The shop assistant acts through the same functions as the buttons, so it can never skip a check the customer
+  // would meet. Each action returns a problem to say, or null when it worked.
+  const bridge = useContext(LensBridge);
+  const uploadRef = useRef<HTMLLabelElement>(null);
+  const control: LensControl = {
+    read: () => ({
+      step, title: titles[step],
+      options: step === "type" ? typeOptions.map((option) => ({ id: option.kind, name: option.title, note: option.hint }))
+        : step === "package" ? listFor(power).map((pkg) => ({ id: String(pkg.id), name: pkg.name, price: pkg.price, note: `Frame + lens ${formatPrice(framePrice + pkg.price)}` }))
+        : [],
+      lens: choice ? { name: choice.kind === "custom" ? choice.description : choice.name, price: choice.price } : undefined,
+      right_eye: step === "power" || step === "review" ? (sphRight === "unsure" ? "Not sure" : sphRight ? formatPower(Number(sphRight)) : "not chosen") : undefined,
+      left_eye: step === "power" || step === "review" ? (sphLeft === "unsure" ? "Not sure" : sphLeft ? formatPower(Number(sphLeft)) : "not chosen") : undefined,
+      prescription_file: file?.name,
+      problem: (step === "power" ? fileError : step === "code" ? codeError : step === "custom" ? callbackError : "") || undefined,
+      next: action ? { label: action.label, ready: action.ready } : undefined,
+    }),
+    chooseType: (kind) => {
+      if (step !== "type") return "The lens type was already chosen. Use back first.";
+      if (!typeOptions.some((option) => option.kind === kind)) return "That lens type is not offered for this frame.";
+      chooseType(kind);
+      return null;
+    },
+    chooseLens: (id) => {
+      if (step !== "package") return "The lens list is not on screen.";
+      const pkg = listFor(power).find((item) => String(item.id) === id);
+      if (!pkg) return "No lens with that id. Read the panel for the ids.";
+      pick(pkg, power);
+      return null;
+    },
+    setPowers: (right, left) => {
+      if (step !== "power") return "The eye power step is not on screen.";
+      const value = (power?: number | "unsure") => power === "unsure" ? "unsure" : power === undefined ? undefined : sphOptions.includes(Math.round(power * 100)) ? String(Math.round(power * 100)) : null;
+      const [r, l] = [value(right), value(left)];
+      if (r === null || l === null) return "That eye power is not possible. Powers go from -20.00 to +12.00 in 0.25 steps.";
+      if (r !== undefined) setSphRight(r);
+      if (l !== undefined) setSphLeft(l);
+      return null;
+    },
+    enterCode: (value) => {
+      if (step !== "code") return "The lens code step is not on screen. Choose the lens code type first.";
+      if (normalizeLensCode(value).length !== 10) return "A lens code has 10 letters and numbers.";
+      setCode(value);
+      void checkCode(value);
+      return null;
+    },
+    next: () => {
+      if (!action) return "There is no next button on this step.";
+      if (!action.ready) return step === "power" ? "Both eye powers are needed first (or Not sure)." : step === "custom" ? "The customer must type their request, name and mobile number themselves." : "This step is not complete yet.";
+      action.action();
+      return null;
+    },
+    back: () => {
+      if (steps.length < 2) return "This is already the first step.";
+      back();
+      return null;
+    },
+    showUpload: () => {
+      if (step !== "power") return "The upload box is on the eye power step.";
+      uploadRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      uploadRef.current?.querySelector("input")?.focus();
+      return null;
+    },
+  };
+  // Refreshed every render so the assistant always acts on the current step; cleared when the panel closes.
+  useEffect(() => { if (bridge) bridge.control.current = control; });
+  useEffect(() => () => { if (bridge) bridge.control.current = null; }, [bridge]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60" onClick={close}>
@@ -293,13 +363,14 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
                 {powerSelect("Left eye power (SPH)", sphLeft, setSphLeft)}
               </div>
               <p className="text-sm text-[var(--muted)]">Pick &quot;Not sure&quot; if you don&apos;t know; we read it from your prescription. The fixed price covers powers up to ±{formatPower(selected.max_power).replace("+", "")}.</p>
-              <label className={`flex cursor-pointer items-center gap-3 rounded-[2px] border border-dashed p-4 text-sm transition-colors focus-within:border-[var(--foreground)] ${file ? "border-[var(--foreground)]" : "border-[var(--border)] hover:border-[var(--foreground)]"}`}>
+              <label ref={uploadRef} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); chooseFile(event.dataTransfer.files?.[0]); }}
+                className={`flex cursor-pointer items-center gap-3 rounded-[2px] border border-dashed p-4 text-sm transition-colors focus-within:border-[var(--foreground)] ${file ? "border-[var(--foreground)]" : "border-[var(--border)] hover:border-[var(--foreground)]"}`}>
                 <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--surface-raised)]">
                   {file ? <Check aria-hidden="true" className="size-5" /> : <Upload aria-hidden="true" className="size-5" strokeWidth={1.6} />}
                 </span>
                 <span className="grid min-w-0 flex-1 gap-0.5">
                   <strong className="truncate font-semibold">{file ? file.name : "Upload your prescription"}</strong>
-                  <span className="text-[var(--muted)]">{file ? "Tap to choose another file." : "PDF or a clear photo, up to 5 MB. You can also add it at checkout."}</span>
+                  <span className="text-[var(--muted)]">{file ? "Tap to choose another file." : "Drop it here or tap to choose: PDF or a clear photo, up to 5 MB. You can also add it at checkout."}</span>
                 </span>
                 <input type="file" className="sr-only" accept={acceptedPrescriptionTypes} onChange={(event) => chooseFile(event.target.files?.[0])} />
               </label>

@@ -49,8 +49,8 @@ function pcm16ToFloat(base64: string) {
   return Float32Array.from(pcm, (value) => value / 0x8000);
 }
 
-/** startLiveSession opens the conversation and returns stop(), which ends it and frees both audio contexts.
- * The caller owns the mic stream and stops its tracks. */
+/** startLiveSession opens the conversation and returns stop(), which ends it and frees both audio contexts, and
+ * note(), which tells the assistant about something the customer did on the page. The caller owns the mic stream. */
 export async function startLiveSession(token: string, mic: MediaStream, runTool: ToolRunner, events: LiveEvents) {
   const input = new AudioContext({ sampleRate: 16000 });
   const output = new AudioContext({ sampleRate: 24000 });
@@ -164,5 +164,12 @@ export async function startLiveSession(token: string, mic: MediaStream, runTool:
   socket.onerror = () => stop("The voice connection failed. Please try again.");
   socket.onclose = () => stop(ready ? "" : "Could not connect to the assistant. Please try again.");
 
-  return () => stop();
+  /** note sends a shop event as a short text turn; the instructions tell the assistant these are not the customer's words. */
+  function note(text: string) {
+    if (ready && !ended && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: `[Shop event] ${text}` }] }], turnComplete: true } }));
+    }
+  }
+
+  return { stop: () => stop(), note };
 }

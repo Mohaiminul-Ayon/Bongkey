@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { startAssistantSession } from "@/lib/api";
+import { LensBridge, type LensControl } from "@/lib/assistant/lensBridge";
 import { startLiveSession } from "@/lib/assistant/liveSession";
 import { useShopTools } from "@/lib/assistant/useShopTools";
 
@@ -43,20 +44,22 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<ChatLine[]>([GREETING]);
   // The mic, the live session's stop(), and the mode an in-flight start must still find when it resumes.
   const mic = useRef<MediaStream | null>(null);
-  const stopLive = useRef<(() => void) | null>(null);
+  const live = useRef<{ stop: () => void; note: (text: string) => void } | null>(null);
+  // The open lens panel registers itself here, so lens tools and file events reach the conversation.
+  const lensControl = useRef<LensControl | null>(null);
   const modeRef = useRef<AssistantMode>("closed");
 
   // Read through a ref, so a long conversation always acts on the current page, bag and wishlist.
-  const runTool = useShopTools();
+  const runTool = useShopTools(lensControl);
   const router = useRouter();
   const toolRef = useRef(runTool);
   toolRef.current = runTool;
 
   /** endVoice frees the mic and the session; safe to call twice. */
   function endVoice() {
-    const stop = stopLive.current;
-    stopLive.current = null;
-    stop?.();
+    const session = live.current;
+    live.current = null;
+    session?.stop();
     mic.current?.getTracks().forEach((track) => track.stop());
     mic.current = null;
     setSpeaking(false);
@@ -99,10 +102,10 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     try {
       const { token } = await session;
       if (modeRef.current !== "voice") return endVoice();
-      stopLive.current = await startLiveSession(token, stream, (name, args) => toolRef.current(name, args), {
+      live.current = await startLiveSession(token, stream, (name, args) => toolRef.current(name, args), {
         onSpeaking: setSpeaking,
         onEnd: (reason) => {
-          stopLive.current = null;
+          live.current = null;
           endVoice();
           if (modeRef.current === "voice") {
             if (reason) setStatus(reason);
@@ -129,5 +132,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     openChat: () => go("chat"),
     close: () => go("closed"),
   };
-  return <AssistantContext.Provider value={value}>{children}</AssistantContext.Provider>;
+  const lensBridge = useRef({
+    control: lensControl,
+    fileAdded: (fileName: string) => live.current?.note(`The customer attached a prescription file named "${fileName}" in the lens panel.`),
+  }).current;
+  return (
+    <AssistantContext.Provider value={value}>
+      <LensBridge.Provider value={lensBridge}>{children}</LensBridge.Provider>
+    </AssistantContext.Provider>
+  );
 }
