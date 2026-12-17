@@ -2,6 +2,8 @@
 // 24 kHz PCM and plays in order, and tool calls are answered by the shop page. The server locked the model,
 // instructions and tools inside the single-use token, so nothing the browser sends here can change them.
 
+import { replyLanguage, type ReplyLanguage } from "./replyLanguage";
+
 export type ToolRunner = (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
 
 export type LiveEvents = {
@@ -12,6 +14,8 @@ export type LiveEvents = {
   /** onSaid streams the text of what the assistant is saying; onTurnEnd marks the end of each answer. */
   onSaid?: (text: string) => void;
   onTurnEnd?: () => void;
+  /** canHear is false while the page plays its own greeting, so the mic never sends the greeting back to her. */
+  canHear?: () => boolean;
 };
 
 // Ephemeral tokens only work with the constrained endpoint. Google's protocol puts the token in the URL; it is
@@ -76,7 +80,7 @@ export async function startLiveSession(token: string, mic: MediaStream, runTool:
   const capture = new AudioWorkletNode(input, "capture", { numberOfOutputs: 0 });
   input.createMediaStreamSource(mic).connect(capture);
   capture.port.onmessage = (event: MessageEvent<Float32Array>) => {
-    if (!ready || socket.readyState !== WebSocket.OPEN) return;
+    if (!ready || socket.readyState !== WebSocket.OPEN || events.canHear?.() === false) return;
     pending.push(event.data);
     pendingLength += event.data.length;
     if (pendingLength < CHUNK_SAMPLES) return;
@@ -133,8 +137,14 @@ export async function startLiveSession(token: string, mic: MediaStream, runTool:
     };
   }
 
+  // What the customer said since the assistant last finished, and the language they last spoke in. Tool answers carry
+  // that language, because the assistant speaks right after them and otherwise drifts on short replies like "ok".
+  let heard = "";
+  let language: ReplyLanguage | undefined;
+
   /** answerTools runs each requested tool on the page and sends all results back in one message. */
   async function answerTools(calls: { id: string; name: string; args?: Record<string, unknown> }[]) {
+    language = replyLanguage(heard, language);
     const functionResponses = await Promise.all(calls.map(async (call) => {
       let response: Record<string, unknown>;
       try {
@@ -142,7 +152,7 @@ export async function startLiveSession(token: string, mic: MediaStream, runTool:
       } catch (error) {
         response = { status: "error", message: error instanceof Error ? error.message : "The tool failed." };
       }
-      return { id: call.id, name: call.name, response };
+      return { id: call.id, name: call.name, response: language ? { ...response, reply_in: language } : response };
     }));
     if (!ended && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
   }
@@ -152,14 +162,16 @@ export async function startLiveSession(token: string, mic: MediaStream, runTool:
     const message = JSON.parse(typeof event.data === "string" ? event.data : await (event.data as Blob).text());
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => stop("The conversation ended after a quiet minute."), IDLE_MS);
-    if (message.setupComplete) {
-      ready = true;
-      // A short nudge so the assistant greets first; the customer may not know what to say yet.
-      socket.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "Hi" }] }], turnComplete: true } }));
-    }
+    // The page already played the recorded greeting, so the assistant waits for the customer instead of greeting.
+    if (message.setupComplete) ready = true;
     if (message.serverContent?.interrupted) silence();
     if (message.serverContent?.outputTranscription?.text) events.onSaid?.(message.serverContent.outputTranscription.text);
-    if (message.serverContent?.turnComplete || message.serverContent?.interrupted) events.onTurnEnd?.();
+    if (message.serverContent?.inputTranscription?.text) heard += message.serverContent.inputTranscription.text;
+    if (message.serverContent?.turnComplete || message.serverContent?.interrupted) {
+      language = replyLanguage(heard, language);
+      heard = "";
+      events.onTurnEnd?.();
+    }
     for (const part of message.serverContent?.modelTurn?.parts ?? []) {
       if (part.inlineData?.data) play(part.inlineData.data);
     }

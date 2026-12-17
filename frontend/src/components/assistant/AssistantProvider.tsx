@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { preconnect } from "react-dom";
 import { startAssistantSession } from "@/lib/api";
 import { PageBridge, type CheckoutControl, type LensControl } from "@/lib/assistant/pageBridge";
 import { startLiveSession } from "@/lib/assistant/liveSession";
@@ -51,6 +52,16 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const checkoutControl = useRef<CheckoutControl | null>(null);
   const bridge = useRef({ lens: lensControl, checkout: checkoutControl, notify: (text: string) => live.current?.note(text) }).current;
   const modeRef = useRef<AssistantMode>("closed");
+  // The greeting is recorded in the assistant's own voice, so it plays the moment she is tapped while the live call
+  // connects behind it (two to three seconds); the call itself would only greet after connecting.
+  const greeting = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const audio = new Audio("/assistant/greeting.mp3");
+    audio.preload = "auto";
+    audio.onplaying = () => setSpeaking(true);
+    audio.onended = () => setSpeaking(false);
+    greeting.current = audio;
+  }, []);
 
   // Read through a ref, so a long conversation always acts on the current page, bag and wishlist.
   const shop = useShopTools(bridge);
@@ -71,6 +82,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     session?.stop();
     mic.current?.getTracks().forEach((track) => track.stop());
     mic.current = null;
+    greeting.current?.pause();
     setSpeaking(false);
   }
 
@@ -89,6 +101,14 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   async function startVoice() {
     go("voice");
     setStatus("Connecting…");
+    // Opens the connection to the voice service while our server makes the token, so the call starts sooner. Only on a
+    // tap, never on page load: visitors who don't talk to the assistant never contact the voice service.
+    preconnect("https://generativelanguage.googleapis.com");
+    const hello = greeting.current;
+    if (hello) {
+      hello.currentTime = 0;
+      void hello.play().catch(() => undefined);
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       setStatus("Voice doesn't work in this browser. You can type instead.");
       return;
@@ -115,6 +135,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         onSpeaking: setSpeaking,
         onSaid: (text) => toolRef.current.said(text),
         onTurnEnd: () => toolRef.current.turnEnd(),
+        canHear: () => greeting.current?.paused ?? true,
         onEnd: (reason) => {
           live.current = null;
           endVoice();
