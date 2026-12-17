@@ -53,13 +53,15 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const modeRef = useRef<AssistantMode>("closed");
 
   // Read through a ref, so a long conversation always acts on the current page, bag and wishlist.
-  const runTool = useShopTools(bridge);
+  const shop = useShopTools(bridge);
   const router = useRouter();
-  const toolRef = useRef(runTool);
-  toolRef.current = runTool;
+  const toolRef = useRef(shop);
+  toolRef.current = shop;
   // Development only: lets the tool check script run every assistant tool from the browser console without a voice.
   if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
-    (window as unknown as { __assistantTool?: unknown }).__assistantTool = (name: string, args: Record<string, unknown> = {}) => toolRef.current(name, args);
+    (window as unknown as { __assistantTool?: unknown }).__assistantTool = (name: string, args: Record<string, unknown> = {}) => toolRef.current.run(name, args);
+    // Plays the assistant's words, as the transcript streams them, so the check can test that the screen follows them.
+    (window as unknown as { __assistantSays?: unknown }).__assistantSays = (text: string, endTurn = false) => (endTurn ? toolRef.current.turnEnd() : toolRef.current.said(text));
   }
 
   /** endVoice frees the mic and the session; safe to call twice. */
@@ -109,8 +111,10 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     try {
       const { token } = await session;
       if (modeRef.current !== "voice") return endVoice();
-      live.current = await startLiveSession(token, stream, (name, args) => toolRef.current(name, args), {
+      live.current = await startLiveSession(token, stream, (name, args) => toolRef.current.run(name, args), {
         onSpeaking: setSpeaking,
+        onSaid: (text) => toolRef.current.said(text),
+        onTurnEnd: () => toolRef.current.turnEnd(),
         onEnd: (reason) => {
           live.current = null;
           endVoice();

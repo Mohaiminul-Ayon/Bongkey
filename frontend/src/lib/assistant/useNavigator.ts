@@ -10,6 +10,8 @@ export type OpenPageResult = {
   status: "ok" | "not_found" | "need_choice" | "error";
   now_on: string;
   message?: string;
+  /** opened is the frame now on screen, so the assistant names the frame the customer actually sees. */
+  opened?: string;
 };
 
 /** useNavigator runs the assistant's open_page tool with client-side navigation, so the conversation never reloads. */
@@ -23,7 +25,7 @@ export function useNavigator() {
 
   /** openPage checks the request, guards checkout and product existence, then moves to the page. */
   const openPage = useCallback(
-    async (request: OpenPageRequest, options: { known?: boolean } = {}): Promise<OpenPageResult> => {
+    async (request: OpenPageRequest, options: { known?: boolean; name?: string } = {}): Promise<OpenPageResult> => {
       const target = pagePath(request);
       if (!target.ok) return { status: "error", now_on: pathname, message: target.message };
 
@@ -34,9 +36,10 @@ export function useNavigator() {
       }
 
       // A slug the shop itself just returned (search, screen) is known to exist; skipping the check saves a round trip.
+      let opened = options.name;
       if (request.page === "product" && !options.known) {
         try {
-          await fetchProduct(request.slug!);
+          opened = (await fetchProduct(request.slug!)).name;
         } catch (error) {
           const status = (error as { status?: number }).status;
           if (status === 404) return { status: "not_found", now_on: pathname, message: "No such product." };
@@ -47,7 +50,7 @@ export function useNavigator() {
       closeBag();
       router.push(target.path);
       setAnnouncement(`Opened ${target.path}`);
-      return { status: "ok", now_on: target.path };
+      return { status: "ok", now_on: target.path, ...(request.page === "product" && opened ? { opened } : {}) };
     },
     [pathname, router, closeBag],
   );
@@ -59,10 +62,14 @@ export function useNavigator() {
       if (pathname === "/checkout" && !confirmed) {
         return { status: "need_choice", now_on: pathname, message: "Ask the customer before leaving checkout." };
       }
-      // The Navigation API lists only this shop's entries, so canGoBack is false when Back would leave the site.
+      // Back may only move within this page load: an earlier load of the shop (a typed address, a reload) or another
+      // site would reload the page and end the conversation. The Navigation API says which entry is which.
       // shortcut: browsers without it (older Safari, Firefox) get the home page instead of the previous page.
-      const navigation = (window as unknown as { navigation?: { canGoBack: boolean } }).navigation;
-      if (!navigation?.canGoBack) {
+      type Entry = { index: number; sameDocument: boolean };
+      const navigation = (window as unknown as { navigation?: { currentEntry: Entry | null; entries: () => Entry[] } }).navigation;
+      const index = navigation?.currentEntry?.index ?? -1;
+      const previous = index > 0 ? navigation?.entries()[index - 1] : undefined;
+      if (!previous?.sameDocument) {
         if (pathname === "/") return { status: "error", now_on: pathname, message: "This is the first page of the visit; there is no page before it." };
         closeBag();
         router.push("/");

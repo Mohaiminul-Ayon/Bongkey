@@ -9,6 +9,9 @@ export type LiveEvents = {
   onSpeaking: (speaking: boolean) => void;
   /** onEnd reports that the conversation is over; reason is safe to show the customer. */
   onEnd: (reason: string) => void;
+  /** onSaid streams the text of what the assistant is saying; onTurnEnd marks the end of each answer. */
+  onSaid?: (text: string) => void;
+  onTurnEnd?: () => void;
 };
 
 // Ephemeral tokens only work with the constrained endpoint. Google's protocol puts the token in the URL; it is
@@ -155,6 +158,8 @@ export async function startLiveSession(token: string, mic: MediaStream, runTool:
       socket.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "Hi" }] }], turnComplete: true } }));
     }
     if (message.serverContent?.interrupted) silence();
+    if (message.serverContent?.outputTranscription?.text) events.onSaid?.(message.serverContent.outputTranscription.text);
+    if (message.serverContent?.turnComplete || message.serverContent?.interrupted) events.onTurnEnd?.();
     for (const part of message.serverContent?.modelTurn?.parts ?? []) {
       if (part.inlineData?.data) play(part.inlineData.data);
     }
