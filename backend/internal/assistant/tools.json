@@ -219,13 +219,14 @@
       },
       {
         "name": "open_lens_panel",
-        "description": "Open the frame's page with the lens choice on screen. Fill in eye powers only if the customer said them; the customer picks the lens type, checks the powers and uploads the prescription.",
+        "description": "Open the frame's page with the lens panel on screen, and get the panel's first step back. Fill in eye powers only if the customer said them; then the panel starts at the prescription lenses with the powers set. Continue with lens_panel.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
           "properties": {
             "slug": {
-              "type": "STRING"
+              "type": "STRING",
+              "description": "The chosen frame's slug. Leave out when the customer is on that frame's page. Never invent one."
             },
             "right_eye": {
               "type": "NUMBER",
@@ -240,8 +241,53 @@
               "description": "True only after the customer agreed to leave checkout"
             }
           },
+          "required": []
+        }
+      },
+      {
+        "name": "lens_panel",
+        "description": "Read or act on the open lens panel, step by step, like the customer's taps. Every answer shows the panel after the action: step, options with ids, chosen lens, eye powers, the attached prescription file and the next button. Actions: read; choose_type (kind with_power, no_power, custom or code); choose_lens (lens_id from options); set_power (right_eye, left_eye: a power or \"unsure\"); enter_code (code, 10 letters and numbers); show_upload (scrolls to the prescription box); next (presses the main button: Continue, Check code or Add to bag); back.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "action": {
+              "type": "STRING",
+              "enum": [
+                "read",
+                "choose_type",
+                "choose_lens",
+                "set_power",
+                "enter_code",
+                "show_upload",
+                "next",
+                "back"
+              ]
+            },
+            "kind": {
+              "type": "STRING",
+              "enum": [
+                "with_power",
+                "no_power",
+                "custom",
+                "code"
+              ]
+            },
+            "lens_id": {
+              "type": "STRING"
+            },
+            "right_eye": {
+              "type": "NUMBER"
+            },
+            "left_eye": {
+              "type": "NUMBER"
+            },
+            "code": {
+              "type": "STRING"
+            }
+          },
           "required": [
-            "slug"
+            "action"
           ]
         }
       },
