@@ -3,7 +3,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronRight, Eye, KeyRound, MessageSquareText, Monitor, PhoneCall, Upload, X } from "lucide-react";
 import { checkLensQuote, fetchLensPackages, requestCallback, type LensPackage } from "@/lib/api";
-import { LensBridge, type LensControl } from "@/lib/assistant/lensBridge";
+import { PageBridge, type LensControl } from "@/lib/assistant/pageBridge";
 import { useCustomer } from "@/lib/customer";
 import { formatPower, lensFromPackage, lensPrice, lensPriceKnown, maxLensRequest, normalizeLensCode, sphOptions, type CartLens } from "@/lib/lens";
 import { acceptedPrescriptionTypes, keepPrescription, prescriptionProblem } from "@/lib/prescriptionFiles";
@@ -173,7 +173,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
     const problem = next ? prescriptionProblem(next) : "";
     setFileError(problem);
     if (!problem) setFile(next ?? null);
-    if (!problem && next) bridge?.fileAdded(next.name);
+    if (!problem && next) bridge?.notify(`The customer attached a prescription file named "${next.name}" in the lens panel.`);
   }
 
   // addToBag remembers the prescription for checkout under the same line the cart creates, then adds the pair.
@@ -226,7 +226,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
 
   // The shop assistant acts through the same functions as the buttons, so it can never skip a check the customer
   // would meet. Each action returns a problem to say, or null when it worked.
-  const bridge = useContext(LensBridge);
+  const bridge = useContext(PageBridge);
   const uploadRef = useRef<HTMLLabelElement>(null);
   const control: LensControl = {
     read: () => ({
@@ -289,8 +289,8 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
     },
   };
   // Refreshed every render so the assistant always acts on the current step; cleared when the panel closes.
-  useEffect(() => { if (bridge) bridge.control.current = control; });
-  useEffect(() => () => { if (bridge) bridge.control.current = null; }, [bridge]);
+  useEffect(() => { if (bridge) bridge.lens.current = control; });
+  useEffect(() => () => { if (bridge) bridge.lens.current = null; }, [bridge]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60" onClick={close}>

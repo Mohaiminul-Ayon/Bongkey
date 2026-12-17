@@ -6,7 +6,7 @@ import { fetchPaymentOptions, fetchProduct, fetchProducts, searchAssistantFrames
 import { useCart } from "@/lib/cart";
 import type { Product } from "@/lib/products";
 import { useWishlist } from "@/lib/wishlist";
-import type { LensControl } from "./lensBridge";
+import type { CheckoutControl, CheckoutField, LensControl } from "./pageBridge";
 import type { ToolRunner } from "./liveSession";
 import { matchFrame } from "./matchFrame";
 import { useNavigator } from "./useNavigator";
@@ -52,8 +52,21 @@ function readScreen(pathname: string): Result {
   return { status: "ok", page: pathname, product_open: onProduct, frames: frames.slice(0, 16) };
 }
 
+/** onScreenOption is the frame option open on the product page (the colour the customer picked), if any. */
+function onScreenOption() {
+  return document.querySelector<HTMLElement>(".product-page")?.dataset.option;
+}
+
 /** settle waits for the panel to show what an action changed: React applies the click on its next render. */
 const settle = (ms = 80) => new Promise((resolve) => setTimeout(resolve, ms));
+
+type Bridge = { lens: MutableRefObject<LensControl | null>; checkout: MutableRefObject<CheckoutControl | null> };
+
+/** waitForCheckout waits for the checkout form to appear after a page change, so the answer can describe it. */
+async function waitForCheckout(checkout: MutableRefObject<CheckoutControl | null>) {
+  for (let waited = 0; waited < 2000 && !checkout.current; waited += 50) await settle(50);
+  return checkout.current;
+}
 
 /** waitForLens waits up to a few seconds for the lens panel to open and load, for example after a page change. */
 async function waitForLens(lens: MutableRefObject<LensControl | null>, limit: number, pastType = false) {
@@ -68,9 +81,9 @@ async function waitForLens(lens: MutableRefObject<LensControl | null>, limit: nu
 
 /** useShopTools answers the assistant's tool calls with the same cart, wishlist and pages the customer uses.
  * Each tool checks its input; the server checks again for anything it serves. */
-export function useShopTools(lens: MutableRefObject<LensControl | null>): ToolRunner {
+export function useShopTools({ lens, checkout }: Bridge): ToolRunner {
   const pathname = usePathname();
-  const { openPage } = useNavigator();
+  const { openPage, goBack } = useNavigator();
   const cart = useCart();
   const wishlist = useWishlist();
   // Slugs the shop returned in this conversation (search results, the screen, fetched frames).
@@ -102,6 +115,15 @@ export function useShopTools(lens: MutableRefObject<LensControl | null>): ToolRu
     }
   }
 
+  /** bagLines lists the bag as the assistant reads it: numbered lines and the subtotal. */
+  function bagLines(): Result {
+    return {
+      status: "ok",
+      lines: cart.items.map((item, index) => ({ line: index + 1, name: item.product.name, colour: item.product.color, size: item.product.size, lens: !item.lens ? "Frame only" : item.lens.kind === "custom" ? item.lens.description : item.lens.name, lens_price: item.lens?.price, quantity: item.quantity, frame_price: item.product.price })),
+      subtotal: cart.subtotal,
+    };
+  }
+
   return async (name, args) => {
     switch (name) {
       case "open_page": {
@@ -130,7 +152,10 @@ export function useShopTools(lens: MutableRefObject<LensControl | null>): ToolRu
           page: "shop", type: args.type as string | undefined,
           gender: args.gender === "men" || args.gender === "women" ? args.gender : undefined,
           shape: args.shape as string | undefined, min_price: args.min_price as number | undefined, max_price: args.max_price as number | undefined,
+          confirmed: args.confirmed === true,
         });
+        // In checkout, ask first: the search would take the customer away from their half-filled form.
+        if (shown.status === "need_choice") return { ...shown };
         const result = await searchAssistantFrames(args);
         remember(result);
         return { status: "ok", result, shop_page: shown.status === "ok" ? "opened with these filters" : shown.status };
@@ -154,7 +179,8 @@ export function useShopTools(lens: MutableRefObject<LensControl | null>): ToolRu
         return screen;
       }
       case "add_to_bag": {
-        const found = await loadOption(args.slug);
+        // "Add this one" on a frame page needs no slug: the colour on screen is the one the customer chose.
+        const found = await loadOption(args.slug || onScreenOption());
         if (found.error) return found.error;
         const { frame, chosen } = found;
         if (!inStock(chosen)) {
@@ -171,13 +197,12 @@ export function useShopTools(lens: MutableRefObject<LensControl | null>): ToolRu
         return { status: "ok", added: { name: chosen.name, colour: chosen.color, size: chosen.size, price: chosen.price, lens: "Frame only" } };
       }
       case "get_bag":
-        return {
-          status: "ok",
-          lines: cart.items.map((item, index) => ({ line: index + 1, name: item.product.name, colour: item.product.color, size: item.product.size, lens: !item.lens ? "Frame only" : item.lens.kind === "custom" ? item.lens.description : item.lens.name, lens_price: item.lens?.price, quantity: item.quantity, frame_price: item.product.price })),
-          subtotal: cart.subtotal,
-        };
+        return bagLines();
       case "change_bag": {
-        const line = Number(args.line);
+        // With one line in the bag the line number is not needed, which saves a get_bag round trip; with more, the
+        // answer lists the lines so the next call can pick one.
+        if (args.line === undefined && cart.items.length !== 1) return cart.items.length ? { ...bagLines(), status: "need_choice", message: "Which line? Ask the customer if it is not clear." } : fail("The bag is empty.");
+        const line = args.line === undefined ? 1 : Number(args.line);
         const quantity = Number(args.quantity);
         const item = cart.items[line - 1];
         if (!Number.isInteger(line) || !item) return fail(`There is no line ${args.line}. Use get_bag to read the line numbers.`);
@@ -189,11 +214,48 @@ export function useShopTools(lens: MutableRefObject<LensControl | null>): ToolRu
         cart.openBag();
         return { status: "ok", removed: quantity === 0 };
       }
-      case "add_to_wishlist": {
-        const found = await loadOption(args.slug);
+      case "wishlist": {
+        if (args.action === "read") {
+          // Show while telling: the wishlist page opens with the answer, except in checkout (the form stays).
+          if (pathname !== "/checkout") void openPage({ page: "wishlist" });
+          // The wishlist keeps frame slugs, like the heart on a frame card; names come from the shop list.
+          const bySlug = new Map((await fetchProducts()).map((item) => [item.slug, item]));
+          const saved = wishlist.slugs.map((slug) => bySlug.get(slug)).filter((item): item is Product => item !== undefined);
+          remember(saved.map((item) => ({ slug: item.slug })));
+          return { status: "ok", frames: saved.slice(0, 10).map((item) => ({ name: item.name, slug: item.slug, price: item.price, in_stock: inStock(item) })), count: saved.length };
+        }
+        // Remove by what the customer called it: a slug or a name, matched against the saved frames only.
+        if (args.action === "remove" && typeof args.slug === "string" && !wishlist.has(args.slug)) {
+          const saved = (await fetchProducts()).filter((item) => wishlist.has(item.slug));
+          const { best } = matchFrame(args.slug.replace(/-/g, " "), saved);
+          if (!best) return fail("That frame is not in the wishlist. Use wishlist read for the saved frames.");
+          wishlist.remove(best.slug);
+          return { status: "ok", removed: best.name };
+        }
+        const found = await loadOption(args.slug || onScreenOption());
         if (found.error) return found.error;
-        if (!wishlist.has(found.chosen.slug)) wishlist.toggle(found.chosen.slug);
-        return { status: "ok", saved: found.chosen.name };
+        // The frame's own slug, not a colour option's: the wishlist page lists frames, and would call an option "gone".
+        // A colour option's page is the option itself, so its frame is found by the parent id.
+        const parent = found.frame.parentProductId;
+        const frame = parent ? (await fetchProducts()).find((item) => item.id === parent) ?? found.frame : found.frame;
+        const slug = frame.slug;
+        if (args.action === "remove") {
+          if (!wishlist.has(slug)) return fail(`${frame.name} is not in the wishlist.`);
+          wishlist.remove(slug);
+          return { status: "ok", removed: frame.name };
+        }
+        if (args.action !== "add") return fail("Action must be add, remove or read.");
+        if (!wishlist.has(slug)) wishlist.toggle(slug);
+        return { status: "ok", saved: frame.name };
+      }
+      case "go_back": {
+        // On the lens panel, Back closes the panel (it owns one history step), the same as the phone's Back button.
+        if (lens.current) {
+          window.history.back();
+          await settle(150);
+          return { status: "ok", now_on: window.location.pathname, note: "The lens panel closed; the frame page is on screen." };
+        }
+        return { ...(await goBack(args.confirmed === true)) };
       }
       case "open_lens_panel": {
         // Lenses go on a frame: the one named, else the frame page the customer is on.
@@ -236,9 +298,28 @@ export function useShopTools(lens: MutableRefObject<LensControl | null>): ToolRu
         if (action === "enter_code" && after?.problem) return { status: "error", message: after.problem, panel: after };
         return { status: "ok", panel: after ?? "The lens panel closed (the frame and lens went in the bag)." };
       }
-      case "go_to_checkout":
+      case "go_to_checkout": {
         if (!cart.items.length) return fail("The bag is empty. Help the customer choose a frame first.");
-        return { ...(await openPage({ page: "checkout" })) };
+        const opened = await openPage({ page: "checkout" });
+        if (opened.status !== "ok") return { ...opened };
+        const form = await waitForCheckout(checkout);
+        return { ...opened, checkout: form?.read() ?? "The checkout is still loading; use checkout read in a moment." };
+      }
+      case "checkout": {
+        const form = checkout.current;
+        if (!form) return fail("The checkout is not open. Use go_to_checkout first.");
+        const action = String(args.action ?? "read");
+        const problem =
+          action === "read" ? null
+          : action === "set_district" ? form.setDistrict(String(args.district ?? ""))
+          : action === "choose_payment" ? form.choosePayment(args.method === "bkash" ? "bkash" : "cash_on_delivery")
+          : action === "apply_coupon" ? await form.applyCoupon(String(args.code ?? ""))
+          : action === "show_field" ? form.showField(args.field as CheckoutField)
+          : `Unknown action ${action}.`;
+        await settle();
+        const after = checkout.current?.read();
+        return problem ? { status: "error", message: problem, checkout: after } : { status: "ok", checkout: after };
+      }
       case "get_shop_info":
         if (args.topic === "delivery") {
           const settings = cart.deliverySettings;

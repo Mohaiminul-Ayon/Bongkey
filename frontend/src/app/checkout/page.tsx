@@ -1,11 +1,12 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import { CheckoutSteps } from "@/components/CheckoutSteps";
 import { ProductVisual } from "@/components/ProductVisual";
+import { PageBridge, type CheckoutControl } from "@/lib/assistant/pageBridge";
 import { checkCoupon, createOrder, fetchLensPackages, fetchPaymentOptions, fetchProduct, fetchProducts, type LensPackage, type OrderPayload } from "@/lib/api";
 import { useCart, type CartItem } from "@/lib/cart";
 import { useCustomer } from "@/lib/customer";
@@ -168,6 +169,7 @@ export default function CheckoutPage() {
     if (problem || !item.lens) return;
     keepPrescription(item.product.slug, item.lens, file);
     setPrescriptionChanges((count) => count + 1);
+    if (file) bridge?.notify(`The customer attached a prescription file named "${file.name}" for ${item.product.name} at checkout.`);
   }
 
   /** showError shows a submit failure and scrolls it into view. */
@@ -260,6 +262,68 @@ export default function CheckoutPage() {
   }
 
   const needsFiles = items.some((item) => needsPrescription(item.lens));
+
+  // The shop assistant reads the form and makes the choices a voice can make safely (district, payment, coupon), through
+  // the same state as the customer's taps. It reports personal fields only as filled or not, and never submits.
+  const bridge = useContext(PageBridge);
+  const formRef = useRef<HTMLFormElement>(null);
+  const field = (name: string) => (formRef.current?.elements.namedItem(name) as HTMLInputElement | null)?.value.trim() ?? "";
+  const control: CheckoutControl = {
+    read: () => {
+      const phone = field("phone");
+      const filesMissing = items.filter((item) => needsPrescription(item.lens) && !fileFor(item)).map((item) => item.product.name);
+      const filled = { name: field("name").length > 0, phone: phone.length > 0, phone_valid: validBangladeshMobile(phone), email: email.trim().length > 0, address: field("address").length > 0 };
+      const missing = [
+        ...(filled.name ? [] : ["name"]), ...(filled.phone_valid ? [] : [filled.phone ? "a valid phone number" : "phone"]),
+        ...(filled.address ? [] : ["address"]), ...(district ? [] : ["district"]),
+        ...filesMissing.map((name) => `prescription for ${name}`),
+        ...(priceCheck === "ready" ? [] : ["current prices (still checking)"]),
+      ];
+      return {
+        filled, district: district || undefined, subtotal, discount, delivery_fee: deliveryFee ?? undefined, total: total ?? undefined,
+        coupon: coupon?.code, coupon_note: couponNote || undefined,
+        payment: { method: hasLens || !bkashOn ? (hasLens ? "bkash" : "cash_on_delivery") : payWith, bkash_available: bkashOn, lens_order: hasLens, pay_first: hasLens ? total ?? undefined : codDueNow || undefined },
+        prescriptions_missing: filesMissing, prices: priceCheck, missing, error: error || undefined,
+      };
+    },
+    setDistrict: (name) => {
+      const wanted = name.toLowerCase().replace(/[^a-z]/g, "");
+      const districts = deliverySettings?.districts ?? [];
+      const found = districts.find((item) => item.toLowerCase().replace(/[^a-z]/g, "") === wanted);
+      if (!found) {
+        const near = districts.filter((item) => item.toLowerCase().startsWith(wanted.slice(0, 3)));
+        return `No district named ${name}.${near.length ? ` Similar: ${near.slice(0, 5).join(", ")}.` : ""} Ask the customer again.`;
+      }
+      setDistrict(found);
+      return null;
+    },
+    choosePayment: (method) => {
+      if (hasLens) return "Orders with lenses are paid in full by bKash before we make them; there is no choice to make.";
+      if (method === "bkash" && !bkashOn) return "bKash is off right now; cash on delivery is the way to pay.";
+      setPayWith(method);
+      return null;
+    },
+    applyCoupon: async (code) => (code.trim() ? ((await applyCoupon(code.trim())) ? null : "The coupon was not accepted; the reason is on the page.") : "Say the coupon code."),
+    showField: (target) => {
+      const form = formRef.current;
+      const visible = (element: Element | null | undefined) => (element instanceof HTMLElement && element.offsetParent !== null ? element : null);
+      const element =
+        target === "district" ? form?.elements.namedItem("city")
+        : target === "prescription" ? form?.querySelector("#checkout-prescriptions")
+        : target === "coupon" ? form?.querySelector("#coupon-code") ?? form?.querySelector("#checkout-payment")
+        : target === "payment" ? form?.querySelector("#checkout-payment")
+        : target === "order_button" ? [...document.querySelectorAll('button[type="submit"]')].map(visible).find(Boolean)
+        : form?.elements.namedItem(target);
+      if (!(element instanceof HTMLElement)) return `There is no ${target} on this checkout.`;
+      element.scrollIntoView({ behavior: "smooth", block: "center" });
+      // Focus only text boxes, so the phone keyboard opens where the customer types; never press Place order.
+      if (element.matches("input, textarea, select")) element.focus({ preventScroll: true });
+      return null;
+    },
+  };
+  // Refreshed every render so the assistant always reads the current form; cleared when checkout closes.
+  useEffect(() => { if (bridge) bridge.checkout.current = control; });
+  useEffect(() => () => { if (bridge) bridge.checkout.current = null; }, [bridge]);
   const totalLabel = total === null ? "Select district" : formatPrice(total);
   const fieldClass = "rounded-md border border-neutral-300 px-4 py-3 font-normal outline-none focus:border-[#173c34]";
 
@@ -286,7 +350,7 @@ export default function CheckoutPage() {
       </details>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <form id="checkout-form" className="grid content-start gap-8" onSubmit={submitOrder}>
+        <form ref={formRef} id="checkout-form" className="grid content-start gap-8" onSubmit={submitOrder}>
           {error ? <p ref={errorRef} role="alert" className="rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
           {placedOrderNumber ? <p role="status" className="rounded-md bg-amber-50 p-3 text-sm font-bold text-[#7b531c]">Order {placedOrderNumber} was placed, but this browser could not save access. <a className="underline" href="/track">Track it with your order number and phone</a>.</p> : null}
           {/* Hidden from people, screen readers and autofill; bots that fill every field reveal themselves. */}
@@ -313,7 +377,7 @@ export default function CheckoutPage() {
           </CheckoutSection>
 
           {needsFiles ? (
-            <CheckoutSection number={3} title="Prescriptions">
+            <CheckoutSection id="checkout-prescriptions" number={3} title="Prescriptions">
               <p className="-mt-1 text-sm text-neutral-600">Upload one file for each item below: a PDF or a clear photo, up to 5 MB.</p>
               {items.filter((item) => needsPrescription(item.lens)).map((item) => (
                 <PrescriptionCard key={item.lineId} item={item} file={fileFor(item)} onChoose={(file) => choosePrescription(item, file)} />
@@ -321,7 +385,7 @@ export default function CheckoutPage() {
             </CheckoutSection>
           ) : null}
 
-          <CheckoutSection number={needsFiles ? 4 : 3} title="Payment">
+          <CheckoutSection id="checkout-payment" number={needsFiles ? 4 : 3} title="Payment">
             <CouponField coupon={coupon} note={couponNote} onApply={applyCoupon} onRemove={() => { setCoupon(null); setCouponNote(""); }} />
             {hasLens ? (
               <div className="grid gap-2 rounded-md border border-[var(--border)] p-4 text-sm leading-6">
@@ -374,9 +438,9 @@ export default function CheckoutPage() {
 }
 
 /** CheckoutSection is one numbered part of the checkout form (contact, delivery, prescriptions, payment). */
-function CheckoutSection({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
+function CheckoutSection({ id, number, title, children }: { id?: string; number: number; title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="grid gap-4">
+    <fieldset id={id} className="grid gap-4">
       <legend className="mb-4 flex items-center gap-3 text-lg font-semibold">
         <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-[var(--foreground)] text-sm text-[var(--inverse)]">{number}</span>{title}
       </legend>

@@ -26,7 +26,9 @@ export default function ProductDetailsPage() {
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
   const [showLenses, setShowLenses] = useState(search.get("lens") === "open");
   // Every new ?lens=open link opens the panel, also when the customer is already on this frame's page.
-  useEffect(() => { if (search.get("lens") === "open") setShowLenses(true); }, [search]);
+  // Keyed on the text, not the object: Back to the same ?lens=open link (closing the panel) must not reopen it.
+  const searchKey = search.toString();
+  useEffect(() => { if (new URLSearchParams(searchKey).get("lens") === "open") setShowLenses(true); }, [searchKey]);
   const { addItem, buyNow, openBag } = useCart();
 
   useEffect(() => {
@@ -65,7 +67,8 @@ export default function ProductDetailsPage() {
   ];
 
   return (
-    <section className="product-page">
+    // data-option names the colour/size on screen, so the shop assistant adds the one the customer is looking at.
+    <section className="product-page" data-option={variant.slug}>
       {showTryOn ? <TryOnModal product={variant} onClose={() => setShowTryOn(false)} /> : null}
       {/* Rendered outside the sticky info column, which is its own layer and would sit under the site header. */}
       {showLenses ? <LensPanel slug={product.slug} productName={product.name} framePrice={variant.price} initialPowers={lensPowers}
