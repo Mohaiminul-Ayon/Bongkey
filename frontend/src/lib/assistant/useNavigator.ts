@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { fetchProduct } from "@/lib/api";
+import { useCart } from "@/lib/cart";
 import { pagePath, type OpenPageRequest } from "./navigator";
 
 export type OpenPageResult = {
@@ -15,6 +16,8 @@ export type OpenPageResult = {
 export function useNavigator() {
   const router = useRouter();
   const pathname = usePathname();
+  // The bag panel covers the page; it closes on every page change so the customer sees what the assistant opened.
+  const { closeBag } = useCart();
   // announcement is read by a later aria-live region so screen-reader users hear the page change.
   const [announcement, setAnnouncement] = useState("");
 
@@ -41,12 +44,41 @@ export function useNavigator() {
         }
       }
 
+      closeBag();
       router.push(target.path);
       setAnnouncement(`Opened ${target.path}`);
       return { status: "ok", now_on: target.path };
     },
-    [pathname, router],
+    [pathname, router, closeBag],
   );
 
-  return { openPage, announcement };
+  /** goBack returns to the previous page of this visit, like the browser's Back button, with the same checkout guard.
+   * It never leaves the shop: that would end the conversation. */
+  const goBack = useCallback(
+    async (confirmed: boolean): Promise<OpenPageResult> => {
+      if (pathname === "/checkout" && !confirmed) {
+        return { status: "need_choice", now_on: pathname, message: "Ask the customer before leaving checkout." };
+      }
+      // The Navigation API lists only this shop's entries, so canGoBack is false when Back would leave the site.
+      // shortcut: browsers without it (older Safari, Firefox) get the home page instead of the previous page.
+      const navigation = (window as unknown as { navigation?: { canGoBack: boolean } }).navigation;
+      if (!navigation?.canGoBack) {
+        if (pathname === "/") return { status: "error", now_on: pathname, message: "This is the first page of the visit; there is no page before it." };
+        closeBag();
+        router.push("/");
+        return { status: "ok", now_on: "/" };
+      }
+      const before = window.location.href;
+      closeBag();
+      router.back();
+      // Back is asynchronous; wait briefly so the answer names the page the customer now sees.
+      for (let waited = 0; waited < 1500 && window.location.href === before; waited += 25) await new Promise((resolve) => setTimeout(resolve, 25));
+      const now = window.location.pathname + window.location.search;
+      setAnnouncement(`Opened ${now}`);
+      return { status: "ok", now_on: now };
+    },
+    [pathname, router, closeBag],
+  );
+
+  return { openPage, goBack, announcement };
 }
