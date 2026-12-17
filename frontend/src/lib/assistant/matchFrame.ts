@@ -31,18 +31,25 @@ function close(heard: string, word: string) {
   return distance(heard, word) <= Math.max(heard.length, word.length) / 2;
 }
 
-/** scoreFrame counts heard words found in the name (2 points) or the colour (1 point). */
-function scoreFrame(heard: string[], frame: NamedFrame) {
+/** scoreFrame counts heard words found in the name (2 points) or the colour (1 point). A word many names share says
+ * less about which frame is meant, so each point is divided by how many frames have that word: in "student metal",
+ * "student" (one frame) beats "metal" (four frames). */
+function scoreFrame(heard: string[], frame: NamedFrame, frames: NamedFrame[]) {
   const name = words(frame.name);
   const color = words(frame.color ?? "");
-  return heard.reduce((score, word) => score + (name.some((part) => close(word, part)) ? 2 : color.some((part) => close(word, part)) ? 1 : 0), 0);
+  return heard.reduce((score, word) => {
+    const points = name.some((part) => close(word, part)) ? 2 : color.some((part) => close(word, part)) ? 1 : 0;
+    if (!points) return score;
+    const sharing = frames.filter((other) => words(`${other.name} ${other.color ?? ""}`).some((part) => close(word, part))).length;
+    return score + points / Math.max(1, sharing);
+  }, 0);
 }
 
 /** matchFrame returns the best frame for what the customer said, or the tied candidates when it cannot choose. */
 export function matchFrame(said: string, frames: NamedFrame[]): { best?: NamedFrame; candidates: NamedFrame[] } {
   const heard = words(said);
   if (!heard.length) return { candidates: [] };
-  const scored = frames.map((frame) => ({ frame, score: scoreFrame(heard, frame) })).filter((item) => item.score > 0);
+  const scored = frames.map((frame) => ({ frame, score: scoreFrame(heard, frame, frames) })).filter((item) => item.score > 0);
   scored.sort((a, b) => b.score - a.score);
   if (!scored.length) return { candidates: [] };
   const top = scored.filter((item) => item.score === scored[0].score).map((item) => item.frame);

@@ -46,10 +46,66 @@ function readScreen(pathname: string): Result {
     seen.add(slug);
     const box = link.getBoundingClientRect();
     const visible = box.bottom > 0 && box.top < window.innerHeight && box.width > 0;
-    frames.push({ position: frames.length + 1, name: link.textContent?.trim().slice(0, 80) ?? slug, slug, visible });
+    const name = link.querySelector(".product-card-name")?.textContent?.trim() || slug;
+    frames.push({ position: frames.length + 1, name, slug, visible });
   }
   const onProduct = pathname.startsWith("/products/") ? pathname.split("/")[2] : undefined;
   return { status: "ok", page: pathname, product_open: onProduct, frames: frames.slice(0, 16) };
+}
+
+/** scroller is what the customer would scroll now: an open panel's list, else the page. */
+function scroller(): HTMLElement | null {
+  const dialog = [...document.querySelectorAll<HTMLElement>("[role=dialog]")].pop();
+  if (!dialog) return null;
+  return [dialog, ...dialog.querySelectorAll<HTMLElement>("*")].find((element) => element.scrollHeight > element.clientHeight + 4 && getComputedStyle(element).overflowY !== "visible") ?? null;
+}
+
+/** scrollPage moves the page (or the open panel) like the customer's thumb and says what is in view afterwards. */
+async function scrollPage(direction: string, pathname: string): Promise<Result> {
+  const box = scroller();
+  const height = box ? box.clientHeight : window.innerHeight;
+  const top = box ? box.scrollTop : window.scrollY;
+  const max = (box ? box.scrollHeight : document.documentElement.scrollHeight) - height;
+  const to = direction === "top" ? 0 : direction === "bottom" ? max : direction === "up" ? top - height * 0.8 : direction === "down" ? top + height * 0.8 : NaN;
+  if (Number.isNaN(to)) return fail("Direction must be up, down, top or bottom.");
+  // An instant jump, not a smooth scroll: smooth scrolling can start late on heavy pages (the footer's film), and the
+  // answer must say what is really in view.
+  (box ?? window).scrollTo({ top: Math.max(0, Math.min(max, to)), behavior: "instant" });
+  const position = () => (box ? box.scrollTop : window.scrollY);
+  await settle(50);
+  const now = position();
+  const frames = (readScreen(pathname).frames as { name: string; slug: string; visible: boolean }[]).filter((frame) => frame.visible);
+  return {
+    status: "ok",
+    at: now <= 2 ? "top" : now >= max - 2 ? "bottom" : "middle",
+    ...(box ? { scrolled: "the open panel" } : {}),
+    // Numbered like open_page position: 1 = the first frame the customer now sees.
+    frames_in_view: frames.map((frame, index) => ({ position: index + 1, name: frame.name, slug: frame.slug })),
+  };
+}
+
+/** pointTo brings a box, button or heading the customer named into view, focuses a text box so the keyboard opens,
+ * and outlines it for a moment. It never clicks or types: the customer does that. */
+function pointTo(what: string): Result {
+  const want = what.toLowerCase().trim();
+  if (!want) return fail("Say what to point at, like email or order number.");
+  const scope = [...document.querySelectorAll<HTMLElement>("[role=dialog]")].pop() ?? document.querySelector("main") ?? document.body;
+  const items = [...scope.querySelectorAll<HTMLElement>("label, button, a, h1, h2, h3, legend, input, textarea, select")]
+    // Hidden boxes (the checkout's bot trap, hidden inputs) are never pointed at.
+    .filter((element) => !element.closest("[aria-hidden=true]") && (element as HTMLInputElement).type !== "hidden")
+    .filter((element) => element.offsetParent !== null || element.matches("input, textarea, select"))
+    .map((element) => ({ element, text: (element.getAttribute("aria-label") ?? element.getAttribute("placeholder") ?? element.innerText ?? "").trim().replace(/\s+/g, " ") }))
+    .filter((item) => item.text);
+  const found = items.find((item) => item.text.toLowerCase() === want) ?? items.find((item) => item.text.toLowerCase().includes(want));
+  if (!found) return fail(`Nothing called "${what}" on this page. On screen: ${[...new Set(items.map((item) => item.text.slice(0, 40)))].slice(0, 12).join(" | ")}`);
+  const target = found.element instanceof HTMLLabelElement ? found.element.control ?? found.element : found.element;
+  const shown = target.offsetParent !== null ? target : found.element;
+  shown.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (target.matches("input, textarea, select")) target.focus({ preventScroll: true });
+  shown.style.outline = "3px solid #c79a3b";
+  shown.style.outlineOffset = "3px";
+  setTimeout(() => { shown.style.outline = ""; shown.style.outlineOffset = ""; }, 2500);
+  return { status: "ok", pointed: found.text.slice(0, 60), kind: target.matches("input, textarea, select") ? "box to fill in" : target.matches("button, a") ? "button" : "section" };
 }
 
 /** onScreenOption is the frame option open on the product page (the colour the customer picked), if any. */
@@ -79,20 +135,35 @@ async function waitForLens(lens: MutableRefObject<LensControl | null>, limit: nu
   return lens.current;
 }
 
-/** useShopTools answers the assistant's tool calls with the same cart, wishlist and pages the customer uses.
- * Each tool checks its input; the server checks again for anything it serves. */
-export function useShopTools({ lens, checkout }: Bridge): ToolRunner {
+// Each tool checks its input; the server checks again for anything it serves.
+/** squash keeps only letters and digits, because speech transcripts drop spaces ("MetalPro", "BongkeyStudent"). */
+const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** nameKey is the part of a frame name that tells frames apart: its first two words after "Bongkey". */
+const nameKey = (name: string) => squash(name.replace(/^bongkey\s+/i, "").split(/\s+/).slice(0, 2).join(""));
+
+// Tools that change what the customer sees; after one of these in an answer, the screen already matches the words.
+const SCREEN_TOOLS = new Set(["open_page", "search_frames", "find_frame", "open_lens_panel", "go_back", "scroll", "wishlist", "go_to_checkout", "add_to_bag"]);
+
+export type ShopTools = { run: ToolRunner; said: (text: string) => void; turnEnd: () => void };
+
+/** useShopTools answers the assistant's tool calls (run), and keeps the screen in step with her words (said): when an
+ * answer names a frame that is not on screen and no tool changed the screen in that answer, the frame's page opens, so
+ * the customer always sees the frame she is talking about. */
+export function useShopTools({ lens, checkout }: Bridge): ShopTools {
   const pathname = usePathname();
   const { openPage, goBack } = useNavigator();
   const cart = useCart();
   const wishlist = useWishlist();
-  // Slugs the shop returned in this conversation (search results, the screen, fetched frames).
+  // Slugs the shop returned in this conversation (search results, the screen, fetched frames), and their names.
   const known = useRef(new Set<string>());
+  const names = useRef(new Map<string, string>());
 
-  /** remember stores every slug inside a shop answer, frames and their options alike. */
+  /** remember stores every slug inside a shop answer, frames and their options alike, with the name beside it. */
   function remember(value: unknown) {
     if (Array.isArray(value)) value.forEach(remember);
     else if (value && typeof value === "object") {
+      const { slug, name } = value as { slug?: unknown; name?: unknown };
+      if (typeof slug === "string" && typeof name === "string") names.current.set(slug, name);
       for (const [key, inner] of Object.entries(value)) {
         if (key === "slug" && typeof inner === "string") known.current.add(inner);
         else remember(inner);
@@ -124,14 +195,40 @@ export function useShopTools({ lens, checkout }: Bridge): ToolRunner {
     };
   }
 
-  return async (name, args) => {
+  // What the assistant has said in the current answer, and whether the screen already followed it.
+  const turn = useRef({ text: "", followed: false });
+  const catalog = useRef<Product[] | null>(null);
+
+  /** said follows the assistant's words: the first frame she names off screen opens, once per answer. */
+  function said(text: string) {
+    const now = turn.current;
+    now.text += text;
+    if (now.followed) return;
+    if (!catalog.current) {
+      // The catalog loads on the first words; names said before it arrives are still checked on the next words.
+      fetchProducts().then((list) => { catalog.current = list; }).catch(() => undefined);
+      return;
+    }
+    const heard = squash(now.text);
+    const named = catalog.current.filter((frame) => heard.includes(nameKey(frame.name)));
+    if (named.length !== 1) return;
+    const frame = named[0];
+    const shown = (readScreen(pathname).frames as { slug: string; visible: boolean }[]).some((item) => item.visible && item.slug === frame.slug);
+    if (shown || pathname.startsWith(`/products/${frame.slug}`)) return;
+    now.followed = true;
+    void openPage({ page: "product", slug: frame.slug }, { known: true, name: frame.name });
+  }
+
+  const run: ToolRunner = async (name, args) => {
+    if (SCREEN_TOOLS.has(name)) turn.current.followed = true;
     switch (name) {
       case "open_page": {
         // "The second one" opens straight from the screen, in one step, instead of reading the screen first.
         // The position wins over a slug: the model sometimes guesses a slug alongside it, the screen does not guess.
         let slug = args.slug as string | undefined;
         if (args.page === "product" && Number.isInteger(args.position)) {
-          const frames = readScreen(pathname).frames as { slug: string; visible: boolean }[];
+          const frames = readScreen(pathname).frames as { slug: string; name: string; visible: boolean }[];
+          remember(frames);
           const inView = frames.filter((frame) => frame.visible);
           slug = (inView.length ? inView : frames)[Number(args.position) - 1]?.slug;
           if (!slug) return fail(`There is no frame number ${args.position} on the screen.`);
@@ -142,7 +239,7 @@ export function useShopTools({ lens, checkout }: Bridge): ToolRunner {
           type: args.type as string | undefined, gender: args.gender as string | undefined, shape: args.shape as string | undefined,
           min_price: args.min_price as number | undefined, max_price: args.max_price as number | undefined,
           sort: args.sort as string | undefined, confirmed: args.confirmed === true,
-        }, { known: typeof slug === "string" && known.current.has(slug) })) };
+        }, { known: typeof slug === "string" && known.current.has(slug), name: slug ? names.current.get(slug) : undefined })) };
       }
       case "search_frames": {
         // Show while telling: the shop page opens with the same filters at the moment of the search, instead of
@@ -166,13 +263,17 @@ export function useShopTools({ lens, checkout }: Bridge): ToolRunner {
         const { best, candidates } = matchFrame(said, await fetchProducts());
         if (!best) return candidates.length ? { status: "need_choice", candidates: candidates.map((item) => ({ name: item.name, slug: item.slug })) } : { status: "not_found" };
         known.current.add(best.slug);
-        const opened = await openPage({ page: "product", slug: best.slug }, { known: true });
-        return { ...opened, name: best.name, slug: best.slug };
+        const opened = await openPage({ page: "product", slug: best.slug }, { known: true, name: best.name });
+        return { ...opened, slug: best.slug };
       }
       case "get_frame_details": {
         const found = await loadOption(args.slug);
         return found.error ?? { status: "ok", frame: summary(found.frame) };
       }
+      case "scroll":
+        return scrollPage(String(args.direction ?? ""), pathname);
+      case "point_to":
+        return pointTo(typeof args.what === "string" ? args.what.slice(0, 60) : "");
       case "get_screen": {
         const screen = readScreen(pathname);
         remember(screen.frames);
@@ -264,13 +365,13 @@ export function useShopTools({ lens, checkout }: Bridge): ToolRunner {
         const found = await loadOption(args.slug || onFrame);
         if (found.error) return found.error;
         const request = { page: "product", slug: found.chosen.slug, lens: true, right_eye: args.right_eye as number | undefined, left_eye: args.left_eye as number | undefined, confirmed: args.confirmed === true };
-        const opened = await openPage(request, { known: true });
+        const opened = await openPage(request, { known: true, name: found.chosen.name });
         if (opened.status !== "ok") return { ...opened };
         // A panel that was just closed is still giving its browser history step back; that can undo this link once.
         const withPowers = request.right_eye !== undefined || request.left_eye !== undefined;
         let panel = await waitForLens(lens, 1500, withPowers);
         if (!panel) {
-          await openPage(request, { known: true });
+          await openPage(request, { known: true, name: found.chosen.name });
           panel = await waitForLens(lens, 3000, withPowers);
         }
         return { ...opened, panel: panel?.read() ?? "The lens panel is still loading; use lens_panel read in a moment." };
@@ -336,4 +437,6 @@ export function useShopTools({ lens, checkout }: Bridge): ToolRunner {
         return fail(`Unknown tool ${name}.`);
     }
   };
+
+  return { run, said, turnEnd: () => { turn.current = { text: "", followed: false }; } };
 }

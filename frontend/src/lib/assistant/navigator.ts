@@ -24,6 +24,9 @@ const fixedPages: Record<string, string> = {
   // Same page names as the server's open_page tool declaration.
   track_order: "/track",
   return_policy: "/return-policy",
+  return_request: "/return-request",
+  // Sign in, create an account, or (signed in) the profile with past orders.
+  account: "/account",
   checkout: "/checkout",
 };
 
