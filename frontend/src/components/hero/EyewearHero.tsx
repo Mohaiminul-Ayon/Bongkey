@@ -7,6 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { RotatingWords } from "@/components/RotatingWords";
 import { AssistantPill } from "@/components/assistant/AssistantPill";
+import { useAssistant } from "@/components/assistant/AssistantProvider";
 import { FaceIllustration } from "./FaceIllustration";
 import { FRAMES, FRAME_STYLES, type FrameStyle } from "./frameGeometry";
 import styles from "./EyewearHero.module.css";
@@ -33,7 +34,7 @@ export function EyewearHero() {
   const motion = useRef<Motion | null>(null);
   const [frame, setFrame] = useState<FrameStyle>("round");
   const [finish, setFinish] = useState<Finish>("black");
-  const [chatOpen, setChatOpen] = useState(false);
+  const { mood } = useAssistant();
   // The shape on screen, read when the animations are set up again after a media-query change.
   const frameRef = useRef<FrameStyle>("round");
 
@@ -283,8 +284,8 @@ export function EyewearHero() {
         <div className={styles.wordWrap} data-word aria-hidden="true">
           <span key={frame} className={styles.word}>{STYLE_LABELS[frame]}</span>
         </div>
-        <FaceIllustration frame={frame} finish={finish} label={`Line drawing of a face wearing ${finishLabel.toLowerCase()} ${STYLE_LABELS[frame].toLowerCase()} glasses`} mood={chatOpen ? "listening" : "idle"} />
-        <AssistantPill inline onOpenChange={setChatOpen} />
+        <FaceIllustration frame={frame} finish={finish} label={`Line drawing of a face wearing ${finishLabel.toLowerCase()} ${STYLE_LABELS[frame].toLowerCase()} glasses`} mood={mood} />
+        <AssistantPill inline />
         <p className={styles.caption} data-caption aria-hidden="true">N° 0{index + 1} — {STYLE_LABELS[frame]} · {finishLabel}</p>
         <p className={styles.outro} data-outro aria-hidden="true">Find the frame that&rsquo;s <em>yours.</em></p>
       </div>
