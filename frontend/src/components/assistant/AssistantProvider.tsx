@@ -1,9 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { fetchProduct, searchAssistantFrames, startAssistantSession } from "@/lib/api";
-import { startLiveSession, type ToolRunner } from "@/lib/assistant/liveSession";
-import { useNavigator } from "@/lib/assistant/useNavigator";
+import { startAssistantSession } from "@/lib/api";
+import { startLiveSession } from "@/lib/assistant/liveSession";
+import { useShopTools } from "@/lib/assistant/useShopTools";
 
 export type AssistantMode = "closed" | "voice" | "chat";
 export type AssistantMood = "idle" | "listening" | "talking";
@@ -24,7 +24,6 @@ type AssistantState = {
 const GREETING: ChatLine = { from: "assistant", text: "Hi! I'm the Bongkey assistant. Ask me about frames, lenses or your order." };
 // shortcut: canned typed reply; typed chat joins the live session in a later step.
 const NOT_CONNECTED = "Thanks! I can't answer typed messages yet. Tap the voice button to talk, or message us on WhatsApp.";
-const NOT_READY = { status: "error", message: "This is not ready yet. Help with finding and opening frames, and offer WhatsApp for the rest." };
 
 const AssistantContext = createContext<AssistantState | null>(null);
 
@@ -37,7 +36,6 @@ export function useAssistant() {
 
 /** AssistantProvider owns the voice conversation for the whole site, so it keeps talking while pages change. */
 export function AssistantProvider({ children }: { children: ReactNode }) {
-  const { openPage } = useNavigator();
   const [mode, setMode] = useState<AssistantMode>("closed");
   const [speaking, setSpeaking] = useState(false);
   const [status, setStatus] = useState("");
@@ -47,20 +45,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const stopLive = useRef<(() => void) | null>(null);
   const modeRef = useRef<AssistantMode>("closed");
 
-  /** runTool answers Gemini's tool calls. It is read through a ref so a long conversation always uses the current page. */
-  const runTool: ToolRunner = async (name, args) => {
-    if (name === "open_page") return { ...(await openPage({ page: String(args.page ?? ""), slug: args.slug as string | undefined })) };
-    if (name === "search_frames") return { status: "ok", result: await searchAssistantFrames(args) };
-    if (name === "get_frame_details") {
-      try {
-        return { status: "ok", frame: await fetchProduct(String(args.slug ?? "")) };
-      } catch (error) {
-        if ((error as { status?: number }).status === 404) return { status: "not_found" };
-        throw error;
-      }
-    }
-    return NOT_READY;
-  };
+  // Read through a ref, so a long conversation always acts on the current page, bag and wishlist.
+  const runTool = useShopTools();
   const toolRef = useRef(runTool);
   toolRef.current = runTool;
 

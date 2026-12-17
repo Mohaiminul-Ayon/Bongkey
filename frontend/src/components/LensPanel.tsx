@@ -40,12 +40,14 @@ type LensPanelProps = {
   onAdd: (lens: CartLens) => void;
   /** onClose hides the panel without adding anything */
   onClose: () => void;
+  /** initialPowers are powers the shop assistant heard, as hundredths text; they fill the power step for the customer to check. */
+  initialPowers?: { right?: string; left?: string };
 };
 
 /** LensPanel walks the shopper through lens type, lens package, eye power with the prescription file and a review,
  * one step at a time, over the product page. A custom lens starts as a call-back request; after the call, staff send a
  * lens code whose agreed lens and price go in the bag. */
-export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: LensPanelProps) {
+export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initialPowers }: LensPanelProps) {
   const [packages, setPackages] = useState<LensPackage[] | null>(null);
   const [steps, setSteps] = useState<Step[]>(["type"]);
   const [power, setPower] = useState<Power>("no_power");
@@ -118,8 +120,10 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose }: Len
   function pick(pkg: LensPackage, kind: Power) {
     setQuote(null);
     setSelected(pkg);
-    setSphRight("");
-    setSphLeft("");
+    // Only listed powers are prefilled, so a bad link can never select a value the list does not offer.
+    const known = (value?: string) => (value !== undefined && sphOptions.includes(Number(value)) ? value : "");
+    setSphRight(kind === "with_power" ? known(initialPowers?.right) : "");
+    setSphLeft(kind === "with_power" ? known(initialPowers?.left) : "");
     setFile(null);
     go(kind === "with_power" ? "power" : "review");
   }
