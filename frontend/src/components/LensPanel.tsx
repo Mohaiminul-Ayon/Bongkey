@@ -128,6 +128,17 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
     go(kind === "with_power" ? "power" : "review");
   }
 
+  // Powers the assistant heard mean a prescription lens: skip the type question once the lenses have loaded.
+  const startedWithPowers = useRef(false);
+  useEffect(() => {
+    if (startedWithPowers.current || !packages?.length || step !== "type") return;
+    if (!sphOptions.includes(Number(initialPowers?.right)) && !sphOptions.includes(Number(initialPowers?.left))) return;
+    startedWithPowers.current = true;
+    chooseType("with_power");
+    // chooseType is recreated every render; the ref makes this run once per panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packages, step, initialPowers]);
+
   // chooseType starts the call-back request or opens the lens list (skipped when only one lens fits).
   function chooseType(kind: TypeKind) {
     if (kind === "custom") return go("custom");
