@@ -62,9 +62,16 @@ type liveSetup struct {
 	SystemInstruction content         `json:"systemInstruction"`
 	Tools             json.RawMessage `json:"tools"`
 	// Empty objects switch transcripts on, so the shop can show what was heard and said.
-	InputAudioTranscription  struct{} `json:"inputAudioTranscription"`
-	OutputAudioTranscription struct{} `json:"outputAudioTranscription"`
+	InputAudioTranscription  struct{}       `json:"inputAudioTranscription"`
+	OutputAudioTranscription struct{}       `json:"outputAudioTranscription"`
+	RealtimeInputConfig      map[string]any `json:"realtimeInputConfig"`
 }
+
+// quickTurns makes Gemini answer sooner after the customer stops talking. 600 ms of silence still lets a customer
+// pause briefly mid-sentence; lower values cut people off, higher ones make every answer feel slow.
+var quickTurns = map[string]any{"automaticActivityDetection": map[string]any{
+	"endOfSpeechSensitivity": "END_SENSITIVITY_HIGH", "silenceDurationMs": 600,
+}}
 
 type content struct {
 	Parts []part `json:"parts"`
@@ -89,10 +96,11 @@ func (g GeminiTokens) Issue(ctx context.Context) (Session, error) {
 		ExpireTime:           now.Add(tokenLifetime),
 		NewSessionExpireTime: now.Add(tokenStartWindow),
 		Setup: liveSetup{
-			Model:             liveModel,
-			GenerationConfig:  map[string]any{"responseModalities": []string{"AUDIO"}},
-			SystemInstruction: content{Parts: []part{{Text: instructions}}},
-			Tools:             toolDeclarations,
+			Model:               liveModel,
+			GenerationConfig:    map[string]any{"responseModalities": []string{"AUDIO"}},
+			SystemInstruction:   content{Parts: []part{{Text: instructions}}},
+			Tools:               toolDeclarations,
+			RealtimeInputConfig: quickTurns,
 		},
 	})
 	if err != nil {
