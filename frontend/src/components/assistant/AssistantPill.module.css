@@ -2,6 +2,10 @@
 .dock { position: fixed; right: 20px; bottom: 20px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .dock[data-checkout] { right: auto; left: 20px; align-items: flex-start; }
 
+/* Under the hero face: in the page flow, with the panel opening upward over the drawing. */
+.inline { position: relative; display: flex; justify-content: center; margin-top: 14px; }
+.inline .panel { position: absolute; bottom: calc(100% + 10px); left: 50%; translate: -50% 0; z-index: 5; text-align: left; }
+
 .pill { display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); font-size: 14px; font-weight: 500; box-shadow: 0 6px 24px rgb(0 0 0 / .18); cursor: pointer; }
 .pill:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
 
