@@ -3,7 +3,7 @@
     "functionDeclarations": [
       {
         "name": "search_frames",
-        "description": "Find in-stock frames and sunglasses AND open the shop page with the same filters at once, so the customer sees them while you talk. Returns at most 10 frames with description, material, sizes and the colour options that fit; if the asked colour has none, returns the colours in stock instead. Leave out any filter the customer has not given.",
+        "description": "Find in-stock frames and sunglasses AND open the shop page with the same filters at once, so the customer sees them while you talk. Returns at most 10 frames with description, material, sizes and the colour options that fit; if the asked colour has none, returns the colours in stock instead. Leave out any filter the customer has not given. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
@@ -48,6 +48,9 @@
             "max_price": {
               "type": "INTEGER",
               "description": "Highest frame price in taka"
+            },
+            "confirmed": {
+              "type": "BOOLEAN"
             }
           }
         }
@@ -174,6 +177,19 @@
         }
       },
       {
+        "name": "go_back",
+        "description": "Go back to the previous page, like the Back button. On the lens panel it closes the panel. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "confirmed": {
+              "type": "BOOLEAN"
+            }
+          }
+        }
+      },
+      {
         "name": "add_to_bag",
         "description": "Put one frame option in the bag without lenses, after the customer has chosen it. Ask which colour or size first when there are several. Opens the bag so the customer sees it. Answers sold_out with the options still in stock.",
         "behavior": "BLOCKING",
@@ -182,12 +198,10 @@
           "properties": {
             "slug": {
               "type": "STRING",
-              "description": "The chosen option's slug"
+              "description": "The chosen option's slug. Leave out on a frame's page: the colour on screen is added."
             }
           },
-          "required": [
-            "slug"
-          ]
+          "required": []
         }
       },
       {
@@ -197,7 +211,7 @@
       },
       {
         "name": "change_bag",
-        "description": "Change the quantity of one bag line, or remove it with quantity 0. Use the line number from get_bag; ask when two lines look alike.",
+        "description": "Change the quantity of one bag line, or remove it with quantity 0. Call it at once: leave out line unless you know it. If the bag has several lines it answers need_choice with the lines; then call again with the line, asking the customer only if it is unclear.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
@@ -212,7 +226,6 @@
             }
           },
           "required": [
-            "line",
             "quantity"
           ]
         }
@@ -313,25 +326,85 @@
         }
       },
       {
-        "name": "add_to_wishlist",
-        "description": "Save a frame the customer likes but is not buying yet.",
+        "name": "wishlist",
+        "description": "The customer's wishlist. add saves a frame they like but are not buying yet; remove takes one out; read opens the wishlist page and lists the saved frames with prices. To buy a saved frame, use add_to_bag with its slug.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
           "properties": {
+            "action": {
+              "type": "STRING",
+              "enum": [
+                "add",
+                "remove",
+                "read"
+              ]
+            },
             "slug": {
-              "type": "STRING"
+              "type": "STRING",
+              "description": "For add: the frame's slug, or leave out on a frame's page. For remove: the slug from wishlist read, or the frame's name as the customer said it."
             }
           },
           "required": [
-            "slug"
+            "action"
           ]
         }
       },
       {
         "name": "go_to_checkout",
-        "description": "Open checkout when the customer is ready. The customer fills in the form and places the order.",
+        "description": "Open checkout when the customer is ready, and get the checkout form's state back. Continue with the checkout tool. The customer fills in the form and places the order.",
         "behavior": "BLOCKING"
+      },
+      {
+        "name": "checkout",
+        "description": "Read or help with the open checkout. Every answer shows the form: which details are filled (yes or no only), district, delivery charge, total, coupon, payment, missing prescriptions and what is still missing before Place order. Actions: read; set_district (district, official spelling); choose_payment (method); apply_coupon (code the customer said); show_field (scrolls to and focuses a field so the customer can type or tap). You can never type the customer's details or place the order.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "action": {
+              "type": "STRING",
+              "enum": [
+                "read",
+                "set_district",
+                "choose_payment",
+                "apply_coupon",
+                "show_field"
+              ]
+            },
+            "district": {
+              "type": "STRING"
+            },
+            "method": {
+              "type": "STRING",
+              "enum": [
+                "cash_on_delivery",
+                "bkash"
+              ]
+            },
+            "code": {
+              "type": "STRING"
+            },
+            "field": {
+              "type": "STRING",
+              "enum": [
+                "name",
+                "phone",
+                "email",
+                "address",
+                "district",
+                "note",
+                "prescription",
+                "coupon",
+                "payment",
+                "order_button"
+              ]
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
       }
     ]
   }
