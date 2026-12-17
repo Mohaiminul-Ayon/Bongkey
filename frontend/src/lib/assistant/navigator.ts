@@ -17,7 +17,8 @@ const fixedPages: Record<string, string> = {
   home: "/",
   bag: "/cart",
   wishlist: "/wishlist",
-  track: "/track",
+  // Same page names as the server's open_page tool declaration.
+  track_order: "/track",
   return_policy: "/return-policy",
   checkout: "/checkout",
 };
