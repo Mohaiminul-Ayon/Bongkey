@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type MutableRefObject } from "react";
 import { usePathname } from "next/navigation";
 import { fetchPaymentOptions, fetchProduct, fetchProducts, searchAssistantFrames } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import type { Product } from "@/lib/products";
 import { useWishlist } from "@/lib/wishlist";
+import type { LensControl } from "./lensBridge";
 import type { ToolRunner } from "./liveSession";
 import { matchFrame } from "./matchFrame";
 import { useNavigator } from "./useNavigator";
@@ -51,9 +52,23 @@ function readScreen(pathname: string): Result {
   return { status: "ok", page: pathname, product_open: onProduct, frames: frames.slice(0, 16) };
 }
 
+/** settle waits for the panel to show what an action changed: React applies the click on its next render. */
+const settle = (ms = 80) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** waitForLens waits up to a few seconds for the lens panel to open and load, for example after a page change. */
+async function waitForLens(lens: MutableRefObject<LensControl | null>, limit: number, pastType = false) {
+  for (let waited = 0; waited < limit; waited += 100) {
+    const state = lens.current?.read();
+    // With powers the panel moves on from the type step by itself; wait for that so the answer shows the lens list.
+    if (state && (state.step !== "type" || (state.options.length && !pastType))) return lens.current;
+    await settle(100);
+  }
+  return lens.current;
+}
+
 /** useShopTools answers the assistant's tool calls with the same cart, wishlist and pages the customer uses.
  * Each tool checks its input; the server checks again for anything it serves. */
-export function useShopTools(): ToolRunner {
+export function useShopTools(lens: MutableRefObject<LensControl | null>): ToolRunner {
   const pathname = usePathname();
   const { openPage } = useNavigator();
   const cart = useCart();
@@ -181,9 +196,45 @@ export function useShopTools(): ToolRunner {
         return { status: "ok", saved: found.chosen.name };
       }
       case "open_lens_panel": {
-        const found = await loadOption(args.slug);
+        // Lenses go on a frame: the one named, else the frame page the customer is on.
+        const onFrame = pathname.startsWith("/products/") ? pathname.split("/")[2] : undefined;
+        if (!args.slug && !onFrame) return fail("No frame is chosen yet. Help the customer pick a frame first; lenses go on a frame.");
+        const found = await loadOption(args.slug || onFrame);
         if (found.error) return found.error;
-        return { ...(await openPage({ page: "product", slug: found.chosen.slug, lens: true, right_eye: args.right_eye as number | undefined, left_eye: args.left_eye as number | undefined, confirmed: args.confirmed === true }, { known: true })) };
+        const request = { page: "product", slug: found.chosen.slug, lens: true, right_eye: args.right_eye as number | undefined, left_eye: args.left_eye as number | undefined, confirmed: args.confirmed === true };
+        const opened = await openPage(request, { known: true });
+        if (opened.status !== "ok") return { ...opened };
+        // A panel that was just closed is still giving its browser history step back; that can undo this link once.
+        const withPowers = request.right_eye !== undefined || request.left_eye !== undefined;
+        let panel = await waitForLens(lens, 1500, withPowers);
+        if (!panel) {
+          await openPage(request, { known: true });
+          panel = await waitForLens(lens, 3000, withPowers);
+        }
+        return { ...opened, panel: panel?.read() ?? "The lens panel is still loading; use lens_panel read in a moment." };
+      }
+      case "lens_panel": {
+        const panel = lens.current;
+        if (!panel) return fail("The lens panel is not open. Use open_lens_panel first.");
+        const action = String(args.action ?? "read");
+        const power = (value: unknown) => (value === "unsure" ? "unsure" : typeof value === "number" ? value : undefined);
+        const problem =
+          action === "read" ? null
+          : action === "choose_type" ? panel.chooseType(args.kind as "with_power" | "no_power" | "custom" | "code")
+          : action === "choose_lens" ? panel.chooseLens(String(args.lens_id ?? ""))
+          : action === "set_power" ? panel.setPowers(power(args.right_eye), power(args.left_eye))
+          : action === "enter_code" ? panel.enterCode(String(args.code ?? ""))
+          : action === "next" ? panel.next()
+          : action === "back" ? panel.back()
+          : action === "show_upload" ? panel.showUpload()
+          : `Unknown action ${action}.`;
+        // A code is checked with the server, so give it a moment before reading the result.
+        await settle(action === "enter_code" ? 1200 : 120);
+        const after = lens.current?.read();
+        if (problem) return { status: "error", message: problem, panel: after };
+        // A wrong lens code is only known after the server answers, so it shows up as the panel's problem.
+        if (action === "enter_code" && after?.problem) return { status: "error", message: after.problem, panel: after };
+        return { status: "ok", panel: after ?? "The lens panel closed (the frame and lens went in the bag)." };
       }
       case "go_to_checkout":
         if (!cart.items.length) return fail("The bag is empty. Help the customer choose a frame first.");
