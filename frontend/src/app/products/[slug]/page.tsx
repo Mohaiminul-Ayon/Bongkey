@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/Button";
 import { LensPanel } from "@/components/LensPanel";
 import { ProductCard } from "@/components/ProductCard";
@@ -15,13 +15,16 @@ import { discountPercent, formatPrice, type Product } from "@/lib/products";
 /** ProductDetailsPage renders only products returned by the live catalog. */
 export default function ProductDetailsPage() {
   const params = useParams<{ slug: string }>();
+  // The shop assistant opens the lens panel with ?lens=open, prefilling powers it heard (re/le in hundredths).
+  const search = useSearchParams();
+  const lensPowers = { right: search.get("re") ?? undefined, left: search.get("le") ?? undefined };
   const router = useRouter();
   const [product, setProduct] = useState<Product | null>(null);
   const [related, setRelated] = useState<Product[]>([]);
   const [error, setError] = useState("");
   const [showTryOn, setShowTryOn] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
-  const [showLenses, setShowLenses] = useState(false);
+  const [showLenses, setShowLenses] = useState(search.get("lens") === "open");
   const { addItem, buyNow, openBag } = useCart();
 
   useEffect(() => {
@@ -31,7 +34,7 @@ export default function ProductDetailsPage() {
     setError("");
     setSelectedVariantId(null);
     fetchProduct(params.slug)
-      .then((item) => { if (active) setProduct(item); })
+      .then((item) => { if (active) { setProduct(item); setShowLenses(new URLSearchParams(window.location.search).get("lens") === "open"); } })
       .catch(() => { if (active) setError("This product is unavailable right now."); });
     fetchProducts()
       .then((items) => { if (active) setRelated(items.filter((item) => item.slug !== params.slug).slice(0, 4)); })
@@ -57,7 +60,7 @@ export default function ProductDetailsPage() {
     <section className="product-page">
       {showTryOn ? <TryOnModal product={variant} onClose={() => setShowTryOn(false)} /> : null}
       {/* Rendered outside the sticky info column, which is its own layer and would sit under the site header. */}
-      {showLenses ? <LensPanel slug={product.slug} productName={product.name} framePrice={variant.price}
+      {showLenses ? <LensPanel slug={product.slug} productName={product.name} framePrice={variant.price} initialPowers={lensPowers}
         onAdd={(lens) => { addItem(variant, lens); openBag(); }} onClose={() => setShowLenses(false)} /> : null}
       <div className="product-layout">
         <div className="product-gallery"><ProductGallery key={variant.id} product={variant} /></div>

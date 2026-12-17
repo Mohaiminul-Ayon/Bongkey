@@ -8,6 +8,10 @@ export type OpenPageRequest = {
   min_price?: number;
   max_price?: number;
   sort?: string;
+  /** lens opens the product page's lens panel; right_eye/left_eye prefill the powers the customer said. */
+  lens?: boolean;
+  right_eye?: number;
+  left_eye?: number;
   confirmed?: boolean;
 };
 
@@ -57,13 +61,33 @@ function shopPath(request: OpenPageRequest): PagePathResult {
   return { ok: true, path: query ? `/products?${query}` : "/products" };
 }
 
+// The lens panel's power range: -20.00 to +12.00 in 0.25 steps.
+const MIN_POWER = -20;
+const MAX_POWER = 12;
+
+/** isPower accepts an eye power the lens panel can show. */
+function isPower(value: number) {
+  return Number.isFinite(value) && value >= MIN_POWER && value <= MAX_POWER && Number.isInteger(value * 4);
+}
+
+/** productPath builds a product link, with the lens panel and its powers when asked. Powers travel as hundredths. */
+function productPath(request: OpenPageRequest): PagePathResult {
+  if (!request.slug || !slugPattern.test(request.slug)) return { ok: false, message: "That product name is not valid." };
+  const path = `/products/${request.slug}`;
+  if (!request.lens) return { ok: true, path };
+  const params = new URLSearchParams({ lens: "open" });
+  for (const [key, value] of [["re", request.right_eye], ["le", request.left_eye]] as const) {
+    if (value === undefined) continue;
+    if (!isPower(value)) return { ok: false, message: "That eye power is not possible. Powers go from -20.00 to +12.00 in 0.25 steps." };
+    params.set(key, String(Math.round(value * 100)));
+  }
+  return { ok: true, path: `${path}?${params}` };
+}
+
 /** pagePath turns an open_page request into a path inside this shop, or says why it cannot. */
 export function pagePath(request: OpenPageRequest): PagePathResult {
   if (request.page === "shop") return shopPath(request);
-  if (request.page === "product") {
-    if (!request.slug || !slugPattern.test(request.slug)) return { ok: false, message: "That product name is not valid." };
-    return { ok: true, path: `/products/${request.slug}` };
-  }
+  if (request.page === "product") return productPath(request);
   const path = Object.hasOwn(fixedPages, request.page) ? fixedPages[request.page] : undefined;
   return path ? { ok: true, path } : { ok: false, message: "Unknown page." };
 }
