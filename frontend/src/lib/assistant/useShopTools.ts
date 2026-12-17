@@ -2,11 +2,12 @@
 
 import { useRef } from "react";
 import { usePathname } from "next/navigation";
-import { fetchPaymentOptions, fetchProduct, searchAssistantFrames } from "@/lib/api";
+import { fetchPaymentOptions, fetchProduct, fetchProducts, searchAssistantFrames } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import type { Product } from "@/lib/products";
 import { useWishlist } from "@/lib/wishlist";
 import type { ToolRunner } from "./liveSession";
+import { matchFrame } from "./matchFrame";
 import { useNavigator } from "./useNavigator";
 
 type Result = Record<string, unknown>;
@@ -88,13 +89,24 @@ export function useShopTools(): ToolRunner {
 
   return async (name, args) => {
     switch (name) {
-      case "open_page":
+      case "open_page": {
+        // "The second one" opens straight from the screen, in one step, instead of reading the screen first.
+        // The position wins over a slug: the model sometimes guesses a slug alongside it, the screen does not guess.
+        let slug = args.slug as string | undefined;
+        if (args.page === "product" && Number.isInteger(args.position)) {
+          const frames = readScreen(pathname).frames as { slug: string; visible: boolean }[];
+          const inView = frames.filter((frame) => frame.visible);
+          slug = (inView.length ? inView : frames)[Number(args.position) - 1]?.slug;
+          if (!slug) return fail(`There is no frame number ${args.position} on the screen.`);
+          known.current.add(slug);
+        }
         return { ...(await openPage({
-          page: String(args.page ?? ""), slug: args.slug as string | undefined,
+          page: String(args.page ?? ""), slug,
           type: args.type as string | undefined, gender: args.gender as string | undefined, shape: args.shape as string | undefined,
           min_price: args.min_price as number | undefined, max_price: args.max_price as number | undefined,
           sort: args.sort as string | undefined, confirmed: args.confirmed === true,
-        }, { known: typeof args.slug === "string" && known.current.has(args.slug) })) };
+        }, { known: typeof slug === "string" && known.current.has(slug) })) };
+      }
       case "search_frames": {
         // Show while telling: the shop page opens with the same filters at the moment of the search, instead of
         // after the assistant finishes talking about the results. Colour has no shop filter, and unisex is not a
@@ -107,6 +119,15 @@ export function useShopTools(): ToolRunner {
         const result = await searchAssistantFrames(args);
         remember(result);
         return { status: "ok", result, shop_page: shown.status === "ok" ? "opened with these filters" : shown.status };
+      }
+      case "find_frame": {
+        // Opens a frame the customer named, at once: one catalog read, no model round trip in between.
+        const said = typeof args.name === "string" ? args.name.slice(0, 120) : "";
+        const { best, candidates } = matchFrame(said, await fetchProducts());
+        if (!best) return candidates.length ? { status: "need_choice", candidates: candidates.map((item) => ({ name: item.name, slug: item.slug })) } : { status: "not_found" };
+        known.current.add(best.slug);
+        const opened = await openPage({ page: "product", slug: best.slug }, { known: true });
+        return { ...opened, name: best.name, slug: best.slug };
       }
       case "get_frame_details": {
         const found = await loadOption(args.slug);
