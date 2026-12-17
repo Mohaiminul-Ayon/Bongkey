@@ -4,6 +4,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { CartProvider } from "@/lib/cart";
 import { BagPanel } from "@/components/BagPanel";
+import { AssistantPill } from "@/components/assistant/AssistantPill";
 import { ScrollEffects } from "@/components/ScrollEffects";
 import { CustomerProvider } from "@/lib/customer";
 import { WishlistProvider } from "@/lib/wishlist";
@@ -37,6 +38,7 @@ export default function RootLayout({
               <main className="min-h-screen">{children}</main>
               <Footer />
               <BagPanel />
+              <AssistantPill />
               <ScrollEffects />
             </CustomerProvider>
           </WishlistProvider>
