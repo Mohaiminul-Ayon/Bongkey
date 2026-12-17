@@ -34,7 +34,7 @@ export function EyewearHero() {
   const motion = useRef<Motion | null>(null);
   const [frame, setFrame] = useState<FrameStyle>("round");
   const [finish, setFinish] = useState<Finish>("black");
-  const { mood } = useAssistant();
+  const { mood, mode, startVoice } = useAssistant();
   // The shape on screen, read when the animations are set up again after a media-query change.
   const frameRef = useRef<FrameStyle>("round");
 
@@ -284,7 +284,10 @@ export function EyewearHero() {
         <div className={styles.wordWrap} data-word aria-hidden="true">
           <span key={frame} className={styles.word}>{STYLE_LABELS[frame]}</span>
         </div>
-        <FaceIllustration frame={frame} finish={finish} label={`Line drawing of a face wearing ${finishLabel.toLowerCase()} ${STYLE_LABELS[frame].toLowerCase()} glasses`} mood={mood} />
+        {/* The face is the assistant: one tap starts talking, the same as the Talk to Bongkey button under her. */}
+        <button type="button" className={styles.talkTap} aria-label="Talk to Bongkey" onClick={() => { if (mode === "closed") startVoice(); }}>
+          <FaceIllustration frame={frame} finish={finish} label={`Line drawing of a face wearing ${finishLabel.toLowerCase()} ${STYLE_LABELS[frame].toLowerCase()} glasses`} mood={mood} />
+        </button>
         <AssistantPill inline />
         <p className={styles.caption} data-caption aria-hidden="true">N° 0{index + 1} — {STYLE_LABELS[frame]} · {finishLabel}</p>
         <p className={styles.outro} data-outro aria-hidden="true">Find the frame that&rsquo;s <em>yours.</em></p>
