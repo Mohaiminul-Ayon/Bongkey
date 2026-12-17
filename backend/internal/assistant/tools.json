@@ -57,7 +57,7 @@
       },
       {
         "name": "find_frame",
-        "description": "Open a frame the customer names (\"Sylhet Green\", \"Dhaka Aviator\", \"the Noor gold one\") right away. Pass the words they said, even if they sound misheard; the shop finds the closest frame name and opens its page. need_choice lists close candidates to ask about.",
+        "description": "Open a frame the customer names (\"Sylhet Green\", \"Dhaka Aviator\", \"the Noor gold one\") right away. Pass the words they said, even if they sound misheard; the shop finds the closest frame name and opens its page. need_choice lists close candidates to ask about. The answer's opened is the frame now on screen; say that name.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
@@ -90,13 +90,52 @@
         }
       },
       {
+        "name": "scroll",
+        "description": "Scroll the page (or the open panel) up or down for the customer, like their thumb. Answers where the page is now (top, middle, bottom) and the frames now in view, numbered like open_page position.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "direction": {
+              "type": "STRING",
+              "enum": [
+                "up",
+                "down",
+                "top",
+                "bottom"
+              ]
+            }
+          },
+          "required": [
+            "direction"
+          ]
+        }
+      },
+      {
+        "name": "point_to",
+        "description": "Bring something on the current page into view and highlight it: a box to fill in (email, order number, phone), a button (Sign in, Create an account) or a section. A box gets the cursor so the keyboard opens. It never clicks or types. On error it lists what is on screen; pick from that.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "what": {
+              "type": "STRING",
+              "description": "The words on the page, like \"Email address\", \"Order number\", \"Create an account\"."
+            }
+          },
+          "required": [
+            "what"
+          ]
+        }
+      },
+      {
         "name": "get_screen",
         "description": "See which page the customer is on and the frames on their screen, in order, with visible true for the ones in view. Use it only for questions about the screen that a position cannot answer, like 'the black one here'. For 'the first one' or 'the second one', call open_page with position instead.",
         "behavior": "BLOCKING"
       },
       {
         "name": "open_page",
-        "description": "Open a page of the shop for the customer, right away. For the shop page you can add filters so the customer sees matching frames. Use slug or position only with the product page. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true.",
+        "description": "Open a page of the shop for the customer, right away. For the shop page you can add filters so the customer sees matching frames. Use slug or position only with the product page. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true. A product answer has opened: the name of the frame now on screen; say that name. account is sign in, create an account, or the signed-in profile with past orders. return_request is the return or exchange form.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
@@ -110,11 +149,14 @@
                 "bag",
                 "wishlist",
                 "track_order",
-                "return_policy"
+                "return_policy",
+                "return_request",
+                "account"
               ]
             },
             "slug": {
-              "type": "STRING"
+              "type": "STRING",
+              "description": "Product page: the slug from search results or another tool answer. Never invent one."
             },
             "type": {
               "type": "STRING",
@@ -168,7 +210,7 @@
             },
             "position": {
               "type": "INTEGER",
-              "description": "Product page only: open the frame at this place on the customer's screen, 1 = first one they see. Use for 'the first one', 'the second one here'."
+              "description": "Product page only: open the frame at this place on the customer's screen, 1 = first one they see. Only when the customer points at the screen; for a frame you named, use its slug."
             }
           },
           "required": [
