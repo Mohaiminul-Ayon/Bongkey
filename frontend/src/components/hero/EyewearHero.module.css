@@ -141,6 +141,9 @@
 .swatch[data-finish="crystal"] { --swatch: linear-gradient(135deg, rgba(255, 255, 255, .9), var(--finish-crystal)); }
 
 .stage { position: relative; display: grid; min-width: 0; place-items: center; }
+/* The face is a button that starts the voice assistant; it keeps the drawing's layout and looks like the drawing. */
+.talkTap { display: grid; width: 100%; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.talkTap:focus-visible { outline: 2px solid var(--foreground); outline-offset: 6px; border-radius: 12px; }
 /* A soft studio disc behind the head gives the line drawing depth on large screens. */
 .stage::before {
   content: "";
