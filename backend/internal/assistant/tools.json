@@ -3,7 +3,7 @@
     "functionDeclarations": [
       {
         "name": "search_frames",
-        "description": "Find in-stock frames and sunglasses. Returns at most 10 frames with description, material, sizes and the colour options that fit; if the asked colour has none, returns the colours in stock instead. Leave out any filter the customer has not given.",
+        "description": "Find in-stock frames and sunglasses AND open the shop page with the same filters at once, so the customer sees them while you talk. Returns at most 10 frames with description, material, sizes and the colour options that fit; if the asked colour has none, returns the colours in stock instead. Leave out any filter the customer has not given.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
