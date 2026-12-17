@@ -8,6 +8,17 @@
 .inline .pill { gap: 8px; padding: 4px 8px; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
 .inline .pill:hover { color: var(--foreground); }
 .inline .mark { width: 22px; height: 22px; font-size: 13px; }
+.inline .voice { box-shadow: none; font-size: 13px; }
+/* Voice mode replaces the pill with a slim bar: a breathing "b" while the mic is live, the status, and two icon buttons. */
+.voice { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); font-size: 14px; box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
+.status { padding: 0 6px; max-width: 220px; }
+.icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); font-size: 15px; }
+.icon:hover, .icon:focus-visible { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .mark[data-live] { animation: breathe 1.4s ease-in-out infinite; }
+}
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+
 .inline .panel { position: absolute; bottom: calc(100% + 10px); left: 50%; translate: -50% 0; z-index: 5; text-align: left; }
 
 .pill { display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); font-size: 14px; font-weight: 500; box-shadow: 0 6px 24px rgb(0 0 0 / .18); cursor: pointer; }
