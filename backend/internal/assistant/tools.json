@@ -248,19 +248,19 @@
       },
       {
         "name": "get_bag",
-        "description": "Read the bag: each line's number, frame, colour, lens, quantity and price, and the subtotal.",
+        "description": "Read the bag, oldest first: each line's number, frame, colour, lens, quantity and price, and the subtotal. on_screen marks the frame on the page now, newest the one added last. A line keeps its number after others are removed, so numbers can have gaps.",
         "behavior": "BLOCKING"
       },
       {
         "name": "change_bag",
-        "description": "Change the quantity of one bag line, or remove it with quantity 0. Call it at once: leave out line unless you know it. If the bag has several lines it answers need_choice with the lines; then call again with the line, asking the customer only if it is unclear.",
+        "description": "Change the quantity of one bag line, or remove it with quantity 0. To keep one and remove all the others, use keep_only instead. Call it at once: leave out line unless you know it. If the bag has several lines it answers need_choice with the lines; then call again with the line, asking the customer only if it is unclear.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
           "properties": {
             "line": {
               "type": "INTEGER",
-              "description": "Line number from get_bag, starting at 1"
+              "description": "The line's own number from the latest bag answer, not its place in the list"
             },
             "quantity": {
               "type": "INTEGER",
@@ -270,6 +270,20 @@
           "required": [
             "quantity"
           ]
+        }
+      },
+      {
+        "name": "keep_only",
+        "description": "Keep one bag line and remove all the others in one step, for \"keep this, remove the others\", \"baki gulo baad den\" or \"শুধু এটা রাখুন, বাকিগুলো সরান\". On a frame's page leave out line for \"this one\". For the one added last, use the line marked newest. Answers the bag that is left; need_choice means nothing was removed.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "line": {
+              "type": "INTEGER",
+              "description": "The number of the line to keep, from the latest bag answer"
+            }
+          }
         }
       },
       {
