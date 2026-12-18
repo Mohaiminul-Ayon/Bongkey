@@ -565,6 +565,20 @@ export async function fetchProduct(slug: string) {
   return toProduct(await request<ApiProduct>(`/api/products/${slug}`));
 }
 
+/** startAssistantSession asks our server for a single-use Gemini Live token; the API key never reaches the browser. */
+export async function startAssistantSession() {
+  return request<{ token: string; expires_at: string }>("/api/assistant/session", { method: "POST" });
+}
+
+/** searchAssistantFrames runs the assistant's frame search with the filters Gemini chose; the server validates them. */
+export async function searchAssistantFrames(filters: Record<string, unknown>) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (typeof value === "string" || typeof value === "number") params.set(key, String(value));
+  }
+  return request<unknown>(`/api/assistant/frames?${params}`);
+}
+
 export async function fetchCategories() {
   return request<Category[]>("/api/categories");
 }
