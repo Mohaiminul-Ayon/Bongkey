@@ -15,7 +15,10 @@ export type ChatLine = { from: "customer" | "assistant"; text: string };
 type AssistantState = {
   mode: AssistantMode;
   mood: AssistantMood;
-  /** status is the voice bar's text: connecting, listening, or a problem the customer can act on. */
+  /** live is true while the call is open and the mic is on. */
+  live: boolean;
+  /** status is the voice bar's text: connecting, listening, or a problem the customer can act on. After a call it says
+   * for a few seconds why the call ended. */
   status: string;
   lines: ChatLine[];
   startVoice: () => void;
@@ -41,6 +44,7 @@ export function useAssistant() {
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<AssistantMode>("closed");
   const [speaking, setSpeaking] = useState(false);
+  const [connected, setConnected] = useState(false);
   const [status, setStatus] = useState("");
   const [lines, setLines] = useState<ChatLine[]>([GREETING]);
   // The mic, the live session's stop(), and the mode an in-flight start must still find when it resumes.
@@ -84,6 +88,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     mic.current = null;
     greeting.current?.pause();
     setSpeaking(false);
+    setConnected(false);
+    document.documentElement.style.removeProperty("--voice");
   }
 
   // Closing the tab or a hot reload must not leave the mic recording.
@@ -139,13 +145,19 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         onEnd: (reason) => {
           live.current = null;
           endVoice();
-          if (modeRef.current === "voice") {
-            if (reason) setStatus(reason);
-            else go("closed");
-          }
+          if (modeRef.current !== "voice") return;
+          go("closed");
+          setStatus(reason);
+          setTimeout(() => setStatus((current) => (current === reason ? "" : current)), 6000);
         },
+        // A CSS variable, not state: it changes ten times a second and only the light in the logo uses it.
+        onLevel: (level) => document.documentElement.style.setProperty("--voice", level.toFixed(2)),
+        onQuiet: (quiet) => setStatus(quiet ? "Still there? Ending soon…" : "Listening…"),
       });
-      if (modeRef.current === "voice") setStatus("Listening…");
+      if (modeRef.current === "voice") {
+        setConnected(true);
+        setStatus("Listening…");
+      }
     } catch (error) {
       endVoice();
       setStatus(error instanceof Error ? error.message : "Could not start the assistant. Please try again.");
@@ -159,7 +171,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
   const mood: AssistantMood = mode === "closed" ? "idle" : speaking ? "talking" : "listening";
   const value: AssistantState = {
-    mode, mood, status, lines, sendText,
+    mode, mood, live: connected, status, lines, sendText,
     startVoice: () => void startVoice(),
     openChat: () => go("chat"),
     close: () => go("closed"),

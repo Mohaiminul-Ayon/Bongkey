@@ -36,21 +36,37 @@ function summary(frame: Product) {
   };
 }
 
-/** readScreen lists the frames the customer can see, in reading order, so "the first one" means what they mean. */
-function readScreen(pathname: string): Result {
-  const seen = new Set<string>();
-  const frames: { position: number; name: string; slug: string; visible: boolean }[] = [];
+/** frameCards lists the frame cards on the page in reading order, with whether at least half of each is in view, so
+ * "the first one" means what the customer means. A frame shown twice (a home page shelf) counts once. */
+function frameCards() {
+  const cards = new Map<string, { slug: string; name: string; price?: string; colour?: string; visible: boolean; link: HTMLElement }>();
   for (const link of document.querySelectorAll<HTMLAnchorElement>("a.product-card-link")) {
     const slug = link.getAttribute("href")?.split("/products/")[1]?.split(/[?#]/)[0];
-    if (!slug || seen.has(slug)) continue;
-    seen.add(slug);
     const box = link.getBoundingClientRect();
-    const visible = box.bottom > 0 && box.top < window.innerHeight && box.width > 0;
-    const name = link.querySelector(".product-card-name")?.textContent?.trim() || slug;
-    frames.push({ position: frames.length + 1, name, slug, visible });
+    if (!slug || cards.has(slug) || !box.width) continue;
+    const shown = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0);
+    const visible = shown >= Math.min(box.height, window.innerHeight) / 2 && box.left < window.innerWidth && box.right > 0;
+    const text = (part: string) => link.querySelector(`.product-card-${part}`)?.textContent?.trim();
+    cards.set(slug, { slug, name: text("name") || slug, price: text("price strong"), colour: text("detail")?.split(" · ").pop(), visible, link });
   }
-  const onProduct = pathname.startsWith("/products/") ? pathname.split("/")[2] : undefined;
-  return { status: "ok", page: pathname, product_open: onProduct, frames: frames.slice(0, 16) };
+  return [...cards.values()];
+}
+
+/** spotlight outlines something on the page for a moment, so the customer sees what the assistant is talking about. */
+function spotlight(element: HTMLElement) {
+  element.style.outline = "3px solid #c79a3b";
+  element.style.outlineOffset = "3px";
+  setTimeout(() => { element.style.outline = ""; element.style.outlineOffset = ""; }, 2500);
+}
+
+/** waitForShop waits for the shop page to show the asked filters' frames (or its "no frames" note) after a page change. */
+async function waitForShop(path: string) {
+  for (let waited = 0; waited < 4000; waited += 50) {
+    // The first wait also lets the page start refetching after a price change, before its "busy" mark is read.
+    await settle(50);
+    const there = window.location.pathname + window.location.search === path;
+    if (there && document.querySelector(".product-grid[aria-busy=false], .catalog-page .empty-note")) return;
+  }
 }
 
 /** scroller is what the customer would scroll now: an open panel's list, else the page. */
@@ -61,7 +77,7 @@ function scroller(): HTMLElement | null {
 }
 
 /** scrollPage moves the page (or the open panel) like the customer's thumb and says what is in view afterwards. */
-async function scrollPage(direction: string, pathname: string): Promise<Result> {
+async function scrollPage(direction: string): Promise<Result> {
   const box = scroller();
   const height = box ? box.clientHeight : window.innerHeight;
   const top = box ? box.scrollTop : window.scrollY;
@@ -74,13 +90,10 @@ async function scrollPage(direction: string, pathname: string): Promise<Result> 
   const position = () => (box ? box.scrollTop : window.scrollY);
   await settle(50);
   const now = position();
-  const frames = (readScreen(pathname).frames as { name: string; slug: string; visible: boolean }[]).filter((frame) => frame.visible);
   return {
     status: "ok",
     at: now <= 2 ? "top" : now >= max - 2 ? "bottom" : "middle",
     ...(box ? { scrolled: "the open panel" } : {}),
-    // Numbered like open_page position: 1 = the first frame the customer now sees.
-    frames_in_view: frames.map((frame, index) => ({ position: index + 1, name: frame.name, slug: frame.slug })),
   };
 }
 
@@ -102,9 +115,7 @@ function pointTo(what: string): Result {
   const shown = target.offsetParent !== null ? target : found.element;
   shown.scrollIntoView({ behavior: "smooth", block: "center" });
   if (target.matches("input, textarea, select")) target.focus({ preventScroll: true });
-  shown.style.outline = "3px solid #c79a3b";
-  shown.style.outlineOffset = "3px";
-  setTimeout(() => { shown.style.outline = ""; shown.style.outlineOffset = ""; }, 2500);
+  spotlight(shown);
   return { status: "ok", pointed: found.text.slice(0, 60), kind: target.matches("input, textarea, select") ? "box to fill in" : target.matches("button, a") ? "button" : "section" };
 }
 
@@ -196,14 +207,49 @@ export function useShopTools({ lens, checkout }: Bridge): ShopTools {
   }
 
   // What the assistant has said in the current answer, and whether the screen already followed it.
-  const turn = useRef({ text: "", followed: false });
+  const turn = useRef({ text: "", followed: false, lit: new Set<string>() });
   const catalog = useRef<Product[] | null>(null);
 
-  /** said follows the assistant's words: the first frame she names off screen opens, once per answer. */
+  /** describeScreen reads the page at this moment: every frame in view, numbered like open_page position, with what the
+   * assistant needs to suggest it, plus how many more are further down. match marks the frames a search really found,
+   * for wishes the shop page cannot filter by (colour, unisex). */
+  async function describeScreen(match?: Set<string>): Promise<Result> {
+    catalog.current ??= await fetchProducts();
+    const bySlug = new Map(catalog.current.map((item) => [item.slug, item]));
+    const cards = frameCards();
+    remember(cards.map(({ slug, name }) => ({ slug, name })));
+    const inView = cards.filter((card) => card.visible).map(({ slug, name, price, colour }, index) => {
+      const frame = bySlug.get(slug);
+      return {
+        position: index + 1, name, slug, price, colour, shapes: frame?.shapes, about: frame?.description?.slice(0, 160),
+        ...(frame && !inStock(frame) && !frame.variants?.some(inStock) ? { sold_out: true } : {}),
+        ...(match ? { matches: match.has(slug) } : {}),
+      };
+    });
+    const path = window.location.pathname;
+    return {
+      page: path, product_open: path.startsWith("/products/") ? path.split("/")[2] : undefined,
+      frames_on_page: cards.length, frames_in_view: inView, not_in_view: cards.length - inView.length,
+    };
+  }
+
+  /** showShop waits for the shop page, brings its frames into view (filters fill the first screen on a phone) and says
+   * which frames the customer sees. With match, it scrolls to the first frame that fits. */
+  async function showShop(path: string, match?: Set<string>) {
+    await waitForShop(path);
+    const cards = frameCards();
+    const first = cards.find((card) => match?.has(card.slug)) ?? cards[0];
+    const box = first?.link.getBoundingClientRect();
+    // The whole card, so its name and price show too; 110 px keeps it clear of the sticky header.
+    if (box && (box.top < 0 || box.bottom > window.innerHeight)) window.scrollBy({ top: box.top - 110, behavior: "instant" });
+    return describeScreen(match);
+  }
+
+  /** said follows the assistant's words: a frame she names is outlined on the page. One that is not on this page opens,
+   * once per answer. */
   function said(text: string) {
     const now = turn.current;
     now.text += text;
-    if (now.followed) return;
     if (!catalog.current) {
       // The catalog loads on the first words; names said before it arrives are still checked on the next words.
       fetchProducts().then((list) => { catalog.current = list; }).catch(() => undefined);
@@ -211,10 +257,17 @@ export function useShopTools({ lens, checkout }: Bridge): ShopTools {
     }
     const heard = squash(now.text);
     const named = catalog.current.filter((frame) => heard.includes(nameKey(frame.name)));
-    if (named.length !== 1) return;
+    const cards = named.length ? frameCards() : [];
+    for (const { slug } of named) {
+      const card = cards.find((item) => item.slug === slug);
+      if (!card || now.lit.has(slug)) continue;
+      now.lit.add(slug);
+      if (!card.visible) card.link.scrollIntoView({ behavior: "smooth", block: "center" });
+      spotlight(card.link);
+    }
+    if (now.followed || named.length !== 1) return;
     const frame = named[0];
-    const shown = (readScreen(pathname).frames as { slug: string; visible: boolean }[]).some((item) => item.visible && item.slug === frame.slug);
-    if (shown || pathname.startsWith(`/products/${frame.slug}`)) return;
+    if (cards.some((item) => item.slug === frame.slug) || pathname.startsWith(`/products/${frame.slug}`)) return;
     now.followed = true;
     void openPage({ page: "product", slug: frame.slug }, { known: true, name: frame.name });
   }
@@ -227,24 +280,24 @@ export function useShopTools({ lens, checkout }: Bridge): ShopTools {
         // The position wins over a slug: the model sometimes guesses a slug alongside it, the screen does not guess.
         let slug = args.slug as string | undefined;
         if (args.page === "product" && Number.isInteger(args.position)) {
-          const frames = readScreen(pathname).frames as { slug: string; name: string; visible: boolean }[];
-          remember(frames);
+          const frames = frameCards();
+          remember(frames.map(({ slug, name }) => ({ slug, name })));
           const inView = frames.filter((frame) => frame.visible);
           slug = (inView.length ? inView : frames)[Number(args.position) - 1]?.slug;
           if (!slug) return fail(`There is no frame number ${args.position} on the screen.`);
           known.current.add(slug);
         }
-        return { ...(await openPage({
+        const opened = await openPage({
           page: String(args.page ?? ""), slug,
           type: args.type as string | undefined, gender: args.gender as string | undefined, shape: args.shape as string | undefined,
           min_price: args.min_price as number | undefined, max_price: args.max_price as number | undefined,
           sort: args.sort as string | undefined, confirmed: args.confirmed === true,
-        }, { known: typeof slug === "string" && known.current.has(slug), name: slug ? names.current.get(slug) : undefined })) };
+        }, { known: typeof slug === "string" && known.current.has(slug), name: slug ? names.current.get(slug) : undefined });
+        return args.page === "shop" && opened.status === "ok" ? { ...opened, ...(await showShop(opened.now_on)) } : { ...opened };
       }
       case "search_frames": {
-        // Show while telling: the shop page opens with the same filters at the moment of the search, instead of
-        // after the assistant finishes talking about the results. Colour has no shop filter, and unisex is not a
-        // shop gender, so those only narrow the spoken results.
+        // Show while telling: the shop page opens with the same filters at the moment of the search, and the answer is
+        // the frames on that page, in its order, so she never suggests one the customer cannot see.
         const shown = await openPage({
           page: "shop", type: args.type as string | undefined,
           gender: args.gender === "men" || args.gender === "women" ? args.gender : undefined,
@@ -252,10 +305,16 @@ export function useShopTools({ lens, checkout }: Bridge): ShopTools {
           confirmed: args.confirmed === true,
         });
         // In checkout, ask first: the search would take the customer away from their half-filled form.
-        if (shown.status === "need_choice") return { ...shown };
-        const result = await searchAssistantFrames(args);
-        remember(result);
-        return { status: "ok", result, shop_page: shown.status === "ok" ? "opened with these filters" : shown.status };
+        if (shown.status !== "ok") return { ...shown };
+        // The shop page has no colour or unisex filter, so for those the server says which frames on the page fit.
+        if (!args.colour && args.gender !== "unisex") return { status: "ok", ...(await showShop(shown.now_on)) };
+        const found = (await searchAssistantFrames(args)) as { frames: { slug: string; name: string; options: { slug: string; colour: string; price: number }[] }[]; other_colours?: string[] };
+        remember(found);
+        return {
+          status: "ok", ...(await showShop(shown.now_on, new Set(found.frames.map((frame) => frame.slug)))),
+          all_matches: found.frames.map(({ name, slug, options }) => ({ name, slug, options: options.map(({ slug, colour, price }) => ({ slug, colour, price })) })),
+          other_colours: found.other_colours,
+        };
       }
       case "find_frame": {
         // Opens a frame the customer named, at once: one catalog read, no model round trip in between.
@@ -270,15 +329,14 @@ export function useShopTools({ lens, checkout }: Bridge): ShopTools {
         const found = await loadOption(args.slug);
         return found.error ?? { status: "ok", frame: summary(found.frame) };
       }
-      case "scroll":
-        return scrollPage(String(args.direction ?? ""), pathname);
+      case "scroll": {
+        const moved = await scrollPage(String(args.direction ?? ""));
+        return moved.status === "ok" ? { ...moved, ...(await describeScreen()) } : moved;
+      }
       case "point_to":
         return pointTo(typeof args.what === "string" ? args.what.slice(0, 60) : "");
-      case "get_screen": {
-        const screen = readScreen(pathname);
-        remember(screen.frames);
-        return screen;
-      }
+      case "get_screen":
+        return { status: "ok", ...(await describeScreen()) };
       case "add_to_bag": {
         // "Add this one" on a frame page needs no slug: the colour on screen is the one the customer chose.
         const found = await loadOption(args.slug || onScreenOption());
@@ -438,5 +496,5 @@ export function useShopTools({ lens, checkout }: Bridge): ShopTools {
     }
   };
 
-  return { run, said, turnEnd: () => { turn.current = { text: "", followed: false }; } };
+  return { run, said, turnEnd: () => { turn.current = { text: "", followed: false, lit: new Set() }; } };
 }

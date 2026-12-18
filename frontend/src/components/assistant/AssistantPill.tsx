@@ -32,7 +32,7 @@ function useHeroCopyInView(pathname: string) {
  * past it. Only the copy on screen shows the conversation, so the chat box never appears twice. */
 export function AssistantPill({ inline = false }: { inline?: boolean }) {
   const pathname = usePathname();
-  const { mode, status, lines, startVoice, openChat, close, sendText } = useAssistant();
+  const { mode, mood, live: connected, status, lines, startVoice, openChat, close, sendText } = useAssistant();
   const [draft, setDraft] = useState("");
   const heroInView = useHeroCopyInView(pathname);
   useEffect(() => {
@@ -42,6 +42,10 @@ export function AssistantPill({ inline = false }: { inline?: boolean }) {
   if (!inline && (pathname.startsWith("/admin") || (pathname === "/" && heroInView))) return null;
   // Scrolled past the hero: the floating copy is the live one, the inline copy stays a quiet button.
   const live = !inline || heroInView;
+
+  // What the light in the logo shows; the text beside it says the same, so colour and motion are never the only sign.
+  const glow = mode !== "voice" ? undefined : mood === "talking" ? "talking" : connected ? "listening" : status === "Connecting…" ? "connecting" : undefined;
+  const speaking = connected && mood === "talking";
 
   /** send hands a typed message to the assistant. */
   function send(event: FormEvent) {
@@ -69,15 +73,19 @@ export function AssistantPill({ inline = false }: { inline?: boolean }) {
       )}
       {live && mode === "voice" ? (
         <div className={styles.voice} role="group" aria-label="Voice assistant">
-          <span className={styles.mark} data-live={status === "Listening…" || undefined} aria-hidden="true">b</span>
-          <span className={styles.status} aria-live="polite">{status}</span>
+          <span className={styles.mark} data-glow={glow} aria-hidden="true">b</span>
+          {/* "Speaking…" is only shown, not announced: a screen reader must not talk over the assistant. */}
+          <span className={styles.status}>
+            <span className={speaking ? "sr-only" : undefined} aria-live="polite">{status}</span>
+            {speaking && <span aria-hidden="true">Speaking…</span>}
+          </span>
           <button className={styles.icon} type="button" aria-label="Type instead" title="Type instead" onClick={openChat}>⌨</button>
           <button className={styles.icon} type="button" aria-label="Stop talking" title="Stop" onClick={close}>✕</button>
         </div>
       ) : (
         <button className={styles.pill} type="button" onClick={mode === "chat" ? close : startVoice}>
           <span className={styles.mark} aria-hidden="true">b</span>
-          <span>{mode === "chat" ? "Close" : "Talk to Bongkey"}</span>
+          <span aria-live="polite">{mode === "chat" ? "Close" : status || "Talk to Bongkey"}</span>
         </button>
       )}
     </div>
