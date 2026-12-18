@@ -42,6 +42,8 @@ type Config struct {
 	GeminiAPIKey string
 	// AssistantDailyLimit is how many assistant conversations the whole shop may start per Bangladesh day.
 	AssistantDailyLimit int
+	// AssistantVisitorLimit is how many conversations one visitor may start in 15 minutes.
+	AssistantVisitorLimit int
 	// FrontendOrigins are the browser origins allowed to read API responses (CORS).
 	FrontendOrigins []string
 	ProjectRoot     string
@@ -100,7 +102,7 @@ func Load() (Config, error) {
 }
 
 // loadAssistant reads the voice assistant settings and fails closed: switched on without a Gemini key, or with a
-// daily limit that is not a positive whole number, stops startup instead of running without a spending limit.
+// limit that is not a positive whole number, stops startup instead of running without a spending limit.
 func (cfg *Config) loadAssistant() error {
 	switch getEnv("ASSISTANT_ENABLED", "false") {
 	case "true":
@@ -115,6 +117,11 @@ func (cfg *Config) loadAssistant() error {
 		return fmt.Errorf("ASSISTANT_DAILY_LIMIT must be a whole number above 0")
 	}
 	cfg.AssistantDailyLimit = limit
+	visitor, err := strconv.Atoi(getEnv("ASSISTANT_VISITOR_LIMIT", "5"))
+	if err != nil || visitor <= 0 {
+		return fmt.Errorf("ASSISTANT_VISITOR_LIMIT must be a whole number above 0")
+	}
+	cfg.AssistantVisitorLimit = visitor
 	if cfg.AssistantEnabled && cfg.GeminiAPIKey == "" {
 		return fmt.Errorf("ASSISTANT_ENABLED=true needs GEMINI_API_KEY")
 	}

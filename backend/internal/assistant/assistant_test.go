@@ -64,7 +64,7 @@ func TestStartChecksLimitsInOrder(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			visitors, daily, tokens := &fakeVisitors{count: test.visitorCount}, &fakeDaily{count: test.today}, &fakeTokens{err: test.tokenErr}
-			service := Service{Enabled: test.enabled, DailyLimit: 200, Visitors: visitors, Daily: daily, Tokens: tokens, KeySecret: strings.Repeat("k", 32)}
+			service := Service{Enabled: test.enabled, DailyLimit: 200, VisitorLimit: 5, Visitors: visitors, Daily: daily, Tokens: tokens, KeySecret: strings.Repeat("k", 32)}
 			session, err := service.Start(context.Background(), "203.0.113.9")
 			if !errors.Is(err, test.want) {
 				t.Fatalf("Start error = %v, want %v", err, test.want)
