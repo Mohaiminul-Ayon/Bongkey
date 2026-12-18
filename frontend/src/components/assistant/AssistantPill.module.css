@@ -10,24 +10,24 @@
 .inline .mark { width: 22px; height: 22px; font-size: 13px; }
 .inline .voice { gap: 12px; padding: 8px; box-shadow: none; font-size: 13px; }
 .inline .voice .mark { width: 52px; height: 52px; font-size: 28px; }
-/* Voice mode replaces the pill with a slim bar: the logo with its "b" lit blue while the voice is on, the status, and two icon buttons. */
+/* Voice mode replaces the pill with a slim bar: the logo with blue light behind it while the voice is on, the status, and two icon buttons. */
 .voice { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); font-size: 14px; box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
 .status { padding: 0 6px; max-width: 220px; }
 .icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); font-size: 15px; }
 .icon:hover, .icon:focus-visible { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 8%, transparent); }
 
-/* While the voice is on, the "b" lights up blue inside the logo's circle and nothing glows outside it (owner choice).
-   The light follows the voice being heard or spoken (--voice, 0 to 1, set by AssistantProvider). */
+/* While the voice is on, the logo is black with a white "b" and blue light shines from behind its edge (owner choice).
+   Quiet is a soft steady light; it blinks with the voice being heard or spoken (--voice, 0 to 1, set by AssistantProvider). */
 .voice .mark { animation: none; }
-.mark[data-glow] { --light: calc(.45 + var(--voice, 0) * .55); overflow: hidden; background: radial-gradient(circle, rgb(40 120 255 / var(--light)), #07142b 72%); color: #cfe6ff; text-shadow: 0 0 6px #4da3ff, 0 0 14px #2f86ff; }
-.mark[data-glow="talking"] { --light: calc(.7 + var(--voice, 0) * .3); }
+.mark[data-glow] { --light: calc(.3 + var(--voice, 0) * .7); background: #0b0b0b; color: #fff; box-shadow: 0 0 1px 2px rgb(159 203 255 / var(--light)), 0 0 8px 3px rgb(47 134 255 / var(--light)); transition: box-shadow .12s linear; }
+.inline .voice .mark[data-glow] { box-shadow: 0 0 2px 2px rgb(159 203 255 / var(--light)), 0 0 10px 4px rgb(47 134 255 / var(--light)); }
 @media (prefers-reduced-motion: no-preference) {
   .mark[data-glow="connecting"] { animation: pulse 1s ease-in-out infinite alternate; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mark[data-glow] { --light: .7; }
+  .mark[data-glow] { --light: .8; }
 }
-@keyframes pulse { from { opacity: .55; } to { opacity: 1; } }
+@keyframes pulse { from { opacity: .6; } to { opacity: 1; } }
 
 .inline .panel { position: absolute; bottom: calc(100% + 10px); left: 50%; translate: -50% 0; z-index: 5; text-align: left; }
 
