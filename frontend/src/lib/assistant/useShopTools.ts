@@ -153,7 +153,8 @@ const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 const nameKey = (name: string) => squash(name.replace(/^bongkey\s+/i, "").split(/\s+/).slice(0, 2).join(""));
 
 // Tools that change what the customer sees; after one of these in an answer, the screen already matches the words.
-const SCREEN_TOOLS = new Set(["open_page", "search_frames", "find_frame", "open_lens_panel", "go_back", "scroll", "wishlist", "go_to_checkout", "add_to_bag"]);
+// Bag tools count too: naming a frame that is in the bag must not open its page and close the bag.
+const SCREEN_TOOLS = new Set(["open_page", "search_frames", "find_frame", "open_lens_panel", "go_back", "scroll", "wishlist", "go_to_checkout", "add_to_bag", "get_bag", "change_bag", "keep_only"]);
 
 export type ShopTools = { run: ToolRunner; said: (text: string) => void; turnEnd: () => void };
 
@@ -197,12 +198,27 @@ export function useShopTools({ lens, checkout }: Bridge): ShopTools {
     }
   }
 
-  /** bagLines lists the bag as the assistant reads it: numbered lines and the subtotal. */
+  // The bag after the latest change; a running tool still holds the bag from when it was called.
+  const bag = useRef(cart);
+  bag.current = cart;
+  // Each bag line keeps its number for the whole visit. Numbers by place would shift after every removal, and the
+  // assistant, removing several in a row, would then remove the wrong glasses.
+  const lineNumbers = useRef(new Map<string, number>());
+  function lineNumber(lineId: string) {
+    const numbers = lineNumbers.current;
+    if (!numbers.has(lineId)) numbers.set(lineId, numbers.size + 1);
+    return numbers.get(lineId)!;
+  }
+
+  /** bagLines lists the bag as the assistant reads it, oldest first: numbered lines and the subtotal. on_screen and
+   * newest say which line "this one" and "the last one" can mean. */
   function bagLines(): Result {
+    const { items, subtotal } = bag.current;
+    const onScreen = onScreenOption();
     return {
       status: "ok",
-      lines: cart.items.map((item, index) => ({ line: index + 1, name: item.product.name, colour: item.product.color, size: item.product.size, lens: !item.lens ? "Frame only" : item.lens.kind === "custom" ? item.lens.description : item.lens.name, lens_price: item.lens?.price, quantity: item.quantity, frame_price: item.product.price })),
-      subtotal: cart.subtotal,
+      lines: items.map((item, index) => ({ line: lineNumber(item.lineId), ...(item.product.slug === onScreen ? { on_screen: true } : {}), ...(items.length > 1 && index === items.length - 1 ? { newest: true } : {}), name: item.product.name, colour: item.product.color, size: item.product.size, lens: !item.lens ? "Frame only" : item.lens.kind === "custom" ? item.lens.description : item.lens.name, lens_price: item.lens?.price, quantity: item.quantity, frame_price: item.product.price })),
+      subtotal,
     };
   }
 
@@ -361,17 +377,28 @@ export function useShopTools({ lens, checkout }: Bridge): ShopTools {
         // With one line in the bag the line number is not needed, which saves a get_bag round trip; with more, the
         // answer lists the lines so the next call can pick one.
         if (args.line === undefined && cart.items.length !== 1) return cart.items.length ? { ...bagLines(), status: "need_choice", message: "Which line? Ask the customer if it is not clear." } : fail("The bag is empty.");
-        const line = args.line === undefined ? 1 : Number(args.line);
         const quantity = Number(args.quantity);
-        const item = cart.items[line - 1];
-        if (!Number.isInteger(line) || !item) return fail(`There is no line ${args.line}. Use get_bag to read the line numbers.`);
+        const item = args.line === undefined ? cart.items[0] : cart.items.find((entry) => lineNumber(entry.lineId) === Number(args.line));
+        if (!item) return { ...bagLines(), status: "error", message: `There is no line ${args.line} in the bag now.` };
         if (!Number.isInteger(quantity) || quantity < 0 || quantity > 10) return fail("Quantity must be a whole number from 0 to 10.");
         // A lens code is one agreed pair; more of it needs a new code from staff.
         if (item.lens?.kind === "custom" && quantity > 1) return fail("A custom lens is one pair. Offer WhatsApp for a second one.");
         if (quantity === 0) cart.removeItem(item.lineId);
         else cart.updateQuantity(item.lineId, quantity);
         cart.openBag();
-        return { status: "ok", removed: quantity === 0 };
+        await settle();
+        return { ...bagLines(), ...(quantity === 0 ? { removed: item.product.name } : {}) };
+      }
+      case "keep_only": {
+        // "Keep this one, remove the others" in one step. "This one" is the frame on screen, newest line first.
+        const keep = args.line === undefined
+          ? cart.items.findLast((entry) => entry.product.slug === onScreenOption())
+          : cart.items.find((entry) => lineNumber(entry.lineId) === Number(args.line));
+        if (!keep) return { ...bagLines(), status: "need_choice", message: "Which line should stay? Nothing was removed. Ask the customer if it is not clear." };
+        for (const item of cart.items) if (item !== keep) cart.removeItem(item.lineId);
+        cart.openBag();
+        await settle();
+        return { ...bagLines(), kept: keep.product.name };
       }
       case "wishlist": {
         if (args.action === "read") {
