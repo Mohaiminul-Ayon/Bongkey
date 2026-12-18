@@ -57,6 +57,58 @@ func (r PostgresProductRepository) List(ctx context.Context, featuredOnly, inclu
 	return products, rows.Err()
 }
 
+// frameOptionLimit bounds one assistant search's rows before grouping into at most maxFrameMatches frames.
+// shortcut: a frame past the first 500 matching options is not offered; page the query if the catalog outgrows it.
+const frameOptionLimit = 500
+
+// ListFrameOptions reads every published, in-stock option (main frames and their colour/size options) that fits the
+// already-normalized search, featured frames first, then newest. Type, gender and shape come from the main frame,
+// which the shop lists; price and stock come from each option, because every option has its own.
+func (r PostgresProductRepository) ListFrameOptions(ctx context.Context, search FrameSearch) ([]frameOptionRow, error) {
+	if r.DB == nil {
+		return nil, ErrUnavailable
+	}
+	rows, err := r.DB.QueryContext(ctx, `
+		SELECT root.id, root.slug, root.name, COALESCE(c.name, ''), root.description, root.frame_type, root.gender,
+			root.brand_tier, root.material, root.shapes, root.lens_width, root.bridge_width, root.temple_length,
+			root.is_featured, o.slug, o.color, o.size, o.price, o.old_price
+		FROM products o
+		JOIN products root ON root.id = COALESCE(o.parent_product_id, o.id)
+		LEFT JOIN categories c ON c.id = root.category_id
+		WHERE o.is_active AND root.is_active AND root.parent_product_id IS NULL AND o.stock_quantity > 0
+		AND ($1 = '' OR ($1 = 'sunglasses') = (root.frame_type = 'sunglass'))
+		AND ($2 = '' OR root.gender = $2 OR ($2 <> 'unisex' AND root.gender = 'unisex'))
+		AND ($3 = '' OR $3 = ANY(root.shapes))
+		AND o.price >= $4 AND ($5 = 0 OR o.price <= $5)
+		ORDER BY root.is_featured DESC, root.id DESC, o.id
+		LIMIT $6`, search.Type, search.Gender, search.Shape, search.MinPrice, search.MaxPrice, frameOptionLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	options := make([]frameOptionRow, 0)
+	for rows.Next() {
+		var row frameOptionRow
+		frame := &row.Frame
+		if err := rows.Scan(&row.RootID, &frame.Slug, &frame.Name, &frame.Category, &frame.Description, &frame.Type, &frame.Gender,
+			&frame.PriceTier, &frame.Material, pq.Array(&frame.Shapes), &frame.LensWidth, &frame.BridgeWidth, &frame.TempleLength,
+			&frame.Featured, &row.Option.Slug, &row.Option.Colour, &row.Option.Size, &row.Option.Price, &row.Option.OldPrice); err != nil {
+			return nil, err
+		}
+		// The shop calls every non-sunglass frame an eyeglass; the assistant gets the same two words.
+		if frame.Type == "sunglass" {
+			frame.Type = "sunglasses"
+		} else {
+			frame.Type = "eyeglasses"
+		}
+		if frame.Shapes == nil {
+			frame.Shapes = []string{}
+		}
+		options = append(options, row)
+	}
+	return options, rows.Err()
+}
+
 // GetBySlug reads one published product.
 func (r PostgresProductRepository) GetBySlug(ctx context.Context, slug string) (models.Product, error) {
 	if r.DB == nil {
