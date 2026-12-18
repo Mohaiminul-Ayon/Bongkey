@@ -10,9 +10,6 @@ import (
 	"bongkey/backend/internal/security"
 )
 
-// visitorStartsPer15Minutes is how many conversations one visitor may start in the shared 15-minute window.
-const visitorStartsPer15Minutes = 5
-
 var (
 	// ErrOff means the owner has not switched the assistant on.
 	ErrOff = errors.New("assistant is off")
@@ -49,9 +46,11 @@ type Session struct {
 type Service struct {
 	Enabled    bool
 	DailyLimit int
-	Visitors   AttemptCounter
-	Daily      DailyCounter
-	Tokens     TokenIssuer
+	// VisitorLimit is how many conversations one visitor may start in the shared 15-minute window.
+	VisitorLimit int
+	Visitors     AttemptCounter
+	Daily        DailyCounter
+	Tokens       TokenIssuer
 	// KeySecret hashes the visitor's IP before the limiter stores it.
 	KeySecret string
 }
@@ -70,7 +69,7 @@ func (s Service) Start(ctx context.Context, clientIP string) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	if starts > visitorStartsPer15Minutes {
+	if starts > s.VisitorLimit {
 		return Session{}, ErrLimited
 	}
 	today, err := s.Daily.StartToday(ctx)

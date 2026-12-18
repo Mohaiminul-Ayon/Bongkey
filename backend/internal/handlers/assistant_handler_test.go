@@ -34,10 +34,10 @@ func TestAssistantStartMapsResults(t *testing.T) {
 		want    int
 	}{
 		{"off", assistant.Service{}, http.StatusServiceUnavailable},
-		{"visitor limit", assistant.Service{Enabled: true, DailyLimit: 200, Visitors: countingLimiter{visitor: 6}, Daily: countingLimiter{}, Tokens: stubTokens{}}, http.StatusTooManyRequests},
-		{"daily limit", assistant.Service{Enabled: true, DailyLimit: 200, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 201}, Tokens: stubTokens{}}, http.StatusServiceUnavailable},
-		{"provider error", assistant.Service{Enabled: true, DailyLimit: 200, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 1}, Tokens: stubTokens{err: assistant.ErrProvider}}, http.StatusBadGateway},
-		{"started", assistant.Service{Enabled: true, DailyLimit: 200, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 1}, Tokens: stubTokens{}}, http.StatusOK},
+		{"visitor limit", assistant.Service{Enabled: true, DailyLimit: 200, VisitorLimit: 5, Visitors: countingLimiter{visitor: 6}, Daily: countingLimiter{}, Tokens: stubTokens{}}, http.StatusTooManyRequests},
+		{"daily limit", assistant.Service{Enabled: true, DailyLimit: 200, VisitorLimit: 5, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 201}, Tokens: stubTokens{}}, http.StatusServiceUnavailable},
+		{"provider error", assistant.Service{Enabled: true, DailyLimit: 200, VisitorLimit: 5, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 1}, Tokens: stubTokens{err: assistant.ErrProvider}}, http.StatusBadGateway},
+		{"started", assistant.Service{Enabled: true, DailyLimit: 200, VisitorLimit: 5, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 1}, Tokens: stubTokens{}}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			router := gin.New()

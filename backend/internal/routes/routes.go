@@ -87,7 +87,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	// Same shared limiter table as coupons, with its own "assistant-ip" key kind. The API key stays here; browsers get
 	// only a single-use token whose setup is locked.
 	assistantHandler := handlers.AssistantHandler{Service: assistant.Service{
-		Enabled: cfg.AssistantEnabled, DailyLimit: cfg.AssistantDailyLimit, KeySecret: cfg.JWTSecret,
+		Enabled: cfg.AssistantEnabled, DailyLimit: cfg.AssistantDailyLimit, VisitorLimit: cfg.AssistantVisitorLimit, KeySecret: cfg.JWTSecret,
 		Visitors: auth.PostgresLoginLimiter{DB: database.DB}, Daily: assistant.PostgresDailyCounter{DB: database.DB},
 		Tokens: assistant.GeminiTokens{APIKey: cfg.GeminiAPIKey},
 	}}
