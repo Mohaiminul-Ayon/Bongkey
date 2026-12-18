@@ -3,7 +3,7 @@
     "functionDeclarations": [
       {
         "name": "search_frames",
-        "description": "Find in-stock frames and sunglasses AND open the shop page with the same filters at once, so the customer sees them while you talk. Returns at most 10 frames with description, material, sizes and the colour options that fit; if the asked colour has none, returns the colours in stock instead. Leave out any filter the customer has not given. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true.",
+        "description": "Find frames and sunglasses: opens the shop page with these filters and answers with that page as the customer sees it now. frames_in_view is in screen order with price, colour, shapes and about; not_in_view counts the rest further down. With a colour or unisex, matches marks the frames that fit, all_matches lists every fitting colour option, and other_colours lists what is in stock if none fit. Leave out any filter the customer has not given. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
@@ -91,7 +91,7 @@
       },
       {
         "name": "scroll",
-        "description": "Scroll the page (or the open panel) up or down for the customer, like their thumb. Answers where the page is now (top, middle, bottom) and the frames now in view, numbered like open_page position.",
+        "description": "Scroll the page (or the open panel) up or down for the customer, like their thumb. Answers where the page is now (top, middle, bottom) and frames_in_view, numbered like open_page position.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
@@ -130,12 +130,12 @@
       },
       {
         "name": "get_screen",
-        "description": "See which page the customer is on and the frames on their screen, in order, with visible true for the ones in view. Use it only for questions about the screen that a position cannot answer, like 'the black one here'. For 'the first one' or 'the second one', call open_page with position instead.",
+        "description": "See which page the customer is on and frames_in_view, the frames on their screen at this moment. Use it before suggesting when the customer may have moved around, and for questions like 'the black one here' or 'which of these is good'. To open 'the first one' or 'the second one', call open_page with position instead.",
         "behavior": "BLOCKING"
       },
       {
         "name": "open_page",
-        "description": "Open a page of the shop for the customer, right away. For the shop page you can add filters so the customer sees matching frames. Use slug or position only with the product page. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true. A product answer has opened: the name of the frame now on screen; say that name. account is sign in, create an account, or the signed-in profile with past orders. return_request is the return or exchange form.",
+        "description": "Open a page of the shop for the customer, right away. For the shop page you can add filters; it answers with frames_in_view like search_frames. Use slug or position only with the product page. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true. A product answer has opened: the name of the frame now on screen; say that name. account is sign in, create an account, or the signed-in profile with past orders. return_request is the return or exchange form.",
         "behavior": "BLOCKING",
         "parameters": {
           "type": "OBJECT",
@@ -345,6 +345,11 @@
             "action"
           ]
         }
+      },
+      {
+        "name": "end_call",
+        "description": "End this voice call. Call it as soon as the customer says goodbye, says they don't need help anymore, or says you are not helping. Then say one short goodbye line; the call closes after it. Never for a no to one offer, like 'no lenses'.",
+        "behavior": "BLOCKING"
       },
       {
         "name": "get_shop_info",

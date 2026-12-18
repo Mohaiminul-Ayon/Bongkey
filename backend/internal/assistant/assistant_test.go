@@ -117,7 +117,7 @@ func TestGeminiTokensLocksSetup(t *testing.T) {
 		t.Fatalf("setup = %v", setup)
 	}
 	tools, _ := setup["tools"].([]any)
-	if len(tools) != 1 || !strings.Contains(string(toolDeclarations), `"name": "go_to_checkout"`) {
+	if len(tools) != 1 || !strings.Contains(string(toolDeclarations), `"name": "go_to_checkout"`) || !strings.Contains(string(toolDeclarations), `"name": "end_call"`) {
 		t.Fatalf("tools = %v", setup["tools"])
 	}
 	if strings.Contains(string(toolDeclarations), "place_order") {
