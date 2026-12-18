@@ -48,7 +48,9 @@ export function useNavigator() {
       }
 
       closeBag();
-      router.push(target.path);
+      // The same shop list again stays where it is: a push would jump it back to the top, away from the frames in view.
+      const same = request.page === "shop" && window.location.pathname + window.location.search === target.path;
+      if (!same) router.push(target.path);
       setAnnouncement(`Opened ${target.path}`);
       return { status: "ok", now_on: target.path, ...(request.page === "product" && opened ? { opened } : {}) };
     },
