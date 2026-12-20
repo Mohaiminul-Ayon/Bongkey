@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"bongkey/backend/internal/assistant"
 	"bongkey/backend/internal/audit"
 	"bongkey/backend/internal/auth"
 	"bongkey/backend/internal/callbacks"
@@ -83,6 +84,13 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	// Same shared limiter table as tracking, with its own "coupon-check-ip" key kind.
 	// Same shared limiter table as coupons, with its own "lens-quote-ip" key kind.
 	lensQuotes := handlers.LensQuoteHandler{Service: lensquotes.Service{Store: lensquotes.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, KeySecret: cfg.JWTSecret}}
+	// Same shared limiter table as coupons, with its own "assistant-ip" key kind. The API key stays here; browsers get
+	// only a single-use token whose setup is locked.
+	assistantHandler := handlers.AssistantHandler{Service: assistant.Service{
+		Enabled: cfg.AssistantEnabled, DailyLimit: cfg.AssistantDailyLimit, VisitorLimit: cfg.AssistantVisitorLimit, KeySecret: cfg.JWTSecret,
+		Visitors: auth.PostgresLoginLimiter{DB: database.DB}, Daily: assistant.PostgresDailyCounter{DB: database.DB},
+		Tokens: assistant.GeminiTokens{APIKey: cfg.GeminiAPIKey},
+	}}
 	couponHandler := handlers.CouponHandler{Service: coupons.Service{Store: coupons.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, KeySecret: cfg.JWTSecret}}
 	deliverySettings := handlers.DeliverySettingsHandler{Service: delivery.Service{Store: delivery.PostgresRepository{DB: database.DB}}}
 	emailCodes := handlers.EmailOTPHandler{Service: emailotp.Service{
@@ -132,6 +140,9 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	router.GET("/api/products/featured", products.ListFeaturedProducts)
 	router.GET("/api/products/:slug", products.GetProduct)
 	router.GET("/api/products/:slug/lens-packages", lensPackages.ListForProduct)
+	router.GET("/api/assistant/frames", products.SearchFrames)
+	router.GET("/api/assistant", assistantHandler.Status)
+	router.POST("/api/assistant/session", assistantHandler.Start)
 	router.GET("/api/categories", categories.ListCategories)
 	router.GET("/api/frame-shapes", shapes.List)
 	router.GET("/api/delivery-settings", deliverySettings.Get)
