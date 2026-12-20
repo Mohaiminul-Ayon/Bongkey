@@ -141,6 +141,9 @@
 .swatch[data-finish="crystal"] { --swatch: linear-gradient(135deg, rgba(255, 255, 255, .9), var(--finish-crystal)); }
 
 .stage { position: relative; display: grid; min-width: 0; place-items: center; }
+/* The face is a button that starts the voice assistant; it keeps the drawing's layout and looks like the drawing. */
+.talkTap { display: grid; width: 100%; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.talkTap:focus-visible { outline: 2px solid var(--foreground); outline-offset: 6px; border-radius: 12px; }
 /* A soft studio disc behind the head gives the line drawing depth on large screens. */
 .stage::before {
   content: "";
@@ -187,6 +190,22 @@
 .line { fill: none; stroke: var(--line); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .fine { stroke-width: 1.1; opacity: .75; }
 .brow { fill: none; stroke: var(--line); stroke-width: 3; stroke-linecap: round; }
+/* Assistant moods, all CSS so they never fight the GSAP idle motion. Talking drops the jaw over a dark mouth;
+   listening lifts the brows and shows the smile corners. */
+.mouth { fill: color-mix(in srgb, var(--ink) 35%, var(--hero-bg)); transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0); }
+.jaw, .browLift { transition: transform .3s ease; }
+.smile { opacity: 0; transition: opacity .3s ease; }
+.art[data-mood="listening"] .smile { opacity: 1; }
+.art[data-mood="listening"] .browLift { transform: translateY(-4px); }
+.art[data-mood="talking"] .jaw { transform: translateY(5px); }
+.art[data-mood="talking"] .mouth { transform: scaleY(.6); }
+@media (prefers-reduced-motion: no-preference) {
+  .art[data-mood="talking"] .jaw { animation: jaw 1.1s ease-in-out infinite; }
+  .art[data-mood="talking"] .mouth { animation: mouth 1.1s ease-in-out infinite; }
+}
+/* Uneven steps read as syllables; a steady sine looks mechanical. Both keyframes share timing so lip and mouth move together. */
+@keyframes jaw { 0%, 100% { transform: translateY(1px); } 18% { transform: translateY(7px); } 32% { transform: translateY(3px); } 50% { transform: translateY(9px); } 66% { transform: translateY(2px); } 82% { transform: translateY(6px); } }
+@keyframes mouth { 0%, 100% { transform: scaleY(.1); } 18% { transform: scaleY(.75); } 32% { transform: scaleY(.3); } 50% { transform: scaleY(1); } 66% { transform: scaleY(.2); } 82% { transform: scaleY(.6); } }
 .iris { fill: color-mix(in srgb, var(--ink) 10%, transparent); stroke: var(--line); stroke-width: 1.3; }
 .pupil { fill: var(--ink); }
 .catchlight { fill: var(--hero-bg); }

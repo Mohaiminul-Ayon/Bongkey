@@ -1,0 +1,57 @@
+/* Bottom-right corner; on checkout it sits on the left so it never covers the order summary and Place order button. */
+.dock { position: fixed; right: 20px; bottom: 20px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.dock[data-checkout] { right: auto; left: 20px; align-items: flex-start; }
+
+/* Under the hero face: in the page flow, with the panel opening upward over the drawing. */
+.inline { position: relative; display: flex; justify-content: center; margin-top: 14px; }
+/* The hero copy is a quiet text button in the caption's style, so it does not compete with the drawing. */
+.inline .pill { gap: 8px; padding: 4px 8px; border: 0; background: none; box-shadow: none; color: var(--muted); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
+.inline .pill:hover { color: var(--foreground); }
+.inline .mark { width: 22px; height: 22px; font-size: 13px; }
+.inline .voice { gap: 12px; padding: 8px; box-shadow: none; font-size: 13px; }
+.inline .voice .mark { width: 52px; height: 52px; font-size: 28px; }
+/* Voice mode replaces the pill with a slim bar: the logo with blue light behind it while the voice is on, the status, and two icon buttons. */
+.voice { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); font-size: 14px; box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
+.status { padding: 0 6px; max-width: 220px; }
+.icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--muted); font-size: 15px; }
+.icon:hover, .icon:focus-visible { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+
+/* While the voice is on, the logo is black with a white "b" and blue light shines from behind its edge (owner choice).
+   Quiet is a soft steady light; it blinks with the voice being heard or spoken (--voice, 0 to 1, set by AssistantProvider). */
+.voice .mark { animation: none; }
+.mark[data-glow] { --light: calc(.3 + var(--voice, 0) * .7); background: #0b0b0b; color: #fff; box-shadow: 0 0 1px 2px rgb(159 203 255 / var(--light)), 0 0 8px 3px rgb(47 134 255 / var(--light)); transition: box-shadow .12s linear; }
+.inline .voice .mark[data-glow] { box-shadow: 0 0 2px 2px rgb(159 203 255 / var(--light)), 0 0 10px 4px rgb(47 134 255 / var(--light)); }
+@media (prefers-reduced-motion: no-preference) {
+  .mark[data-glow="connecting"] { animation: pulse 1s ease-in-out infinite alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark[data-glow] { --light: .8; }
+}
+@keyframes pulse { from { opacity: .6; } to { opacity: 1; } }
+
+.inline .panel { position: absolute; bottom: calc(100% + 10px); left: 50%; translate: -50% 0; z-index: 5; text-align: left; }
+
+.pill { display: flex; align-items: center; gap: 10px; padding: 6px 18px 6px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); font-size: 14px; font-weight: 500; box-shadow: 0 6px 24px rgb(0 0 0 / .18); cursor: pointer; }
+.pill:focus-visible { outline: 2px solid var(--foreground); outline-offset: 3px; }
+
+/* The "b" monogram from the logo, in a circle that blinks now and then so the pill feels alive. */
+.mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--foreground); color: var(--surface); font-family: Georgia, serif; font-size: 20px; font-style: italic; }
+@media (prefers-reduced-motion: no-preference) {
+  .mark { animation: blink 5s ease-in-out infinite; }
+}
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.15); } }
+
+.panel { display: flex; flex-direction: column; width: min(340px, calc(100vw - 40px)); max-height: min(440px, 60vh); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--foreground); box-shadow: 0 12px 40px rgb(0 0 0 / .22); }
+.lines { flex: 1; overflow-y: auto; margin: 0; padding: 14px; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.line { max-width: 85%; padding: 8px 12px; border-radius: 14px; font-size: 14px; line-height: 1.45; background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.line[data-from="customer"] { align-self: flex-end; background: var(--foreground); color: var(--surface); }
+.form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
+.input { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: inherit; font-size: 14px; }
+.send { padding: 8px 14px; border-radius: 999px; background: var(--foreground); color: var(--surface); font-size: 14px; font-weight: 500; }
+
+/* Phones: a smaller pill closer to the edge. */
+@media (max-width: 640px) {
+  .dock { right: 12px; bottom: 12px; }
+  .dock[data-checkout] { left: 12px; }
+  .pill { padding-right: 14px; font-size: 13px; }
+}
