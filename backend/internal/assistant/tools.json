@@ -1,0 +1,472 @@
+[
+  {
+    "functionDeclarations": [
+      {
+        "name": "search_frames",
+        "description": "Find frames and sunglasses: opens the shop page with these filters and answers with that page as the customer sees it now. frames_in_view is in screen order with price, colour, shapes and about; not_in_view counts the rest further down. With a colour or unisex, matches marks the frames that fit, all_matches lists every fitting colour option, and other_colours lists what is in stock if none fit. Leave out any filter the customer has not given. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "type": {
+              "type": "STRING",
+              "enum": [
+                "eyeglasses",
+                "sunglasses"
+              ]
+            },
+            "gender": {
+              "type": "STRING",
+              "enum": [
+                "men",
+                "women",
+                "unisex"
+              ],
+              "description": "men and women also get unisex frames"
+            },
+            "shape": {
+              "type": "STRING",
+              "enum": [
+                "round",
+                "oval",
+                "rectangle",
+                "square",
+                "cat_eye",
+                "aviator",
+                "geometric",
+                "wayfarer"
+              ]
+            },
+            "colour": {
+              "type": "STRING",
+              "description": "Colour words, for example black or gold"
+            },
+            "min_price": {
+              "type": "INTEGER",
+              "description": "Lowest frame price in taka"
+            },
+            "max_price": {
+              "type": "INTEGER",
+              "description": "Highest frame price in taka"
+            },
+            "confirmed": {
+              "type": "BOOLEAN"
+            }
+          }
+        }
+      },
+      {
+        "name": "find_frame",
+        "description": "Open a frame the customer names (\"Sylhet Green\", \"Dhaka Aviator\", \"the Noor gold one\") right away. Pass the words they said, even if they sound misheard; the shop finds the closest frame name and opens its page. need_choice lists close candidates to ask about. The answer's opened is the frame now on screen; say that name.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "name": {
+              "type": "STRING",
+              "description": "The frame name words the customer said"
+            }
+          },
+          "required": [
+            "name"
+          ]
+        }
+      },
+      {
+        "name": "get_frame_details",
+        "description": "Get one frame's details, its colour and size options, prices and whether each is in stock.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "slug": {
+              "type": "STRING",
+              "description": "The frame or option slug from search_frames"
+            }
+          },
+          "required": [
+            "slug"
+          ]
+        }
+      },
+      {
+        "name": "scroll",
+        "description": "Scroll the page (or the open panel) up or down for the customer, like their thumb. Answers where the page is now (top, middle, bottom) and frames_in_view, numbered like open_page position.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "direction": {
+              "type": "STRING",
+              "enum": [
+                "up",
+                "down",
+                "top",
+                "bottom"
+              ]
+            }
+          },
+          "required": [
+            "direction"
+          ]
+        }
+      },
+      {
+        "name": "point_to",
+        "description": "Bring something on the current page into view and highlight it: a box to fill in (email, order number, phone), a button (Sign in, Create an account) or a section. A box gets the cursor so the keyboard opens. It never clicks or types. On error it lists what is on screen; pick from that.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "what": {
+              "type": "STRING",
+              "description": "The words on the page, like \"Email address\", \"Order number\", \"Create an account\"."
+            }
+          },
+          "required": [
+            "what"
+          ]
+        }
+      },
+      {
+        "name": "get_screen",
+        "description": "See which page the customer is on and frames_in_view, the frames on their screen at this moment. Use it before suggesting when the customer may have moved around, and for questions like 'the black one here' or 'which of these is good'. To open 'the first one' or 'the second one', call open_page with position instead.",
+        "behavior": "BLOCKING"
+      },
+      {
+        "name": "open_page",
+        "description": "Open a page of the shop for the customer, right away. For the shop page you can add filters; it answers with frames_in_view like search_frames. Use slug or position only with the product page. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true. A product answer has opened: the name of the frame now on screen; say that name. account is sign in, create an account, or the signed-in profile with past orders. return_request is the return or exchange form.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "page": {
+              "type": "STRING",
+              "enum": [
+                "home",
+                "shop",
+                "product",
+                "bag",
+                "wishlist",
+                "track_order",
+                "return_policy",
+                "return_request",
+                "account"
+              ]
+            },
+            "slug": {
+              "type": "STRING",
+              "description": "Product page: the slug from search results or another tool answer. Never invent one."
+            },
+            "type": {
+              "type": "STRING",
+              "enum": [
+                "eyeglasses",
+                "sunglasses"
+              ],
+              "description": "Shop page only"
+            },
+            "gender": {
+              "type": "STRING",
+              "enum": [
+                "men",
+                "women"
+              ],
+              "description": "Shop page only"
+            },
+            "shape": {
+              "type": "STRING",
+              "enum": [
+                "round",
+                "oval",
+                "rectangle",
+                "square",
+                "cat_eye",
+                "aviator",
+                "geometric",
+                "wayfarer"
+              ],
+              "description": "Shop page only"
+            },
+            "min_price": {
+              "type": "INTEGER",
+              "description": "Shop page only, taka"
+            },
+            "max_price": {
+              "type": "INTEGER",
+              "description": "Shop page only, taka"
+            },
+            "sort": {
+              "type": "STRING",
+              "enum": [
+                "price_asc",
+                "price_desc"
+              ],
+              "description": "Shop page only"
+            },
+            "confirmed": {
+              "type": "BOOLEAN",
+              "description": "True only after the customer agreed to leave checkout"
+            },
+            "position": {
+              "type": "INTEGER",
+              "description": "Product page only: open the frame at this place on the customer's screen, 1 = first one they see. Only when the customer points at the screen; for a frame you named, use its slug."
+            }
+          },
+          "required": [
+            "page"
+          ]
+        }
+      },
+      {
+        "name": "go_back",
+        "description": "Go back to the previous page, like the Back button. On the lens panel it closes the panel. If the answer is need_choice, the customer is in checkout: ask if they want to leave, then call again with confirmed true.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "confirmed": {
+              "type": "BOOLEAN"
+            }
+          }
+        }
+      },
+      {
+        "name": "add_to_bag",
+        "description": "Put one frame option in the bag without lenses, after the customer has chosen it. Ask which colour or size first when there are several. Opens the bag so the customer sees it. Answers sold_out with the options still in stock.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "slug": {
+              "type": "STRING",
+              "description": "The chosen option's slug. Leave out on a frame's page: the colour on screen is added."
+            }
+          },
+          "required": []
+        }
+      },
+      {
+        "name": "get_bag",
+        "description": "Read the bag, oldest first: each line's number, frame, colour, lens, quantity and price, and the subtotal. on_screen marks the frame on the page now, newest the one added last. A line keeps its number after others are removed, so numbers can have gaps.",
+        "behavior": "BLOCKING"
+      },
+      {
+        "name": "change_bag",
+        "description": "Change the quantity of one bag line, or remove it with quantity 0. To keep one and remove all the others, use keep_only instead. Call it at once: leave out line unless you know it. If the bag has several lines it answers need_choice with the lines; then call again with the line, asking the customer only if it is unclear.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "line": {
+              "type": "INTEGER",
+              "description": "The line's own number from the latest bag answer, not its place in the list"
+            },
+            "quantity": {
+              "type": "INTEGER",
+              "description": "New quantity; 0 removes the line"
+            }
+          },
+          "required": [
+            "quantity"
+          ]
+        }
+      },
+      {
+        "name": "keep_only",
+        "description": "Keep one bag line and remove all the others in one step, for \"keep this, remove the others\", \"baki gulo baad den\" or \"শুধু এটা রাখুন, বাকিগুলো সরান\". On a frame's page leave out line for \"this one\". For the one added last, use the line marked newest. Answers the bag that is left; need_choice means nothing was removed.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "line": {
+              "type": "INTEGER",
+              "description": "The number of the line to keep, from the latest bag answer"
+            }
+          }
+        }
+      },
+      {
+        "name": "open_lens_panel",
+        "description": "Open the frame's page with the lens panel on screen, and get the panel's first step back. Fill in eye powers only if the customer said them; then the panel starts at the prescription lenses with the powers set. Continue with lens_panel.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "slug": {
+              "type": "STRING",
+              "description": "The chosen frame's slug. Leave out when the customer is on that frame's page. Never invent one."
+            },
+            "right_eye": {
+              "type": "NUMBER",
+              "description": "Right eye SPH, for example -1.25"
+            },
+            "left_eye": {
+              "type": "NUMBER",
+              "description": "Left eye SPH, for example -1.50"
+            },
+            "confirmed": {
+              "type": "BOOLEAN",
+              "description": "True only after the customer agreed to leave checkout"
+            }
+          },
+          "required": []
+        }
+      },
+      {
+        "name": "lens_panel",
+        "description": "Read or act on the open lens panel, step by step, like the customer's taps. Every answer shows the panel after the action: step, options with ids, chosen lens, eye powers, the attached prescription file and the next button. Actions: read; choose_type (kind with_power, no_power, custom or code); choose_lens (lens_id from options); set_power (right_eye, left_eye: a power or \"unsure\"); enter_code (code, 10 letters and numbers); show_upload (scrolls to the prescription box); next (presses the main button: Continue, Check code or Add to bag); back.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "action": {
+              "type": "STRING",
+              "enum": [
+                "read",
+                "choose_type",
+                "choose_lens",
+                "set_power",
+                "enter_code",
+                "show_upload",
+                "next",
+                "back"
+              ]
+            },
+            "kind": {
+              "type": "STRING",
+              "enum": [
+                "with_power",
+                "no_power",
+                "custom",
+                "code"
+              ]
+            },
+            "lens_id": {
+              "type": "STRING"
+            },
+            "right_eye": {
+              "type": "NUMBER"
+            },
+            "left_eye": {
+              "type": "NUMBER"
+            },
+            "code": {
+              "type": "STRING"
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
+      },
+      {
+        "name": "end_call",
+        "description": "End this voice call. Call it as soon as the customer says goodbye, says they don't need help anymore, or says you are not helping. Then say one short goodbye line; the call closes after it. Never for a no to one offer, like 'no lenses'.",
+        "behavior": "BLOCKING"
+      },
+      {
+        "name": "get_shop_info",
+        "description": "Get the shop's current delivery charges, payment options or return and exchange rules.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "topic": {
+              "type": "STRING",
+              "enum": [
+                "delivery",
+                "payment",
+                "returns"
+              ]
+            }
+          },
+          "required": [
+            "topic"
+          ]
+        }
+      },
+      {
+        "name": "wishlist",
+        "description": "The customer's wishlist. add saves a frame they like but are not buying yet; remove takes one out; read opens the wishlist page and lists the saved frames with prices. To buy a saved frame, use add_to_bag with its slug.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "action": {
+              "type": "STRING",
+              "enum": [
+                "add",
+                "remove",
+                "read"
+              ]
+            },
+            "slug": {
+              "type": "STRING",
+              "description": "For add: the frame's slug, or leave out on a frame's page. For remove: the slug from wishlist read, or the frame's name as the customer said it."
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
+      },
+      {
+        "name": "go_to_checkout",
+        "description": "Open checkout when the customer is ready, and get the checkout form's state back. Continue with the checkout tool. The customer fills in the form and places the order.",
+        "behavior": "BLOCKING"
+      },
+      {
+        "name": "checkout",
+        "description": "Read or help with the open checkout. Every answer shows the form: which details are filled (yes or no only), district, delivery charge, total, coupon, payment, missing prescriptions and what is still missing before Place order. Actions: read; set_district (district, official spelling); choose_payment (method); apply_coupon (code the customer said); show_field (scrolls to and focuses a field so the customer can type or tap). You can never type the customer's details or place the order.",
+        "behavior": "BLOCKING",
+        "parameters": {
+          "type": "OBJECT",
+          "properties": {
+            "action": {
+              "type": "STRING",
+              "enum": [
+                "read",
+                "set_district",
+                "choose_payment",
+                "apply_coupon",
+                "show_field"
+              ]
+            },
+            "district": {
+              "type": "STRING"
+            },
+            "method": {
+              "type": "STRING",
+              "enum": [
+                "cash_on_delivery",
+                "bkash"
+              ]
+            },
+            "code": {
+              "type": "STRING"
+            },
+            "field": {
+              "type": "STRING",
+              "enum": [
+                "name",
+                "phone",
+                "email",
+                "address",
+                "district",
+                "note",
+                "prescription",
+                "coupon",
+                "payment",
+                "order_button"
+              ]
+            }
+          },
+          "required": [
+            "action"
+          ]
+        }
+      }
+    ]
+  }
+]

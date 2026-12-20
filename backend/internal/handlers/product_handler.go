@@ -96,6 +96,32 @@ func (h ProductHandler) ListProducts(c *gin.Context) {
 	h.listProducts(c, false, false, catalog.ListFilter{MinPrice: minPrice, MaxPrice: maxPrice, Sort: c.Query("sort")})
 }
 
+// SearchFrames answers the shop assistant's frame search: up to 10 in-stock frames with only the options that fit.
+// It is public and read-only like the catalog, and never returns stock counts.
+func (h ProductHandler) SearchFrames(c *gin.Context) {
+	minPrice, ok := queryInt(c, "min_price")
+	if !ok {
+		return
+	}
+	maxPrice, ok := queryInt(c, "max_price")
+	if !ok {
+		return
+	}
+	result, err := h.Service.SearchFrames(c.Request.Context(), catalog.FrameSearch{
+		Type: c.Query("type"), Gender: c.Query("gender"), Shape: c.Query("shape"), Colour: c.Query("colour"),
+		MinPrice: minPrice, MaxPrice: maxPrice,
+	})
+	if errors.Is(err, catalog.ErrInvalidFilter) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "type, gender, shape, colour or price is not valid"})
+		return
+	}
+	if err != nil {
+		productError(c, err, "could not search frames")
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
 // ListFeaturedProducts returns published featured products.
 func (h ProductHandler) ListFeaturedProducts(c *gin.Context) {
 	h.listProducts(c, true, false, catalog.ListFilter{})
