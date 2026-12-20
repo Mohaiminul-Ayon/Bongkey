@@ -52,7 +52,7 @@ func MigrateAndSeed(cfg config.Config) error {
 	if _, err := DB.Exec(schemaSQL); err != nil {
 		return err
 	}
-	for _, name := range []string{"002_guest_order_access.sql", "003_stock_quantity_nonnegative.sql", "004_email_otp.sql", "005_checkout_idempotency.sql", "006_order_fulfillment.sql", "007_delivery_settings.sql", "008_product_variants.sql", "009_delivery_zones.sql", "010_admin_login_limits.sql", "011_lens_packages.sql", "012_lens_orders.sql", "013_prescription_review.sql", "014_manual_payments.sql", "015_advance_policies.sql", "016_delivery_tracking.sql", "017_frame_line_price_final.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql", "022_audit_log.sql", "023_customer_passwords.sql", "024_callback_requests.sql", "025_return_requests.sql", "026_product_gallery.sql", "027_order_staff_note.sql", "028_coupons.sql", "029_lens_quotes.sql", "030_frame_shapes.sql", "031_delivery_problems.sql", "032_not_in_stock.sql", "033_staff_orders.sql", "034_staff_accounts.sql"} {
+	for _, name := range []string{"002_guest_order_access.sql", "003_stock_quantity_nonnegative.sql", "004_email_otp.sql", "005_checkout_idempotency.sql", "006_order_fulfillment.sql", "007_delivery_settings.sql", "008_product_variants.sql", "009_delivery_zones.sql", "010_admin_login_limits.sql", "011_lens_packages.sql", "012_lens_orders.sql", "013_prescription_review.sql", "014_manual_payments.sql", "015_advance_policies.sql", "016_delivery_tracking.sql", "017_frame_line_price_final.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql", "022_audit_log.sql", "023_customer_passwords.sql", "024_callback_requests.sql", "025_return_requests.sql", "026_product_gallery.sql", "027_order_staff_note.sql", "028_coupons.sql", "029_lens_quotes.sql", "030_frame_shapes.sql", "031_delivery_problems.sql", "032_not_in_stock.sql", "033_staff_orders.sql", "034_staff_accounts.sql", "035_assistant_sessions.sql"} {
 		migration, err := os.ReadFile(filepath.Join(cfg.ProjectRoot, "backend", "migrations", name))
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", name, err)
@@ -181,45 +181,87 @@ type seedProduct struct {
 	Material, Color, Size                        string
 	LensWidth, BridgeWidth, TempleLength         string
 	Featured                                     bool
+	// Shapes and Description give the shop's assistant real facts to choose from, as a real frame would have.
+	Shapes      []string
+	Description string
 }
 
 // seedProducts inserts local catalog examples while products.stock_quantity remains the stock source.
 func seedProducts() error {
 	items := []seedProduct{
-		{"Bongkey Classic Black Blue-Cut", "Blue-Cut Glasses", "unisex", "budget", "blue_cut", 1190, 1590, 18, "TR90", "Matte Black", "Medium", "52 mm", "18 mm", "140 mm", true},
-		{"Bongkey Urban Clear Frame", "Blue-Cut Glasses", "unisex", "mid_range", "blue_cut", 1490, 1990, 14, "Acetate", "Crystal Clear", "Medium", "51 mm", "19 mm", "142 mm", true},
-		{"Bongkey Premium Metal Round", "Premium Collection", "unisex", "premium", "premium_frame", 2690, 3290, 9, "Stainless Steel", "Champagne Gold", "Medium", "50 mm", "20 mm", "145 mm", true},
-		{"Bongkey Daily Sunglass", "Sunglasses", "women", "mid_range", "sunglass", 1790, 2290, 20, "Acetate", "Tortoise Brown", "Medium", "54 mm", "17 mm", "142 mm", true},
-		{"Bongkey Metal Pro Rectangle", "Men's Frames", "men", "premium", "prescription_ready", 2490, 2990, 7, "Stainless Steel", "Gunmetal", "Large", "55 mm", "19 mm", "145 mm", true},
-		{"Bongkey Lite Round Everyday", "Budget Picks", "unisex", "budget", "prescription_ready", 990, 1290, 30, "Polycarbonate", "Crystal Grey", "Small", "49 mm", "20 mm", "138 mm", true},
-		{"Bongkey Office Blue Slim", "Blue-Cut Glasses", "men", "mid_range", "blue_cut", 1590, 2090, 16, "TR90", "Navy Black", "Large", "54 mm", "18 mm", "145 mm", true},
-		{"Bongkey Noor Gold Rim", "Women's Frames", "women", "premium", "premium_frame", 2290, 2790, 12, "Metal", "Soft Gold", "Small", "49 mm", "19 mm", "140 mm", true},
-		{"Bongkey Dhaka Aviator", "Sunglasses", "men", "mid_range", "sunglass", 1890, 2390, 17, "Metal", "Black Gold", "Large", "58 mm", "14 mm", "145 mm", false},
-		{"Bongkey Campus Clear Blue-Cut", "Blue-Cut Glasses", "unisex", "budget", "blue_cut", 1090, 1490, 25, "Polycarbonate", "Transparent Grey", "Medium", "51 mm", "18 mm", "140 mm", false},
-		{"Bongkey Premium Acetate Square", "Premium Collection", "unisex", "premium", "premium_frame", 2990, 3590, 6, "Acetate", "Deep Havana", "Large", "53 mm", "18 mm", "145 mm", false},
-		{"Bongkey Soft Pink Frame", "Women's Frames", "women", "budget", "prescription_ready", 1290, 1690, 19, "TR90", "Dusty Pink", "Small", "50 mm", "17 mm", "138 mm", false},
-		{"Bongkey Executive Black", "Men's Frames", "men", "mid_range", "prescription_ready", 1690, 2190, 15, "TR90", "Charcoal Black", "Large", "55 mm", "18 mm", "145 mm", false},
-		{"Bongkey Coastal Brown Sunglass", "Sunglasses", "unisex", "budget", "sunglass", 1390, 1790, 22, "Polycarbonate", "Coffee Brown", "Medium", "53 mm", "18 mm", "142 mm", false},
-		{"Bongkey AirLite Blue-Cut", "Blue-Cut Glasses", "women", "premium", "blue_cut", 2590, 3190, 8, "Titanium Alloy", "Rose Gold", "Medium", "52 mm", "17 mm", "140 mm", false},
-		{"Bongkey Student Black Frame", "Budget Picks", "unisex", "budget", "prescription_ready", 890, 1190, 35, "Polycarbonate", "Black", "Medium", "51 mm", "18 mm", "140 mm", false},
-		{"Bongkey Chattogram Metal", "Men's Frames", "men", "premium", "premium_frame", 2790, 3390, 5, "Stainless Steel", "Silver", "Large", "54 mm", "18 mm", "145 mm", false},
-		{"Bongkey Eid Edit Gold", "Premium Collection", "women", "premium", "premium_frame", 2890, 3490, 10, "Acetate Metal", "Pearl Gold", "Medium", "53 mm", "16 mm", "142 mm", false},
-		{"Bongkey Minimal Grey", "Prescription-ready", "unisex", "mid_range", "prescription_ready", 1590, 2090, 18, "TR90", "Ash Grey", "Medium", "52 mm", "18 mm", "142 mm", false},
-		{"Bongkey Sylhet Green Sunglass", "Sunglasses", "unisex", "mid_range", "sunglass", 1690, 2190, 13, "Metal", "Forest Green", "Medium", "51 mm", "20 mm", "142 mm", false},
+		{"Bongkey Classic Black Blue-Cut", "Blue-Cut Glasses", "unisex", "budget", "blue_cut", 1190, 1590, 18, "TR90", "Matte Black", "Medium", "52 mm", "18 mm", "140 mm", true,
+			[]string{"rectangle"},
+			"A classic black rectangle frame in light, bendable TR90. Good for daily study or office work, and it pairs well with a blue-cut lens for long screen hours. The medium size (52 mm lens) fits most faces. A plain, safe choice rather than a fashion statement."},
+		{"Bongkey Urban Clear Frame", "Blue-Cut Glasses", "unisex", "mid_range", "blue_cut", 1490, 1990, 14, "Acetate", "Crystal Clear", "Medium", "51 mm", "19 mm", "142 mm", true,
+			[]string{"square"},
+			"A see-through square frame in acetate, a solid plastic that keeps its shape and colour. The clear look feels modern and goes with any outfit. The medium size (51 mm lens) fits most faces. Acetate is heavier than TR90, so this is not the lightest pick for very long wear."},
+		{"Bongkey Premium Metal Round", "Premium Collection", "unisex", "premium", "premium_frame", 2690, 3290, 9, "Stainless Steel", "Champagne Gold", "Medium", "50 mm", "20 mm", "145 mm", true,
+			[]string{"round"},
+			"A slim round frame in champagne-gold stainless steel: thin, strong and vintage-looking. Suits square or angular faces and smart or formal outfits. Small round lenses (50 mm) with a wide 20 mm bridge; very strong powers can show thick lens edges in a round frame."},
+		{"Bongkey Daily Sunglass", "Sunglasses", "women", "mid_range", "sunglass", 1790, 2290, 20, "Acetate", "Tortoise Brown", "Medium", "54 mm", "17 mm", "142 mm", true,
+			[]string{"round"},
+			"A tortoise-brown acetate sunglass with a soft round shape, for everyday outings, travel and the beach. The 54 mm lenses cover the eyes well. Designed for women."},
+		{"Bongkey Metal Pro Rectangle", "Men's Frames", "men", "premium", "prescription_ready", 2490, 2990, 7, "Stainless Steel", "Gunmetal", "Large", "55 mm", "19 mm", "145 mm", true,
+			[]string{"rectangle"},
+			"A sharp gunmetal rectangle frame in stainless steel, thin but strong, for a professional look at work and in meetings. The large size (55 mm lens, 145 mm temples) fits wider faces and may feel loose on a small face. Designed for men."},
+		{"Bongkey Lite Round Everyday", "Budget Picks", "unisex", "budget", "prescription_ready", 990, 1290, 30, "Polycarbonate", "Crystal Grey", "Small", "49 mm", "20 mm", "138 mm", true,
+			[]string{"round"},
+			"An affordable round frame in light polycarbonate, in a soft crystal grey. Good for students and everyday wear. The small size (49 mm lens, 138 mm temples) suits narrow faces and may feel tight on a wide face."},
+		{"Bongkey Office Blue Slim", "Blue-Cut Glasses", "men", "mid_range", "blue_cut", 1590, 2090, 16, "TR90", "Navy Black", "Large", "54 mm", "18 mm", "145 mm", true,
+			[]string{"rectangle"},
+			"A slim navy-black rectangle frame in light, bendable TR90, made for long office and computer days. Pairs well with a blue-cut lens. The large size (54 mm lens) fits medium to wide faces. Designed for men."},
+		{"Bongkey Noor Gold Rim", "Women's Frames", "women", "premium", "premium_frame", 2290, 2790, 12, "Metal", "Soft Gold", "Small", "49 mm", "19 mm", "140 mm", true,
+			[]string{"cat_eye"},
+			"A slim metal frame with a gentle cat-eye lift, for women who want an elegant look at work, parties and weddings. The small size (49 mm lens) suits narrow and medium faces."},
+		{"Bongkey Dhaka Aviator", "Sunglasses", "men", "mid_range", "sunglass", 1890, 2390, 17, "Metal", "Black Gold", "Large", "58 mm", "14 mm", "145 mm", false,
+			[]string{"aviator"},
+			"A classic aviator sunglass with a black and gold metal frame and large 58 mm lenses for wide cover. Good for riding, driving and outdoor days. The large size suits medium to wide faces, and the narrow 14 mm bridge sits close on the nose. Designed for men."},
+		{"Bongkey Campus Clear Blue-Cut", "Blue-Cut Glasses", "unisex", "budget", "blue_cut", 1090, 1490, 25, "Polycarbonate", "Transparent Grey", "Medium", "51 mm", "18 mm", "140 mm", false,
+			[]string{"square"},
+			"A budget square frame in transparent grey polycarbonate, made for students with long study and screen hours. Pairs well with a blue-cut lens. The medium size (51 mm lens) fits most faces."},
+		{"Bongkey Premium Acetate Square", "Premium Collection", "unisex", "premium", "premium_frame", 2990, 3590, 6, "Acetate", "Deep Havana", "Large", "53 mm", "18 mm", "145 mm", false,
+			[]string{"square"},
+			"A bold square frame in deep havana (dark tortoise) acetate with a thick, rich look. Suits round or oval faces and anyone who wants their glasses to stand out. The large size fits medium to wide faces, and it feels more solid on the face than a metal frame."},
+		{"Bongkey Soft Pink Frame", "Women's Frames", "women", "budget", "prescription_ready", 1290, 1690, 19, "TR90", "Dusty Pink", "Small", "50 mm", "17 mm", "138 mm", false,
+			[]string{"oval"},
+			"A light dusty-pink oval frame in bendable TR90, soft and friendly for everyday wear. A budget pick for women and girls. The small size (50 mm lens, 138 mm temples) suits narrow faces."},
+		{"Bongkey Executive Black", "Men's Frames", "men", "mid_range", "prescription_ready", 1690, 2190, 15, "TR90", "Charcoal Black", "Large", "55 mm", "18 mm", "145 mm", false,
+			[]string{"rectangle"},
+			"A charcoal-black rectangle frame in light TR90 for a serious, professional look that stays comfortable through a full workday. The large size (55 mm lens) fits wider faces and may feel loose on a small face. Designed for men."},
+		{"Bongkey Coastal Brown Sunglass", "Sunglasses", "unisex", "budget", "sunglass", 1390, 1790, 22, "Polycarbonate", "Coffee Brown", "Medium", "53 mm", "18 mm", "142 mm", false,
+			[]string{"wayfarer"},
+			"An affordable coffee-brown wayfarer sunglass in light polycarbonate. Easy everyday style for trips, college and casual days. The medium size (53 mm lens) fits most faces."},
+		{"Bongkey AirLite Blue-Cut", "Blue-Cut Glasses", "women", "premium", "blue_cut", 2590, 3190, 8, "Titanium Alloy", "Rose Gold", "Medium", "52 mm", "17 mm", "140 mm", false,
+			[]string{"oval"},
+			"A very light rose-gold oval frame in titanium alloy, one of the most comfortable choices for long screen hours. Pairs well with a blue-cut lens. The medium size (52 mm lens) fits most faces. Designed for women."},
+		{"Bongkey Student Black Frame", "Budget Picks", "unisex", "budget", "prescription_ready", 890, 1190, 35, "Polycarbonate", "Black", "Medium", "51 mm", "18 mm", "140 mm", false,
+			[]string{"wayfarer"},
+			"A budget black wayfarer frame in light polycarbonate, for students and anyone who needs a dependable everyday or backup pair. The medium size (51 mm lens) fits most faces."},
+		{"Bongkey Chattogram Metal", "Men's Frames", "men", "premium", "premium_frame", 2790, 3390, 5, "Stainless Steel", "Silver", "Large", "54 mm", "18 mm", "145 mm", false,
+			[]string{"rectangle"},
+			"A clean silver rectangle frame in stainless steel: thin, strong and smart. Good for office, business and formal wear. The large size (54 mm lens) fits medium to wide faces. Designed for men."},
+		{"Bongkey Eid Edit Gold", "Premium Collection", "women", "premium", "premium_frame", 2890, 3490, 10, "Acetate Metal", "Pearl Gold", "Medium", "53 mm", "16 mm", "142 mm", false,
+			[]string{"geometric"},
+			"A festive pearl-gold geometric frame that mixes acetate and metal, made for Eid, weddings and special occasions. Medium size (53 mm lens) with a narrow 16 mm bridge for a close fit. Designed for women."},
+		{"Bongkey Minimal Grey", "Prescription-ready", "unisex", "mid_range", "prescription_ready", 1590, 2090, 18, "TR90", "Ash Grey", "Medium", "52 mm", "18 mm", "142 mm", false,
+			[]string{"round", "oval"},
+			"A quiet ash-grey frame in light TR90 with a soft round-oval shape. Simple enough for any age, for office or daily wear. The medium size (52 mm lens) fits most faces."},
+		{"Bongkey Sylhet Green Sunglass", "Sunglasses", "unisex", "mid_range", "sunglass", 1690, 2190, 13, "Metal", "Forest Green", "Medium", "51 mm", "20 mm", "142 mm", false,
+			[]string{"aviator"},
+			"A forest-green metal aviator sunglass with smaller 51 mm lenses, for medium faces that find big aviators too wide. Good for travel and outdoor days."},
 	}
 	for _, item := range items {
 		slug := catalog.Slugify(item.Name)
-		description := fmt.Sprintf("%s is a comfortable Bongkey frame for everyday use in Bangladesh.", item.Name)
 		_, err := DB.Exec(`
 			INSERT INTO products (
 				category_id, name, slug, description, price, old_price, brand_tier, frame_type, gender,
 				material, color, size, lens_width, bridge_width, temple_length, stock_quantity,
-				image_url, try_on_image_url, is_featured, is_active
+				image_url, try_on_image_url, is_featured, is_active, shapes
 			)
-			SELECT c.id, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, '', '', $16, true
+			SELECT c.id, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, '', '', $16, true, $18
 			FROM categories c WHERE c.name = $17
 			ON CONFLICT (slug) DO NOTHING
-		`, item.Name, slug, description, item.Price, item.OldPrice, item.BrandTier, item.FrameType, item.Gender, item.Material, item.Color, item.Size, item.LensWidth, item.BridgeWidth, item.TempleLength, item.StockQuantity, item.Featured, item.Category)
+		`, item.Name, slug, item.Description, item.Price, item.OldPrice, item.BrandTier, item.FrameType, item.Gender, item.Material, item.Color, item.Size, item.LensWidth, item.BridgeWidth, item.TempleLength, item.StockQuantity, item.Featured, item.Category, pq.Array(item.Shapes))
 		if err != nil {
 			return err
 		}
