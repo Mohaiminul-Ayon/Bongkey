@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/Button";
 import { LensPanel } from "@/components/LensPanel";
 import { ProductCard } from "@/components/ProductCard";
@@ -15,13 +15,20 @@ import { discountPercent, formatPrice, type Product } from "@/lib/products";
 /** ProductDetailsPage renders only products returned by the live catalog. */
 export default function ProductDetailsPage() {
   const params = useParams<{ slug: string }>();
+  // The shop assistant opens the lens panel with ?lens=open, prefilling powers it heard (re/le in hundredths).
+  const search = useSearchParams();
+  const lensPowers = { right: search.get("re") ?? undefined, left: search.get("le") ?? undefined };
   const router = useRouter();
   const [product, setProduct] = useState<Product | null>(null);
   const [related, setRelated] = useState<Product[]>([]);
   const [error, setError] = useState("");
   const [showTryOn, setShowTryOn] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
-  const [showLenses, setShowLenses] = useState(false);
+  const [showLenses, setShowLenses] = useState(search.get("lens") === "open");
+  // Every new ?lens=open link opens the panel, also when the customer is already on this frame's page.
+  // Keyed on the text, not the object: Back to the same ?lens=open link (closing the panel) must not reopen it.
+  const searchKey = search.toString();
+  useEffect(() => { if (new URLSearchParams(searchKey).get("lens") === "open") setShowLenses(true); }, [searchKey]);
   const { addItem, buyNow, openBag } = useCart();
 
   useEffect(() => {
@@ -39,6 +46,12 @@ export default function ProductDetailsPage() {
     return () => { active = false; };
   }, [params.slug]);
 
+  /** closeLenses hides the panel and drops the assistant's lens link, so the same link can open it again later. */
+  function closeLenses() {
+    setShowLenses(false);
+    if (search.get("lens")) router.replace(`/products/${params.slug}`, { scroll: false });
+  }
+
   if (error) return <p className="mx-auto max-w-7xl px-4 py-12" role="alert">{error}</p>;
   if (!product || product.slug !== params.slug) return <p className="mx-auto max-w-7xl px-4 py-12" role="status">Loading product...</p>;
 
@@ -54,11 +67,12 @@ export default function ProductDetailsPage() {
   ];
 
   return (
-    <section className="product-page">
+    // data-option names the colour/size on screen, so the shop assistant adds the one the customer is looking at.
+    <section className="product-page" data-option={variant.slug}>
       {showTryOn ? <TryOnModal product={variant} onClose={() => setShowTryOn(false)} /> : null}
       {/* Rendered outside the sticky info column, which is its own layer and would sit under the site header. */}
-      {showLenses ? <LensPanel slug={product.slug} productName={product.name} framePrice={variant.price}
-        onAdd={(lens) => { addItem(variant, lens); openBag(); }} onClose={() => setShowLenses(false)} /> : null}
+      {showLenses ? <LensPanel slug={product.slug} productName={product.name} framePrice={variant.price} initialPowers={lensPowers}
+        key={search.toString()} onAdd={(lens) => { addItem(variant, lens); openBag(); }} onClose={closeLenses} /> : null}
       <div className="product-layout">
         <div className="product-gallery"><ProductGallery key={variant.id} product={variant} /></div>
 
