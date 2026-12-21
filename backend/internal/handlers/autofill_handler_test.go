@@ -62,7 +62,7 @@ func TestAutofillAnswers(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			router := gin.New()
-			router.POST("/fill", AutofillHandler{Service: autofill.Service{Enabled: test.enabled, DailyLimit: 2, UploadDir: dir, Store: test.fake, Categories: test.fake, Model: test.fake}}.Suggest)
+			router.POST("/fill", AutofillHandler{Service: autofill.Service{HasKey: true, Settings: func(context.Context) (bool, int, error) { return test.enabled, 2, nil }, UploadDir: dir, Store: test.fake, Categories: test.fake, Model: test.fake}}.Suggest)
 			response := httptest.NewRecorder()
 			router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/fill", strings.NewReader(test.body)))
 			if response.Code != test.status || !strings.Contains(response.Body.String(), test.says) {

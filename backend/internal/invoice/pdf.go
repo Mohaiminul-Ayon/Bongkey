@@ -55,7 +55,7 @@ func Render(order orders.AdminDetail, shop Shop) ([]byte, error) {
 		badge = "PAY " + taka(balance) + " ON DELIVERY"
 	}
 	d.totals(rows, badge)
-	d.notes()
+	d.notes(order.Tracking)
 	return d.finish()
 }
 
@@ -432,10 +432,10 @@ func (d *doc) totals(rows []totalRow, badge string) {
 }
 
 // notes prints the exchange rules and where to track or ask, matching the shop's return policy page.
-func (d *doc) notes() {
+func (d *doc) notes(tracking orders.Tracking) {
 	lines := []string{
-		"Change of mind: exchange sunglasses or a frame without lenses within 15 days of delivery. Send it back first.",
-		"Defect, wrong lens power or wrong item: tell us within 7 days of delivery and we replace it, or refund it if we can't.",
+		fmt.Sprintf("Change of mind: exchange sunglasses or a frame without lenses within %d days of delivery. Send it back first.", tracking.ExchangeDays),
+		fmt.Sprintf("Defect, wrong lens power or wrong item: tell us within %d days of delivery and we replace it, or refund it if we can't.", tracking.ProblemDays),
 	}
 	if d.shop.Website != "" {
 		lines = append(lines, "Track your order at "+strings.TrimRight(d.shop.Website, "/")+"/track with your order number and phone number.")

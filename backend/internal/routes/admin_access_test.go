@@ -21,7 +21,7 @@ import (
 // moderatorRoutes is everything a moderator may reach. A new admin route is owner-only until it is added both to the
 // staff group in routes.go and here.
 var moderatorRoutes = map[string]bool{
-	"GET /me": true, "GET /todo": true,
+	"GET /me": true, "PUT /password": true, "GET /todo": true,
 	"GET /products": true, "GET /products/:id/variants": true, "GET /products/:id/stock-history": true,
 	"POST /products": true, "POST /uploads/product-image": true,
 	"GET /product-autofill": true, "POST /product-autofill": true, "GET /product-presets": true,
@@ -89,7 +89,7 @@ func TestModeratorReachesOnlyListedRoutes(t *testing.T) {
 		seen := 0
 		for _, route := range router.Routes() {
 			name, ok := strings.CutPrefix(route.Path, "/api/admin")
-			if !ok || name == "/login" || name == "/accept-invite" {
+			if !ok || name == "/login" || name == "/accept-invite" || name == "/reset-password" {
 				continue
 			}
 			name = route.Method + " " + name

@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { shapePicture, type FrameShape, type ShapeKind } from "@/lib/api";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { shapePicture, type FrameShape, type ShapeKind, type ShopSection } from "@/lib/api";
 
 const kinds: { key: ShapeKind; label: string }[] = [
   { key: "eyeglasses", label: "Eyeglasses" },
@@ -11,7 +12,7 @@ const kinds: { key: ShapeKind; label: string }[] = [
 
 /** ShapeShelf shows a scrollable row of all shape tiles for eyeglasses or sunglasses. Every shape shows even without
  * frames (owner's choice); the shop then says none are in yet. */
-export function ShapeShelf({ shapes }: { shapes: FrameShape[] }) {
+export function ShapeShelf({ section, shapes }: { section: ShopSection; shapes: FrameShape[] }) {
   const [kind, setKind] = useState<ShapeKind>("eyeglasses");
   const row = useRef<HTMLUListElement>(null);
   if (shapes.length === 0) return null;
@@ -22,10 +23,10 @@ export function ShapeShelf({ shapes }: { shapes: FrameShape[] }) {
   }
 
   return (
-    <section className="home-section" aria-labelledby="shape-title">
-      <p className="kicker">Shop by shape</p>
-      <h2 id="shape-title" className="display">Find your <em>shape</em></h2>
-      <div className="shape-tabs" role="group" aria-label="Show shapes for">
+    // The header's Shapes link jumps here.
+    <section id="shapes" className="home-section" aria-labelledby="shape-title">
+      <h2 id="shape-title" className="display section-title">{section.title} <em>{section.accent}</em></h2>
+      <div className="tab-pills" role="group" aria-label="Show shapes for">
         {kinds.map((item) => (
           <button key={item.key} type="button" aria-pressed={kind === item.key} onClick={() => setKind(item.key)}>{item.label}</button>
         ))}
@@ -35,14 +36,14 @@ export function ShapeShelf({ shapes }: { shapes: FrameShape[] }) {
           <li key={shape.key}>
             <Link className="shape-tile" href={`/products?type=${kind}&shape=${shape.key}`}>
               <span className="shape-tile-image"><img alt="" src={shapePicture(shape, kind)} loading="lazy" /></span>
-              <span className="shape-tile-name">{shape.name}</span>
+              <span className="shape-tile-name display">{shape.name}</span>
             </Link>
           </li>
         ))}
       </ul>
       <div className="shape-arrows">
-        <button type="button" aria-label="Previous shapes" onClick={() => scroll(-1)}>←</button>
-        <button type="button" aria-label="More shapes" onClick={() => scroll(1)}>→</button>
+        <button type="button" aria-label="Previous shapes" onClick={() => scroll(-1)}><ChevronLeft aria-hidden="true" /></button>
+        <button type="button" aria-label="More shapes" onClick={() => scroll(1)}><ChevronRight aria-hidden="true" /></button>
       </div>
     </section>
   );

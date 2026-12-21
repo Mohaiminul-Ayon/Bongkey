@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { preconnect } from "react-dom";
-import { startAssistantSession } from "@/lib/api";
+import { fetchAssistantStatus, startAssistantSession } from "@/lib/api";
 import { PageBridge, type CheckoutControl, type LensControl } from "@/lib/assistant/pageBridge";
 import { startLiveSession } from "@/lib/assistant/liveSession";
 import { useShopTools } from "@/lib/assistant/useShopTools";
@@ -13,6 +13,8 @@ export type AssistantMood = "idle" | "listening" | "talking";
 export type ChatLine = { from: "customer" | "assistant"; text: string };
 
 type AssistantState = {
+  /** available is false until the server says the owner has the voice helper switched on. */
+  available: boolean;
   mode: AssistantMode;
   mood: AssistantMood;
   /** live is true while the call is open and the mic is on. */
@@ -33,7 +35,7 @@ const NOT_CONNECTED = "Thanks! I can't answer typed messages yet. Tap the voice 
 
 const AssistantContext = createContext<AssistantState | null>(null);
 
-/** useAssistant reads the one shared assistant; the hero and the floating pill both show it. */
+/** useAssistant reads the one shared assistant; the floating girl and the home page both use it. */
 export function useAssistant() {
   const state = useContext(AssistantContext);
   if (!state) throw new Error("useAssistant needs AssistantProvider");
@@ -42,6 +44,8 @@ export function useAssistant() {
 
 /** AssistantProvider owns the voice conversation for the whole site, so it keeps talking while pages change. */
 export function AssistantProvider({ children }: { children: ReactNode }) {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => { fetchAssistantStatus().then((status) => setAvailable(status.enabled)).catch(() => undefined); }, []);
   const [mode, setMode] = useState<AssistantMode>("closed");
   const [speaking, setSpeaking] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -150,7 +154,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
           setStatus(reason);
           setTimeout(() => setStatus((current) => (current === reason ? "" : current)), 6000);
         },
-        // A CSS variable, not state: it changes ten times a second and only the light in the logo uses it.
+        // A CSS variable, not state: it changes ten times a second and only the light around the girl and her lips use it.
         onLevel: (level) => document.documentElement.style.setProperty("--voice", level.toFixed(2)),
         onQuiet: (quiet) => setStatus(quiet ? "Still there? Ending soon…" : "Listening…"),
       });
@@ -169,9 +173,12 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     setLines((current) => [...current, { from: "customer", text }, { from: "assistant", text: NOT_CONNECTED }]);
   }
 
+  // Every drawing of the Bongkey girl moves her lips while this is set (see Girl).
+  useEffect(() => { document.documentElement.toggleAttribute("data-assistant-talking", mode === "voice" && speaking); }, [mode, speaking]);
+
   const mood: AssistantMood = mode === "closed" ? "idle" : speaking ? "talking" : "listening";
   const value: AssistantState = {
-    mode, mood, live: connected, status, lines, sendText,
+    available, mode, mood, live: connected, status, lines, sendText,
     startVoice: () => void startVoice(),
     openChat: () => go("chat"),
     close: () => go("closed"),

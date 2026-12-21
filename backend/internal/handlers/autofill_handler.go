@@ -14,7 +14,7 @@ type AutofillHandler struct{ Service autofill.Service }
 
 // Status tells the product form whether to offer autofill at all.
 func (h AutofillHandler) Status(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"enabled": h.Service.Enabled})
+	c.JSON(http.StatusOK, gin.H{"enabled": h.Service.On(c.Request.Context())})
 }
 
 // Suggest returns boxes for photos uploaded before; nothing is saved to the catalog.

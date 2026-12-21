@@ -83,7 +83,7 @@ func at(after time.Duration) func() time.Time {
 
 // TestEligibleWindows applies 15 days for an exchange and 7 days for a problem, counted from delivery.
 func TestEligibleWindows(t *testing.T) {
-	order := Order{ID: 1, Status: "delivered", DeliveredAt: &delivered}
+	order := Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, ExchangeDays: 15, ProblemDays: 7}
 	for name, tc := range map[string]struct {
 		order Order
 		kind  string
@@ -95,10 +95,11 @@ func TestEligibleWindows(t *testing.T) {
 		"exchange on day 16":       {order, KindExchange, 15*day + time.Minute, ErrWindowClosed},
 		"defect at exactly 7d":     {order, KindDefect, 7 * day, nil},
 		"wrong item on day 8":      {order, KindWrongItem, 7*day + time.Minute, ErrWindowClosed},
-		"not delivered yet":        {Order{ID: 1, Status: "shipped"}, KindDefect, 0, ErrNotDelivered},
-		"cancelled after delivery": {Order{ID: 1, Status: "cancelled", DeliveredAt: &delivered}, KindDefect, day, ErrNotDelivered},
-		"exchange with lenses":     {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, LensOnly: true}, KindExchange, day, ErrLensExchange},
-		"defect with lenses":       {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, LensOnly: true}, KindDefect, day, nil},
+		"not delivered yet":        {Order{ID: 1, Status: "shipped", ExchangeDays: 15, ProblemDays: 7}, KindDefect, 0, ErrNotDelivered},
+		"cancelled after delivery": {Order{ID: 1, Status: "cancelled", DeliveredAt: &delivered, ExchangeDays: 15, ProblemDays: 7}, KindDefect, day, ErrNotDelivered},
+		"exchange with lenses":     {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, ExchangeDays: 15, ProblemDays: 7, LensOnly: true}, KindExchange, day, ErrLensExchange},
+		"defect with lenses":       {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, ExchangeDays: 15, ProblemDays: 7, LensOnly: true}, KindDefect, day, nil},
+		"sold with 3 days":         {Order{ID: 1, Status: "delivered", DeliveredAt: &delivered, ExchangeDays: 3, ProblemDays: 7}, KindExchange, 4 * day, ErrWindowClosed},
 		"unknown kind":             {order, "refund", day, ErrInvalid},
 	} {
 		if err := Eligible(tc.order, tc.kind, delivered.Add(tc.after)); !errors.Is(err, tc.want) {
@@ -111,7 +112,7 @@ func TestEligibleWindows(t *testing.T) {
 func TestCreateSavesPhotosAndAlerts(t *testing.T) {
 	store, photos, alerts := &storeStub{}, &photoStub{}, &notifierStub{}
 	service := Service{Store: store, Photos: photos, Notifier: alerts, Now: at(day)}
-	order := Order{ID: 7, Status: "delivered", DeliveredAt: &delivered}
+	order := Order{ID: 7, Status: "delivered", DeliveredAt: &delivered, ExchangeDays: 15, ProblemDays: 7}
 	ticket, err := service.Create(context.Background(), order, Submission{Kind: KindDefect, Message: "  left hinge is loose  ", Photos: [][]byte{{1}, {2}}})
 	if err != nil || ticket.Message != "left hinge is loose" || ticket.PhotoCount != 2 || ticket.OrderID != 7 {
 		t.Fatalf("ticket = %+v %v", ticket, err)
@@ -124,7 +125,7 @@ func TestCreateSavesPhotosAndAlerts(t *testing.T) {
 // TestCreateRefusesAndCleansUp refuses bad requests before any file is kept, and removes saved photos when a
 // later photo or the database fails.
 func TestCreateRefusesAndCleansUp(t *testing.T) {
-	order := Order{ID: 7, Status: "delivered", DeliveredAt: &delivered}
+	order := Order{ID: 7, Status: "delivered", DeliveredAt: &delivered, ExchangeDays: 15, ProblemDays: 7}
 	for name, sub := range map[string]Submission{
 		"short message":  {Kind: KindDefect, Message: "bad"},
 		"long message":   {Kind: KindDefect, Message: strings.Repeat("x", 1001)},
