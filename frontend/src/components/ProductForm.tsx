@@ -4,7 +4,8 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { OwnerOnly, useAdmin } from "@/components/AdminGuard";
 import { ProductQuickFill } from "@/components/ProductQuickFill";
-import { assetUrl, adminRequest, adminUpload, fetchCategories, fetchFrameShapes, type Category, type FrameShape } from "@/lib/api";
+import { VoiceButton } from "@/components/VoiceButton";
+import { assetUrl, adminRequest, adminUpload, fetchAutofillStatus, fetchCategories, fetchFrameShapes, type Category, type FrameShape } from "@/lib/api";
 import type { Product } from "@/lib/products";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 
@@ -27,6 +28,7 @@ export function ProductForm({ product }: ProductFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   // The AI answer this product started from; sending it back lets the server learn from the changes.
   const [suggestionId, setSuggestionId] = useState(0);
+  const [aiOn, setAiOn] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [shapeOptions, setShapeOptions] = useState<FrameShape[]>([]);
   const [error, setError] = useState("");
@@ -40,6 +42,7 @@ export function ProductForm({ product }: ProductFormProps) {
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
     fetchFrameShapes().then(setShapeOptions).catch(() => setShapeOptions([]));
+    fetchAutofillStatus().then((status) => setAiOn(status.enabled)).catch(() => setAiOn(false));
   }, []);
 
   useEffect(() => {
@@ -117,6 +120,14 @@ export function ProductForm({ product }: ProductFormProps) {
     }
   }
 
+  /** addToDescription puts spoken words after the text that is there, and marks the box as changed by a person. */
+  function addToDescription(text: string) {
+    const area = formRef.current?.elements.namedItem("description") as HTMLTextAreaElement | null;
+    if (!area) return;
+    area.value = [area.value.trim(), text].filter(Boolean).join(" ");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
   /** submit saves the whole form and returns to the list. */
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -171,8 +182,9 @@ export function ProductForm({ product }: ProductFormProps) {
 
   return (
     <>
-    {product?.id ? null : <ProductQuickFill formRef={formRef} copied={Boolean(product)} photos={[imageUrl, ...gallery].filter(ownPhoto)} uploading={uploading !== ""} onAddPhotos={addPhotos} onSuggestion={setSuggestionId} />}
-    {/* data-ai marks a box the AI filled, data-mine one a person changed; the AI never overwrites the second. */}
+    {product?.id ? null : <ProductQuickFill formRef={formRef} enabled={aiOn} copied={Boolean(product)} photos={[imageUrl, ...gallery].filter(ownPhoto)} uploading={uploading !== ""} onAddPhotos={addPhotos} onSuggestion={setSuggestionId} />}
+    {/* data-ai marks a box the AI filled, data-mine one a person decided; only a person's
+        note may change the second. */}
     <form ref={formRef} onSubmit={submit} onInput={(event) => { const { dataset } = event.target as HTMLElement; delete dataset.ai; dataset.mine = "1"; }}
       className="grid gap-6 rounded-xl bg-white p-6 shadow-sm [&_[data-ai]]:outline-2 [&_[data-ai]]:outline-dashed [&_[data-ai]]:outline-amber-600">
       <div className="grid items-start gap-4 md:grid-cols-2">
@@ -208,7 +220,10 @@ export function ProductForm({ product }: ProductFormProps) {
         onUpload={(file) => uploadImage(file, "product")}
       />
       <GalleryEditor urls={gallery} uploading={uploading === "gallery"} onChange={setGallery} onUpload={(files) => void uploadGallery(files)} />
-      <label className="grid gap-2 text-sm font-black">Description<textarea name="description" className="min-h-28 rounded-md border px-4 py-3 font-normal" defaultValue={product?.description} /></label>
+      <div className="grid gap-2">
+        <label className="grid gap-2 text-sm font-black">Description<textarea name="description" className="min-h-28 rounded-md border px-4 py-3 font-normal" defaultValue={product?.description} /></label>
+        {aiOn ? <VoiceButton english onText={addToDescription} /> : null}
+      </div>
       <details className="rounded-lg border border-black/10 p-4">
         <summary className="cursor-pointer font-bold">More details: measurements, SKU, low-stock alert, try-on photo</summary>
         <div className="mt-4 grid items-start gap-4 md:grid-cols-2">

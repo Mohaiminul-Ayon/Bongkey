@@ -225,6 +225,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	staff.POST("/products", products.CreateProduct)
 	staff.GET("/product-autofill", autofillHandler.Status)
 	staff.POST("/product-autofill", autofillHandler.Suggest)
+	staff.POST("/product-voice", autofillHandler.Voice)
 	staff.GET("/product-presets", presets.List)
 	admin.PUT("/product-presets", presets.Save)
 	admin.DELETE("/product-presets/:id", presets.Delete)
