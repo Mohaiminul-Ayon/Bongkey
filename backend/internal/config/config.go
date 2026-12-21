@@ -38,12 +38,16 @@ type Config struct {
 	StorePhone string
 	// AssistantEnabled switches the shop's voice assistant on; it needs GeminiAPIKey.
 	AssistantEnabled bool
-	// GeminiAPIKey creates the assistant's short-lived Gemini tokens; it never leaves the server.
+	// GeminiAPIKey creates the assistant's short-lived Gemini tokens and reads product photos; it never leaves the server.
 	GeminiAPIKey string
 	// AssistantDailyLimit is how many assistant conversations the whole shop may start per Bangladesh day.
 	AssistantDailyLimit int
 	// AssistantVisitorLimit is how many conversations one visitor may start in 15 minutes.
 	AssistantVisitorLimit int
+	// AutofillEnabled lets staff fill the product form from photos; it needs GeminiAPIKey.
+	AutofillEnabled bool
+	// AutofillDailyLimit is how many times staff may ask per Bangladesh day.
+	AutofillDailyLimit int
 	// FrontendOrigins are the browser origins allowed to read API responses (CORS).
 	FrontendOrigins []string
 	ProjectRoot     string
@@ -95,6 +99,9 @@ func Load() (Config, error) {
 	if err := cfg.loadAssistant(); err != nil {
 		return Config{}, err
 	}
+	if err := cfg.loadAutofill(); err != nil {
+		return Config{}, err
+	}
 	if err := cfg.validateSecurity(); err != nil {
 		return Config{}, err
 	}
@@ -124,6 +131,27 @@ func (cfg *Config) loadAssistant() error {
 	cfg.AssistantVisitorLimit = visitor
 	if cfg.AssistantEnabled && cfg.GeminiAPIKey == "" {
 		return fmt.Errorf("ASSISTANT_ENABLED=true needs GEMINI_API_KEY")
+	}
+	return nil
+}
+
+// loadAutofill reads the product autofill settings after loadAssistant has read the Gemini key, and fails closed the
+// same way: on without a key, or a limit that is not a positive whole number, stops startup.
+func (cfg *Config) loadAutofill() error {
+	switch getEnv("AUTOFILL_ENABLED", "false") {
+	case "true":
+		cfg.AutofillEnabled = true
+	case "false":
+	default:
+		return fmt.Errorf("AUTOFILL_ENABLED must be true or false")
+	}
+	limit, err := strconv.Atoi(getEnv("AUTOFILL_DAILY_LIMIT", "100"))
+	if err != nil || limit <= 0 {
+		return fmt.Errorf("AUTOFILL_DAILY_LIMIT must be a whole number above 0")
+	}
+	cfg.AutofillDailyLimit = limit
+	if cfg.AutofillEnabled && cfg.GeminiAPIKey == "" {
+		return fmt.Errorf("AUTOFILL_ENABLED=true needs GEMINI_API_KEY")
 	}
 	return nil
 }

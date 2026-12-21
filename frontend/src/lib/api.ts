@@ -999,6 +999,40 @@ export function linkEarlierOrders(phone: string) {
   return customerRequest<{ linked: number }>("/api/customer/link", { method: "POST", body: JSON.stringify({ phone }) });
 }
 
+/** ProductPresetBoxes are the product boxes that stay the same for many frames; never a price or stock. */
+export type ProductPresetBoxes = {
+  category_id: number; gender: string; brand_tier: string; frame_type: string; material: string; size: string;
+  lens_width: string; bridge_width: string; temple_length: string; low_stock_threshold: number;
+};
+
+/** ProductPreset is one named set of boxes. A starter preset may leave some out. */
+export type ProductPreset = { id: number; name: string; boxes: Partial<ProductPresetBoxes> };
+
+/** fetchProductPresets lists the presets for the product form. */
+export function fetchProductPresets() {
+  return adminRequest<ProductPreset[]>("/api/admin/product-presets", { cache: "no-store" });
+}
+
+/** saveProductPreset adds a preset or replaces the one with this name, and returns the new list. Owner only. */
+export function saveProductPreset(name: string, boxes: ProductPresetBoxes) {
+  return adminRequest<ProductPreset[]>("/api/admin/product-presets", { method: "PUT", body: JSON.stringify({ name, boxes }) });
+}
+
+/** deleteProductPreset removes a preset and returns the new list. Owner only. */
+export function deleteProductPreset(id: number) {
+  return adminRequest<ProductPreset[]>(`/api/admin/product-presets/${id}`, { method: "DELETE" });
+}
+
+/** fetchAutofillStatus tells whether the server can fill product boxes from photos. */
+export function fetchAutofillStatus() {
+  return adminRequest<{ enabled: boolean }>("/api/admin/product-autofill", { cache: "no-store" });
+}
+
+/** suggestProduct asks the AI about 1 to 4 uploaded photos of one frame; fields use the form's own box names. */
+export function suggestProduct(photos: string[]) {
+  return adminRequest<{ id: number; fields: Record<string, string | number | string[]>; warning: string }>("/api/admin/product-autofill", { method: "POST", body: JSON.stringify({ photos }) });
+}
+
 /** LowStockItem is a frame or option at or below the owner's alert level. */
 export type LowStockItem = { id: number; root_id: number; name: string; sku: string; color: string; size: string; stock_quantity: number; low_stock_threshold: number };
 

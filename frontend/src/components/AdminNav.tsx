@@ -8,7 +8,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { clearAdminToken, fetchAdminTodo, type AdminTodo } from "@/lib/api";
 
-// The links after Products open owner-only pages, so a moderator does not see them.
+// The owner links open owner-only pages, so a moderator does not see them.
 const staffLinks = [
   ["/admin/dashboard", "Dashboard"],
   ["/admin/orders", "Orders"],
@@ -16,9 +16,9 @@ const staffLinks = [
   ["/admin/callbacks", "Call-backs"],
   ["/admin/returns", "Returns"],
   ["/admin/products", "Products"],
+  ["/admin/products/new", "Add product"],
 ];
 const ownerLinks = [
-  ["/admin/products/new", "Add product"],
   ["/admin/categories", "Categories"],
   ["/admin/shapes", "Shapes"],
   ["/admin/lens", "Lens types"],

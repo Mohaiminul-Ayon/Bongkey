@@ -52,7 +52,7 @@ func MigrateAndSeed(cfg config.Config) error {
 	if _, err := DB.Exec(schemaSQL); err != nil {
 		return err
 	}
-	for _, name := range []string{"002_guest_order_access.sql", "003_stock_quantity_nonnegative.sql", "004_email_otp.sql", "005_checkout_idempotency.sql", "006_order_fulfillment.sql", "007_delivery_settings.sql", "008_product_variants.sql", "009_delivery_zones.sql", "010_admin_login_limits.sql", "011_lens_packages.sql", "012_lens_orders.sql", "013_prescription_review.sql", "014_manual_payments.sql", "015_advance_policies.sql", "016_delivery_tracking.sql", "017_frame_line_price_final.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql", "022_audit_log.sql", "023_customer_passwords.sql", "024_callback_requests.sql", "025_return_requests.sql", "026_product_gallery.sql", "027_order_staff_note.sql", "028_coupons.sql", "029_lens_quotes.sql", "030_frame_shapes.sql", "031_delivery_problems.sql", "032_not_in_stock.sql", "033_staff_orders.sql", "034_staff_accounts.sql", "035_assistant_sessions.sql"} {
+	for _, name := range []string{"002_guest_order_access.sql", "003_stock_quantity_nonnegative.sql", "004_email_otp.sql", "005_checkout_idempotency.sql", "006_order_fulfillment.sql", "007_delivery_settings.sql", "008_product_variants.sql", "009_delivery_zones.sql", "010_admin_login_limits.sql", "011_lens_packages.sql", "012_lens_orders.sql", "013_prescription_review.sql", "014_manual_payments.sql", "015_advance_policies.sql", "016_delivery_tracking.sql", "017_frame_line_price_final.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql", "022_audit_log.sql", "023_customer_passwords.sql", "024_callback_requests.sql", "025_return_requests.sql", "026_product_gallery.sql", "027_order_staff_note.sql", "028_coupons.sql", "029_lens_quotes.sql", "030_frame_shapes.sql", "031_delivery_problems.sql", "032_not_in_stock.sql", "033_staff_orders.sql", "034_staff_accounts.sql", "035_assistant_sessions.sql", "037_product_autofill.sql"} {
 		migration, err := os.ReadFile(filepath.Join(cfg.ProjectRoot, "backend", "migrations", name))
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", name, err)
@@ -65,6 +65,9 @@ func MigrateAndSeed(cfg config.Config) error {
 		return err
 	}
 	if err := seedCategories(); err != nil {
+		return err
+	}
+	if err := seedPresets(); err != nil {
 		return err
 	}
 	if err := seedProducts(); err != nil {
@@ -118,6 +121,22 @@ func seedCategories() error {
 		}
 	}
 	return nil
+}
+
+// seedPresets adds a few starter product presets only when none exist, so the owner's own list is never touched.
+func seedPresets() error {
+	_, err := DB.Exec(`
+		INSERT INTO product_presets (name, boxes)
+		SELECT v.name, jsonb_build_object('category_id', c.id, 'gender', v.gender, 'brand_tier', v.tier, 'frame_type', v.frame_type)
+		FROM (VALUES
+			('Men, budget', 'mens-frames', 'men', 'budget', 'prescription_ready'),
+			('Women, budget', 'womens-frames', 'women', 'budget', 'prescription_ready'),
+			('Unisex, mid-range', 'prescription-ready', 'unisex', 'mid_range', 'prescription_ready'),
+			('Sunglasses, mid-range', 'sunglasses', 'unisex', 'mid_range', 'sunglass')
+		) AS v(name, slug, gender, tier, frame_type)
+		JOIN categories c ON c.slug = v.slug
+		WHERE NOT EXISTS (SELECT 1 FROM product_presets)`)
+	return err
 }
 
 // starterLens is one common lens type with a rough starting price for the owner to review.
