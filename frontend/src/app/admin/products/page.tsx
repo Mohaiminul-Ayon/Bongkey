@@ -53,8 +53,8 @@ export default function AdminProductsPage() {
       <section className="mx-auto max-w-7xl px-4 py-8 md:px-6">
         <AdminNav />
         <div className="mb-6 flex items-center justify-between rounded-xl bg-white p-6 shadow-sm">
-          <div><h1 className="text-3xl font-black">Products</h1><p className="mt-2 text-sm text-neutral-600">Manage Bongkey product catalog.</p></div>
-          <Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/products/new">Add Product</Link>
+          <h1 className="text-3xl font-black">Products</h1>
+          <Link className="rounded-md bg-neutral-950 px-5 py-2.5 font-black text-white" href="/admin/products/new">Add product</Link>
         </div>
         <label className="mb-4 grid max-w-md gap-1 text-sm font-bold">Find a product
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, SKU, colour or category" className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-normal" />
@@ -66,7 +66,7 @@ export default function AdminProductsPage() {
             <tbody>
               {shown.map((product) => (
                 <tr key={product.slug} className="border-b">
-                  <td className="p-4"><div className="flex items-center gap-3"><div className="admin-thumb">{product.imageUrl ? <img alt="" loading="lazy" src={assetUrl(product.imageUrl)} /> : null}</div><div className="font-black">{product.name}<span className="mt-1 block text-xs font-normal text-neutral-600">{product.parentProductId ? "Variant · " : "Base SKU · "}{product.sku} · {product.color} · {product.size}</span>{/* Phones hide the price, stock and status columns, so they show here instead. */}<span className="mt-1 block text-xs font-normal text-neutral-600 sm:hidden">{formatPrice(product.price)} · {product.stockQuantity} in stock</span><span className="sm:hidden"><ShowSwitch product={product} onChange={setActive} /></span></div></div></td>
+                  <td className="p-4"><div className="flex items-center gap-3"><div className="admin-thumb">{product.imageUrl ? <img alt="" loading="lazy" src={assetUrl(product.imageUrl)} /> : null}</div><div className="font-black">{product.name}<span className="mt-1 block text-xs font-normal text-neutral-600">{product.parentProductId ? "Another colour · " : ""}{product.sku} · {product.color} · {product.size}</span>{/* Phones hide the price, stock and status columns, so they show here instead. */}<span className="mt-1 block text-xs font-normal text-neutral-600 sm:hidden">{formatPrice(product.price)} · {product.stockQuantity} in stock</span><span className="sm:hidden"><ShowSwitch product={product} onChange={setActive} /></span></div></div></td>
                   <td className="hidden sm:table-cell">{formatPrice(product.price)}</td>
                   <td className="hidden sm:table-cell">{product.category}</td>
                   <td className="hidden sm:table-cell">{product.stockQuantity} · {product.stockStatus}</td>
