@@ -19,6 +19,7 @@ import (
 	"bongkey/backend/internal/notifications"
 	"bongkey/backend/internal/orders"
 	"bongkey/backend/internal/routes"
+	"bongkey/backend/internal/shop"
 )
 
 // shutdownGrace bounds how long in-flight requests such as checkout may finish after a stop signal.
@@ -48,13 +49,14 @@ func serve(cfg config.Config) error {
 		defer cleanup.Done()
 		retention.RunDaily(ctx)
 	}()
+	settings := shop.New(database.DB, cfg)
 	emails := notifications.Worker{
-		Store:      notifications.PostgresStore{DB: database.DB},
-		Mail:       mail.New(cfg),
-		Orders:     orders.AccessService{Reader: orders.PostgresReader{DB: database.DB}},
-		OwnerEmail: cfg.OwnerNotifyEmail,
-		SiteURL:    cfg.SiteURL,
-		StorePhone: cfg.StorePhone,
+		Store:   notifications.PostgresStore{DB: database.DB},
+		Mail:    mail.New(cfg),
+		Orders:  orders.AccessService{Reader: orders.PostgresReader{DB: database.DB}},
+		Alerts:  settings.OwnerAlerts,
+		SiteURL: cfg.SiteURL,
+		Shop:    settings.Printed,
 	}
 	cleanup.Add(1)
 	// serve owns the email worker too: it stops on the same ctx, records the state of the email in hand,

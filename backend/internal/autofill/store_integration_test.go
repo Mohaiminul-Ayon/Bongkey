@@ -35,7 +35,7 @@ func TestLearnPostgres(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	migration, err := os.ReadFile(filepath.Join(cfg.ProjectRoot, "backend", "migrations", "037_product_autofill.sql"))
+	migration, err := os.ReadFile(filepath.Join(cfg.ProjectRoot, "backend", "migrations", "038_product_autofill.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}

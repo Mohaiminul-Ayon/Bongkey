@@ -57,6 +57,11 @@ func (f *fakeModel) Ask(_ context.Context, q Question) (Fields, string, error) {
 	return f.fields, "check the colour", f.err
 }
 
+// settings answers like the owner's saved settings.
+func settings(on bool, limit int) func(context.Context) (bool, int, error) {
+	return func(context.Context) (bool, int, error) { return on, limit, nil }
+}
+
 // photoFolder makes an upload folder with one good photo, one file that is not a photo and one that is too large, and
 // a private file beside the folder.
 func photoFolder(t *testing.T) string {
@@ -82,26 +87,27 @@ func TestSuggestRefusesBeforeAsking(t *testing.T) {
 	good := "/uploads/products/a.jpg"
 	for _, test := range []struct {
 		name        string
-		enabled     bool
+		key, on     bool
 		today       int
 		photos      []string
 		want        error
 		wantStarted bool
 	}{
-		{"switched off", false, 1, []string{good}, ErrOff, false},
-		{"no photo", true, 1, nil, ErrPhotos, false},
-		{"five photos", true, 1, []string{good, good, good, good, good}, ErrPhotos, false},
-		{"outside address", true, 1, []string{"https://example.test/a.jpg"}, ErrPhotos, false},
-		{"another folder", true, 1, []string{"/uploads/products/../secret.jpg"}, ErrPhotos, false},
-		{"another folder, Windows style", true, 1, []string{`/uploads/products/..\secret.jpg`}, ErrPhotos, false},
-		{"missing file", true, 1, []string{"/uploads/products/gone.jpg"}, ErrPhotos, false},
-		{"not a photo", true, 1, []string{"/uploads/products/text.jpg"}, ErrPhotos, false},
-		{"too large", true, 1, []string{"/uploads/products/big.jpg"}, ErrPhotos, false},
-		{"over the daily limit", true, 101, []string{good}, ErrDailyLimit, true},
+		{"switched off", true, false, 1, []string{good}, ErrOff, false},
+		{"no key", false, true, 1, []string{good}, ErrOff, false},
+		{"no photo", true, true, 1, nil, ErrPhotos, false},
+		{"five photos", true, true, 1, []string{good, good, good, good, good}, ErrPhotos, false},
+		{"outside address", true, true, 1, []string{"https://example.test/a.jpg"}, ErrPhotos, false},
+		{"another folder", true, true, 1, []string{"/uploads/products/../secret.jpg"}, ErrPhotos, false},
+		{"another folder, Windows style", true, true, 1, []string{`/uploads/products/..\secret.jpg`}, ErrPhotos, false},
+		{"missing file", true, true, 1, []string{"/uploads/products/gone.jpg"}, ErrPhotos, false},
+		{"not a photo", true, true, 1, []string{"/uploads/products/text.jpg"}, ErrPhotos, false},
+		{"too large", true, true, 1, []string{"/uploads/products/big.jpg"}, ErrPhotos, false},
+		{"over the daily limit", true, true, 101, []string{good}, ErrDailyLimit, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			store, model := &fakeStore{today: test.today}, &fakeModel{}
-			_, err := Service{Enabled: test.enabled, DailyLimit: 100, UploadDir: dir, Store: store, Categories: store, Model: model}.Suggest(context.Background(), test.photos)
+			_, err := Service{HasKey: test.key, Settings: settings(test.on, 100), UploadDir: dir, Store: store, Categories: store, Model: model}.Suggest(context.Background(), test.photos)
 			if !errors.Is(err, test.want) {
 				t.Fatalf("error = %v, want %v", err, test.want)
 			}
@@ -119,7 +125,7 @@ func TestSuggestCleansAndRemembers(t *testing.T) {
 		Suggested: Fields{Name: "Black Frame", Shapes: []string{"round"}}, Final: Fields{Name: "Midnight Round", Shapes: []string{"round"}, Material: "TR90"},
 	}}}
 	model := &fakeModel{fields: Fields{Name: "  Gold Round ", CategoryID: 99, FrameType: "goggles", Gender: "women", Shapes: []string{"star", "round"}, Color: strings.Repeat("x", 500)}}
-	got, err := Service{Enabled: true, DailyLimit: 100, UploadDir: photoFolder(t), Store: store, Categories: store, Model: model}.Suggest(context.Background(), []string{"/uploads/products/a.jpg"})
+	got, err := Service{HasKey: true, Settings: settings(true, 100), UploadDir: photoFolder(t), Store: store, Categories: store, Model: model}.Suggest(context.Background(), []string{"/uploads/products/a.jpg"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +144,7 @@ func TestSuggestCleansAndRemembers(t *testing.T) {
 // TestSuggestStoresNothingWhenGeminiFails keeps a failed answer out of the lessons.
 func TestSuggestStoresNothingWhenGeminiFails(t *testing.T) {
 	store := &fakeStore{today: 1}
-	_, err := Service{Enabled: true, DailyLimit: 100, UploadDir: photoFolder(t), Store: store, Categories: store, Model: &fakeModel{err: ErrBusy}}.Suggest(context.Background(), []string{"/uploads/products/a.jpg"})
+	_, err := Service{HasKey: true, Settings: settings(true, 100), UploadDir: photoFolder(t), Store: store, Categories: store, Model: &fakeModel{err: ErrBusy}}.Suggest(context.Background(), []string{"/uploads/products/a.jpg"})
 	if !errors.Is(err, ErrBusy) || store.saved != nil {
 		t.Fatalf("error = %v, stored = %v", err, store.saved)
 	}

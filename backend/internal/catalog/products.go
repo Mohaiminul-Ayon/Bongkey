@@ -20,7 +20,6 @@ var (
 	ErrExpectedStockMissing = errors.New("expected stock required")
 	ErrInvalidVariant       = errors.New("invalid variant")
 	ErrDuplicateVariant     = errors.New("duplicate variant")
-	ErrDuplicateName        = errors.New("duplicate product name")
 	ErrHasVariants          = errors.New("product has variants")
 	ErrInvalidFilter        = errors.New("invalid product filter")
 	ErrInvalidGallery       = errors.New("invalid product gallery")

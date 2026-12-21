@@ -13,6 +13,7 @@ import (
 	"bongkey/backend/internal/callbacks"
 	"bongkey/backend/internal/orders"
 	"bongkey/backend/internal/returns"
+	"bongkey/backend/internal/shop"
 )
 
 // Outgoing is one email to queue; Key names the business event so the same event is queued only once.
@@ -47,10 +48,23 @@ type Orders interface {
 type Service struct {
 	Store  Store
 	Orders Orders
-	// OwnerEmail receives payment alerts; empty turns owner emails off.
-	OwnerEmail string
+	// Alerts reads where the owner gets emails; nil or an empty address turns owner emails off.
+	Alerts func(context.Context) (shop.Alerts, error)
 	// SiteURL is the storefront address used in links, without a trailing slash.
 	SiteURL string
+}
+
+// ownerAlerts reads the owner's email settings; when they cannot be read, the owner simply gets no email.
+func ownerAlerts(ctx context.Context, read func(context.Context) (shop.Alerts, error)) shop.Alerts {
+	if read == nil {
+		return shop.Alerts{}
+	}
+	alerts, err := read(ctx)
+	if err != nil {
+		log.Printf("owner email settings unavailable")
+		return shop.Alerts{}
+	}
+	return alerts
 }
 
 // queueTimeout bounds one enqueue after the business change committed.
@@ -68,7 +82,11 @@ func (s Service) OrderPlaced(ctx context.Context, orderID int) {
 	ctx, cancel := detached(ctx)
 	defer cancel()
 	order, ok := s.order(ctx, orderID, "order_placed")
-	if !ok || order.CustomerEmail == "" {
+	if !ok {
+		return
+	}
+	s.alertNewOrder(ctx, orderID, order)
+	if order.CustomerEmail == "" {
 		return
 	}
 	var b strings.Builder
@@ -83,6 +101,22 @@ func (s Service) OrderPlaced(ctx context.Context, orderID int) {
 	fmt.Fprintf(&b, "Delivery: %s\nTotal: %s\n\nWhat happens next: %s\n\n", taka(order.DeliveryFee), taka(order.Total), nextStep(order))
 	fmt.Fprintf(&b, "Track your order any time at %s/track with your order number and phone number.\n\nIf you did not place this order, you can ignore this email.\n\nBongkey", s.SiteURL)
 	s.enqueue(ctx, Outgoing{Key: event("order_placed", orderID), To: order.CustomerEmail, Subject: "Bongkey order " + order.OrderNumber + " received", Text: b.String()})
+}
+
+// alertNewOrder tells the owner about a website order at once, because someone has to call the customer. Orders that
+// staff typed in themselves need no alert.
+func (s Service) alertNewOrder(ctx context.Context, orderID int, order orders.AdminDetail) {
+	alerts := ownerAlerts(ctx, s.Alerts)
+	if alerts.Email == "" || !alerts.NewOrders || order.Source != orders.SourceWebsite {
+		return
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "A new order is waiting for your call.\n\nOrder: %s\nCustomer: %s, %s\nDistrict: %s\n\n", order.OrderNumber, order.CustomerName, order.CustomerPhone, order.City)
+	for _, item := range order.Items {
+		fmt.Fprintf(&b, "- %s (%s) x%d: %s\n", item.ProductName, item.LensOption, item.Quantity, taka(item.TotalPrice))
+	}
+	fmt.Fprintf(&b, "Total: %s\n\nOpen it at %s/admin/orders/%d\n", taka(order.Total), s.SiteURL, orderID)
+	s.enqueue(ctx, Outgoing{Key: event("owner_order", orderID), To: alerts.Email, Subject: "New order " + order.OrderNumber + " " + taka(order.Total), Text: b.String()})
 }
 
 // nextStep tells the customer what we do next, matching the payment rule saved on the order.
@@ -172,11 +206,12 @@ func (s Service) invoiceIfReady(ctx context.Context, orderID int) {
 
 // PaymentSubmitted alerts the owner at once, because a waiting bKash payment holds the order.
 func (s Service) PaymentSubmitted(ctx context.Context, paymentID int) {
-	if s.OwnerEmail == "" {
-		return
-	}
 	ctx, cancel := detached(ctx)
 	defer cancel()
+	owner := ownerAlerts(ctx, s.Alerts).Email
+	if owner == "" {
+		return
+	}
 	payment, err := s.Store.Payment(ctx, paymentID)
 	if err != nil {
 		log.Printf("notification not queued: event=%s", event("owner_payment", paymentID))
@@ -187,7 +222,7 @@ func (s Service) PaymentSubmitted(ctx context.Context, paymentID int) {
 		return
 	}
 	text := fmt.Sprintf("A bKash payment is waiting for your check.\n\nOrder: %s (total %s)\nAmount: %s\nTrxID: %s\nSender: %s\n\nApprove or reject it at %s/admin/payments\n", order.OrderNumber, taka(order.Total), taka(payment.Amount), payment.TrxID, payment.SenderNumber, s.SiteURL)
-	s.enqueue(ctx, Outgoing{Key: event("owner_payment", paymentID), To: s.OwnerEmail, Subject: "bKash payment waiting: " + order.OrderNumber + " " + taka(payment.Amount), Text: text})
+	s.enqueue(ctx, Outgoing{Key: event("owner_payment", paymentID), To: owner, Subject: "bKash payment waiting: " + order.OrderNumber + " " + taka(payment.Amount), Text: text})
 }
 
 // PaymentReviewed tells the customer whether their bKash payment was accepted.
@@ -215,17 +250,18 @@ func (s Service) PaymentReviewed(ctx context.Context, paymentID int) {
 // CallbackRequested alerts the owner at once, because the shopper is waiting for a call about a custom lens.
 // The phone and message go only to the owner's own inbox, never to a log.
 func (s Service) CallbackRequested(ctx context.Context, r callbacks.Request) {
-	if s.OwnerEmail == "" {
-		return
-	}
 	ctx, cancel := detached(ctx)
 	defer cancel()
+	owner := ownerAlerts(ctx, s.Alerts).Email
+	if owner == "" {
+		return
+	}
 	frame := "not given"
 	if r.ProductSlug != "" {
 		frame = s.SiteURL + "/products/" + r.ProductSlug
 	}
 	text := fmt.Sprintf("A customer asked to be called about a custom lens.\n\nName: %s\nPhone: %s\nFrame: %s\n\nTheir lens needs:\n%s\n\nMark it done after the call at %s/admin/callbacks\n", r.Name, r.Phone, frame, r.Message, s.SiteURL)
-	s.enqueue(ctx, Outgoing{Key: "owner_callback:" + strconv.FormatInt(r.ID, 10), To: s.OwnerEmail, Subject: "Call back " + r.Name + " " + r.Phone + " about a custom lens", Text: text})
+	s.enqueue(ctx, Outgoing{Key: "owner_callback:" + strconv.FormatInt(r.ID, 10), To: owner, Subject: "Call back " + r.Name + " " + r.Phone + " about a custom lens", Text: text})
 }
 
 // returnKinds names ticket kinds in the owner's email.
@@ -238,14 +274,15 @@ var returnKinds = map[string]string{
 // ReturnRequested alerts the owner at once: a problem ticket must be refunded or solved within 15 days of
 // the request, so it should not wait for the evening summary.
 func (s Service) ReturnRequested(ctx context.Context, t returns.Ticket) {
-	if s.OwnerEmail == "" {
-		return
-	}
 	ctx, cancel := detached(ctx)
 	defer cancel()
+	owner := ownerAlerts(ctx, s.Alerts).Email
+	if owner == "" {
+		return
+	}
 	text := fmt.Sprintf("A customer opened a return request.\n\nOrder: %s\nCustomer: %s, %s\nRequest: %s\nPhotos: %d\n\nWhat they wrote:\n%s\n\nCall them and update the request at %s/admin/returns\n",
 		t.OrderNumber, t.CustomerName, t.CustomerPhone, returnKinds[t.Kind], t.PhotoCount, t.Message, s.SiteURL)
-	s.enqueue(ctx, Outgoing{Key: "owner_return:" + strconv.FormatInt(t.ID, 10), To: s.OwnerEmail, Subject: "Return request on " + t.OrderNumber + ": " + returnKinds[t.Kind], Text: text})
+	s.enqueue(ctx, Outgoing{Key: "owner_return:" + strconv.FormatInt(t.ID, 10), To: owner, Subject: "Return request on " + t.OrderNumber + ": " + returnKinds[t.Kind], Text: text})
 }
 
 // orderNumbersWindow lets one email receive at most one reminder per window (three an hour), so repeated

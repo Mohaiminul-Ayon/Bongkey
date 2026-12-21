@@ -112,8 +112,10 @@ type Model interface {
 
 // Service turns photos into a suggestion and remembers corrections.
 type Service struct {
-	Enabled    bool
-	DailyLimit int
+	// HasKey is false when the server has no Gemini key; autofill then stays off whatever the owner chose.
+	HasKey bool
+	// Settings reads the owner's switch and how many requests all staff may make today.
+	Settings func(context.Context) (on bool, dailyLimit int, err error)
 	// UploadDir is the folder of the admin product-image upload; photos are read only from here.
 	UploadDir  string
 	Store      Store
@@ -121,11 +123,30 @@ type Service struct {
 	Model      Model
 }
 
+// limit returns today's request limit, or ErrOff while autofill is switched off.
+func (s Service) limit(ctx context.Context) (int, error) {
+	if !s.HasKey || s.Settings == nil {
+		return 0, ErrOff
+	}
+	on, daily, err := s.Settings(ctx)
+	if err == nil && !on {
+		err = ErrOff
+	}
+	return daily, err
+}
+
+// On tells the product form whether to offer autofill; settings that cannot be read count as off.
+func (s Service) On(ctx context.Context) bool {
+	_, err := s.limit(ctx)
+	return err == nil
+}
+
 // Suggest reads the uploaded photos and returns boxes for a person to check. The request is counted before Gemini is
 // asked, so a failing provider cannot be retried without end.
 func (s Service) Suggest(ctx context.Context, photoURLs []string) (Suggestion, error) {
-	if !s.Enabled {
-		return Suggestion{}, ErrOff
+	dailyLimit, err := s.limit(ctx)
+	if err != nil {
+		return Suggestion{}, err
 	}
 	photos, err := s.readPhotos(photoURLs)
 	if err != nil {
@@ -135,7 +156,7 @@ func (s Service) Suggest(ctx context.Context, photoURLs []string) (Suggestion, e
 	if err != nil {
 		return Suggestion{}, err
 	}
-	if today > s.DailyLimit {
+	if today > dailyLimit {
 		return Suggestion{}, ErrDailyLimit
 	}
 	question := Question{Photos: photos}

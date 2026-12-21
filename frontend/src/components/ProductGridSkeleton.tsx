@@ -8,7 +8,6 @@ export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
           <span className="card-skeleton-photo" />
           <span className="card-skeleton-line" />
           <span className="card-skeleton-line card-skeleton-line--short" />
-          <span className="card-skeleton-button" />
         </div>
       ))}
     </div>

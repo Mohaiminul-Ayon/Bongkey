@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { LogOut, Package, Pencil } from "lucide-react";
 import { CompleteProfileForm, EmailCodePasswordForm, PasswordSignInForm } from "@/components/AccountForms";
 import { GoogleSignInButton, googleSignInEnabled } from "@/components/GoogleSignInButton";
+import { Girl } from "@/components/girl/Girl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -70,7 +71,7 @@ export default function AccountPage() {
   if (!ready) return <section className="mx-auto max-w-4xl px-4 py-16 text-center text-muted-foreground">Loading…</section>;
   if (customer && (!customer.name || !customer.phone)) {
     return (
-      <section className="mx-auto max-w-md px-4 py-10 md:py-16">
+      <section className="store-flow mx-auto max-w-md px-4 py-10 md:py-16">
         <Card>
           <CardHeader className="text-center">
             <CardTitle className="text-2xl">Finish your profile</CardTitle>
@@ -84,11 +85,12 @@ export default function AccountPage() {
   if (customer) return <Profile customer={customer} onSignedOut={signedOut} onSaved={refresh} />;
 
   return (
-    <section className="mx-auto grid w-full max-w-sm gap-6 px-4 py-12 md:py-16">
-      <div className="grid justify-items-center gap-4 text-center">
-        <span aria-hidden="true" className="grid size-12 place-items-center rounded-full bg-primary text-2xl font-bold italic text-primary-foreground">b</span>
-        <h1 className="text-2xl font-semibold">{headings[view]}</h1>
-        {view === "reset" ? <p className="text-sm text-muted-foreground">We will email you a code to prove it is you.</p> : null}
+    <section className="signin">
+      <div className="signin-girl"><Girl half /></div>
+      <div className="signin-box">
+      <div className="grid gap-2">
+        <h1 className="display page-title">{headings[view]}</h1>
+        <p className="text-muted-foreground">{view === "reset" ? "We will email you a code to prove it is you." : "See your orders in one place. Checkout fills in your name and number."}</p>
       </div>
 
       {view === "signin" ? <PasswordSignInForm onSignedIn={refresh} onForgot={() => setView("reset")} /> : null}
@@ -124,6 +126,7 @@ export default function AccountPage() {
         <span aria-hidden="true"> · </span>
         <Link href="/return-request" className="underline-offset-4 hover:text-foreground hover:underline">Return request</Link>
       </p>
+      </div>
     </section>
   );
 }
@@ -178,12 +181,12 @@ function Profile({ customer, onSignedOut, onSaved }: { customer: Customer; onSig
   }
 
   return (
-    <section className="mx-auto grid max-w-4xl gap-6 px-4 py-10 md:py-16">
+    <section className="store-flow store-flow--narrow grid gap-6">
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4">
           <span aria-hidden="true" className="grid size-16 place-items-center rounded-full bg-primary text-xl font-bold text-primary-foreground">{initials(customer)}</span>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-bold">{customer.name || "Your profile"}</h1>
+            <h1 className="truncate pb-1">{customer.name || "Your profile"}</h1>
             <p className="truncate text-sm text-muted-foreground">{customer.email}</p>
             <p className="text-sm text-muted-foreground">{customer.phone}</p>
           </div>

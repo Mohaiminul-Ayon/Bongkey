@@ -16,8 +16,8 @@ export function BagLine({ item, onNavigate }: { item: CartItem; onNavigate?: () 
   const atStock = (product.stockQuantity !== undefined && quantity >= product.stockQuantity) || lens?.kind === "custom";
 
   return (
-    <article className="grid grid-cols-[80px_minmax(0,1fr)] gap-4 py-4 sm:grid-cols-[104px_minmax(0,1fr)]">
-      <Link href={`/products/${product.slug}`} onClick={onNavigate} aria-hidden="true" tabIndex={-1}><ProductVisual compact product={product} /></Link>
+    <article className="grid grid-cols-[80px_minmax(0,1fr)] gap-4 py-4 sm:grid-cols-[120px_minmax(0,1fr)]">
+      <Link href={`/products/${product.slug}`} onClick={onNavigate} aria-hidden="true" tabIndex={-1}><ProductVisual product={product} /></Link>
       <div className="grid content-start gap-1 text-sm">
         <div className="flex items-start justify-between gap-3">
           <Link href={`/products/${product.slug}`} onClick={onNavigate} className="font-semibold leading-snug hover:underline">{product.name}</Link>

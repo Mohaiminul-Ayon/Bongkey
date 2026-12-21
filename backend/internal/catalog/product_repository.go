@@ -184,11 +184,6 @@ func (r PostgresProductRepository) Save(ctx context.Context, id int, input Produ
 			RETURNING id
 		`, input.CategoryID, input.Name, input.Slug, input.Description, input.Price, input.OldPrice, input.BrandTier, input.FrameType, input.Gender, input.Material, input.Color, input.Size, input.LensWidth, input.BridgeWidth, input.TempleLength, input.StockQuantity, input.ImageURL, input.TryOnImageURL, input.IsFeatured, input.IsActive, input.SKU, input.LowStockThreshold, pq.Array(input.GalleryURLs), pq.Array(input.Shapes)).Scan(&id)
 		if err != nil {
-			// The web address comes from the name, so a taken address means a taken name.
-			var pqErr *pq.Error
-			if errors.As(err, &pqErr) && pqErr.Constraint == "products_slug_key" {
-				return models.Product{}, ErrDuplicateName
-			}
 			return models.Product{}, variantWriteError(err)
 		}
 	} else {
