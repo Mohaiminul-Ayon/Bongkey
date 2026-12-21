@@ -45,3 +45,17 @@ export function discountPercent(price: number, oldPrice?: number) {
   if (!oldPrice || oldPrice <= price || price < 0) return 0;
   return Math.round(((oldPrice - price) / oldPrice) * 100);
 }
+
+/** matchesType splits the catalog by the API's frame_type; every non-sunglass frame is an eyeglass. "" keeps all. */
+export function matchesType(product: Product, type: string) {
+  if (type === "sunglasses") return product.shape === "sunglass";
+  if (type === "eyeglasses") return product.shape !== "sunglass";
+  return true;
+}
+
+/** matchesGender keeps the frames for "men" or "women"; unisex frames are in both, and any other value keeps all. */
+export function matchesGender(product: Product, gender: string) {
+  if (gender === "men") return product.gender !== "Women";
+  if (gender === "women") return product.gender !== "Men";
+  return true;
+}

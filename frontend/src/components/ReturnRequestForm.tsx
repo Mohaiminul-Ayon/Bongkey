@@ -9,9 +9,9 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import type { ReturnKind } from "@/lib/api";
+import type { OrderTracking, ReturnKind } from "@/lib/api";
 import { maxPrescriptionBytes } from "@/lib/prescriptionFiles";
-import { whatsAppLink, whatsAppNumber } from "@/lib/whatsapp";
+import { useWhatsApp } from "@/lib/whatsapp";
 
 const dayMs = 24 * 60 * 60 * 1000;
 const maxPhotos = 3;
@@ -20,20 +20,20 @@ const maxMessage = 1000;
 const photoTypes = ["image/jpeg", "image/png", "image/heic"];
 const photoAccept = ".jpg,.jpeg,.png,.heic,image/jpeg,image/png,image/heic";
 
-// The same windows the server enforces (returns.Window); the server decides, this only hides closed choices.
-const kinds: { kind: ReturnKind; label: string; hint: string; days: number; icon: typeof ArrowLeftRight }[] = [
-  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind, not for glasses with lenses. Once per order. You send the frame back first.", days: 15, icon: ArrowLeftRight },
-  { kind: "defect", label: "Defect, colour or lens power", hint: "Broken, loose, not the colour shown, or the power does not match your prescription.", days: 7, icon: AlertTriangle },
-  { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: 7, icon: PackageX },
+// days names the order's limit for a kind; the server decides, this only hides closed choices.
+const kinds: { kind: ReturnKind; label: string; hint: string; days: "exchange_days" | "problem_days"; icon: typeof ArrowLeftRight }[] = [
+  { kind: "exchange", label: "Exchange for another frame", hint: "Change of mind, not for glasses with lenses. Once per order. You send the frame back first.", days: "exchange_days", icon: ArrowLeftRight },
+  { kind: "defect", label: "Defect, colour or lens power", hint: "Broken, loose, not the colour shown, or the power does not match your prescription.", days: "problem_days", icon: AlertTriangle },
+  { kind: "wrong_item", label: "Wrong item received", hint: "The parcel had a different frame from your order.", days: "problem_days", icon: PackageX },
 ];
 
 type ReturnRequestFormProps = {
   /** orderNumber is known on order pages; the standalone request page asks for it in children instead */
   orderNumber?: string;
-  /** status and deliveredAt hide the form before delivery and hide choices whose time is over. Without them
+  /** status and tracking hide the form before delivery and hide choices whose time is over. Without them
    * (the standalone page) every choice shows and the server alone decides. */
   status?: string;
-  deliveredAt?: string | null;
+  tracking?: OrderTracking;
   /** send posts the form (kind, message, photos) through the page's own order access */
   send: (form: FormData) => Promise<{ id: number }>;
   /** children are extra fields at the top of the form (order number and phone on the request page) */
@@ -42,7 +42,9 @@ type ReturnRequestFormProps = {
 
 /** ReturnRequestForm lets a customer open a return or exchange request after delivery. Staff then call or chat;
  * nothing is refunded or swapped automatically. */
-export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, children }: ReturnRequestFormProps) {
+export function ReturnRequestForm({ orderNumber, status, tracking, send, children }: ReturnRequestFormProps) {
+  const chat = useWhatsApp();
+  const deliveredAt = tracking?.delivered_at;
   const standalone = status === undefined;
   const [open, setOpen] = useState(standalone);
   const [busy, setBusy] = useState(false);
@@ -54,8 +56,9 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
   // Read the clock once per render; the windows are days long, so seconds of drift do not matter.
   const [now] = useState(() => Date.now());
   const since = deliveredAt ? now - new Date(deliveredAt).getTime() : 0;
-  const available = kinds.filter((item) => since <= item.days * dayMs);
-  const [kind, setKind] = useState<ReturnKind>(available[0]?.kind ?? "exchange");
+  const available = kinds.filter((item) => !tracking || since <= tracking[item.days] * dayMs);
+  const [picked, setKind] = useState<ReturnKind>("exchange");
+  const kind = available.some((item) => item.kind === picked) ? picked : available[0]?.kind ?? "exchange";
 
   // Preview addresses live only while their photo is listed; revoking them frees the browser's memory.
   const previews = useMemo(() => photos.map((file) => (file.type === "image/heic" ? "" : URL.createObjectURL(file))), [photos]);
@@ -65,7 +68,7 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
   const policyLink = <Link href="/return-policy" className="font-medium text-foreground underline underline-offset-4">return &amp; exchange policy</Link>;
 
   if (available.length === 0) {
-    return <p className="rounded-xl border border-border p-4 text-sm">The return time for this order is over (see our {policyLink}). Questions? {whatsAppNumber ? <a className="font-medium underline" target="_blank" rel="noopener noreferrer" href={whatsAppLink(`Hi Bongkey, I have a question about order ${orderNumber}.`)}>Message us on WhatsApp</a> : "Call us."}</p>;
+    return <p className="rounded-xl border border-border p-4 text-sm">The return time for this order is over (see our {policyLink}). Questions? {chat ? <a className="font-medium underline" target="_blank" rel="noopener noreferrer" href={chat(`Hi Bongkey, I have a question about order ${orderNumber}.`)}>Message us on WhatsApp</a> : "Call us."}</p>;
   }
 
   /** addPhotos keeps up to three JPG, PNG or HEIC photos of 5 MB or less; the server checks the content again. */
@@ -126,7 +129,7 @@ export function ReturnRequestForm({ orderNumber, status, deliveredAt, send, chil
         </CardHeader>
         <CardContent className="grid gap-3">
           <p className="text-muted-foreground">We will call you to understand the problem and agree a solution.</p>
-          {whatsAppNumber ? <Button asChild variant="outline" className="w-fit"><a target="_blank" rel="noopener noreferrer" href={whatsAppLink(`Hi Bongkey, I opened return request #${sent.id} for order ${sent.order}.`)}>Chat with us on WhatsApp</a></Button> : null}
+          {chat ? <Button asChild variant="outline" className="w-fit"><a target="_blank" rel="noopener noreferrer" href={chat(`Hi Bongkey, I opened return request #${sent.id} for order ${sent.order}.`)}>Chat with us on WhatsApp</a></Button> : null}
         </CardContent>
       </Card>
     );

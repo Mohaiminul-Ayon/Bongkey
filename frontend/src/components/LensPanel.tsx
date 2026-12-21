@@ -8,7 +8,7 @@ import { useCustomer } from "@/lib/customer";
 import { formatPower, lensFromPackage, lensPrice, lensPriceKnown, maxLensRequest, normalizeLensCode, sphOptions, type CartLens } from "@/lib/lens";
 import { acceptedPrescriptionTypes, keepPrescription, prescriptionProblem } from "@/lib/prescriptionFiles";
 import { formatPrice } from "@/lib/products";
-import { whatsAppLink, whatsAppNumber } from "@/lib/whatsapp";
+import { useWhatsApp } from "@/lib/whatsapp";
 
 type Step = "type" | "package" | "power" | "custom" | "code" | "review";
 type Power = "no_power" | "with_power";
@@ -27,7 +27,6 @@ const titles: Record<Step, string> = {
 const stages = ["Lens type", "Your lens", "Review"];
 const stageOf: Record<Step, number> = { type: 0, package: 1, power: 1, custom: 1, code: 1, review: 2 };
 
-const cardClass = "group flex w-full items-center gap-4 rounded-[2px] border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--foreground)]";
 const iconButtonClass = "grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-[var(--surface-raised)]";
 
 type LensPanelProps = {
@@ -49,6 +48,7 @@ type LensPanelProps = {
  * one step at a time, over the product page. A custom lens starts as a call-back request; after the call, staff send a
  * lens code whose agreed lens and price go in the bag. */
 export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initialPowers }: LensPanelProps) {
+  const chat = useWhatsApp();
   const [packages, setPackages] = useState<LensPackage[] | null>(null);
   const [steps, setSteps] = useState<Step[]>(["type"]);
   const [power, setPower] = useState<Power>("no_power");
@@ -295,25 +295,22 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
   return (
     <div className="fixed inset-0 z-50 bg-black/60" onClick={close}>
       <div role="dialog" aria-modal="true" aria-labelledby="lens-panel-title" onClick={(event) => event.stopPropagation()}
-        className="lens-panel absolute inset-x-0 bottom-0 flex max-h-[92vh] flex-col rounded-t-lg bg-[var(--background)] sm:inset-y-0 sm:left-auto sm:max-h-none sm:w-[480px] sm:rounded-none">
-        <header className="flex items-center gap-1 px-2 py-2">
+        className="lens-panel absolute inset-x-0 bottom-0 flex max-h-[92vh] flex-col bg-[var(--background)] sm:inset-y-0 sm:left-auto sm:max-h-none sm:w-[520px]">
+        <header className="flex items-center gap-1 px-3 py-3">
           {steps.length > 1
             ? <button type="button" onClick={back} className={iconButtonClass} aria-label="Back to the previous step"><ArrowLeft aria-hidden="true" className="size-5" /></button>
             : <span aria-hidden="true" className="w-2" />}
-          <h2 id="lens-panel-title" ref={headingRef} tabIndex={-1} className="display flex-1 text-[22px] leading-tight outline-none">{titles[step]}</h2>
+          <h2 id="lens-panel-title" ref={headingRef} tabIndex={-1} className="display flex-1 outline-none">{titles[step]}</h2>
           <button type="button" onClick={close} className={iconButtonClass} aria-label="Close lens choice"><X aria-hidden="true" className="size-5" /></button>
         </header>
 
-        <ol aria-label="Steps" className="grid grid-cols-3 border-b border-[var(--border)]">
+        <ol aria-label="Steps" className="checkout-steps">
           {stages.map((label, index) => {
             const done = index < stage;
             const current = index === stage;
             return (
-              <li key={label} aria-current={current ? "step" : undefined}
-                className={`-mb-px flex items-center justify-center gap-2 border-b-2 px-1 py-3 text-[11px] font-medium uppercase tracking-[.1em] ${current ? "border-[var(--foreground)] text-[var(--foreground)]" : "border-transparent text-[var(--muted)]"}`}>
-                <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[11px] tracking-normal ${done || current ? "bg-[var(--foreground)] text-[var(--inverse)]" : "border border-[var(--border)]"}`}>
-                  {done ? <Check aria-hidden="true" className="size-3" strokeWidth={3} /> : index + 1}
-                </span>
+              <li key={label} aria-current={current ? "step" : undefined} data-done={done || undefined}>
+                <i>{done ? <Check aria-hidden="true" className="size-4" strokeWidth={2.5} /> : index + 1}</i>
                 {label}{done ? <span className="sr-only"> (done)</span> : null}
               </li>
             );
@@ -323,10 +320,10 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
         <div className="grid flex-1 content-start gap-3 overflow-y-auto p-4">
           {step === "type" && packages === null ? <p className="text-sm" role="status">Loading lens types...</p> : null}
           {step === "type" && packages !== null ? typeOptions.map(({ kind, icon: Icon, title, tag, hint }) => (
-            <button key={kind} type="button" onClick={() => chooseType(kind)} className={cardClass}>
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--surface-raised)]"><Icon aria-hidden="true" className="size-5" strokeWidth={1.6} /></span>
+            <button key={kind} type="button" onClick={() => chooseType(kind)} className="lens-card group">
+              <span className="lens-icon"><Icon aria-hidden="true" className="size-6" strokeWidth={1.6} /></span>
               <span className="grid flex-1 gap-1">
-                <span className="flex flex-wrap items-center gap-2"><strong className="text-base font-semibold">{title}</strong><span className="pill">{tag}</span></span>
+                <span className="flex flex-wrap items-center gap-2"><strong className="font-semibold">{title}</strong><span className="pill">{tag}</span></span>
                 <span className="text-sm text-[var(--muted)]">{hint}</span>
               </span>
               <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-1" />
@@ -334,9 +331,9 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
           )) : null}
 
           {step === "package" ? listFor(power).map((pkg) => (
-            <button key={pkg.id} type="button" onClick={() => pick(pkg, power)} className={`${cardClass} flex-col !items-stretch !gap-3`}>
+            <button key={pkg.id} type="button" onClick={() => pick(pkg, power)} className="lens-card group flex-col !items-stretch !gap-3">
               <span className="flex items-center justify-between gap-3">
-                <strong className="text-base font-semibold">{pkg.name}</strong>
+                <strong className="font-semibold">{pkg.name}</strong>
                 <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-1" />
               </span>
               {pkg.description ? (
@@ -349,7 +346,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
               <span className="flex items-end justify-between gap-3 border-t border-[var(--border)] pt-3">
                 <span className="text-sm text-[var(--muted)]">Lens +{formatPrice(pkg.price)}</span>
                 <span className="grid justify-items-end">
-                  <span className="text-xs uppercase tracking-[.12em] text-[var(--muted)]">Frame + lens</span>
+                  <span className="text-xs text-[var(--muted)]">Frame + lens</span>
                   <strong className="text-lg font-semibold">{formatPrice(framePrice + pkg.price)}</strong>
                 </span>
               </span>
@@ -364,8 +361,8 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
               </div>
               <p className="text-sm text-[var(--muted)]">Pick &quot;Not sure&quot; if you don&apos;t know; we read it from your prescription. The fixed price covers powers up to ±{formatPower(selected.max_power).replace("+", "")}.</p>
               <label ref={uploadRef} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); chooseFile(event.dataTransfer.files?.[0]); }}
-                className={`flex cursor-pointer items-center gap-3 rounded-[2px] border border-dashed p-4 text-sm transition-colors focus-within:border-[var(--foreground)] ${file ? "border-[var(--foreground)]" : "border-[var(--border)] hover:border-[var(--foreground)]"}`}>
-                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--surface-raised)]">
+                className="lens-file text-sm" data-chosen={file ? "" : undefined}>
+                <span className="lens-icon">
                   {file ? <Check aria-hidden="true" className="size-5" /> : <Upload aria-hidden="true" className="size-5" strokeWidth={1.6} />}
                 </span>
                 <span className="grid min-w-0 flex-1 gap-0.5">
@@ -379,8 +376,8 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
           ) : null}
 
           {step === "custom" && callback === "sent" ? (
-            <div role="status" className="grid justify-items-center gap-3 rounded-[2px] border border-[var(--border)] p-6 text-center">
-              <span className="grid size-12 place-items-center rounded-full bg-[var(--surface-raised)]"><PhoneCall aria-hidden="true" className="size-5" /></span>
+            <div role="status" className="grid justify-items-center gap-3 rounded-[var(--radius)] border border-[var(--border)] p-6 text-center">
+              <span className="lens-icon"><PhoneCall aria-hidden="true" className="size-5" /></span>
               <strong className="text-base font-semibold">Thanks, {name.trim()}. We will call you soon.</strong>
               <span className="text-sm text-[var(--muted)]">Our team calls {phone.trim()} to talk through your lens and the price. Nothing is added to your bag and you pay nothing yet. When you agree, we send you a lens code to order with.</span>
             </div>
@@ -417,7 +414,7 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
 
           {step === "review" && choice ? (
             <>
-              <dl className="grid gap-3 rounded-[2px] border border-[var(--border)] p-4 text-sm">
+              <dl className="grid gap-3 rounded-[var(--radius)] border border-[var(--border)] p-4 text-sm">
                 <div className="flex justify-between gap-3"><dt className="text-[var(--muted)]">Frame: {productName}</dt><dd>{formatPrice(framePrice)}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-[var(--muted)]">Lens: {choice.kind === "package" ? `${choice.name} · ${choice.power === "no_power" ? "no power" : "with power"}` : `Custom lens (${choice.code}): ${choice.description}`}</dt>
                   <dd>{formatPrice(lensPrice(choice))}</dd></div>
@@ -432,13 +429,13 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
             </>
           ) : null}
 
-          {whatsAppNumber && step === "custom" ? (
+          {chat && step === "custom" ? (
             <a className="site-button button-secondary w-full" target="_blank" rel="noopener noreferrer"
-              href={whatsAppLink(`Hi Bongkey, I'm looking at ${productName} and need a customized lens.${request.trim() ? ` My needs: ${request.trim()}` : ""}`)}>Prefer chat? Message us on WhatsApp</a>
+              href={chat(`Hi Bongkey, I'm looking at ${productName} and need a customized lens.${request.trim() ? ` My needs: ${request.trim()}` : ""}`)}>Prefer chat? Message us on WhatsApp</a>
           ) : null}
-          {whatsAppNumber && step !== "review" && step !== "custom" ? (
+          {chat && step !== "review" && step !== "custom" ? (
             <p className="text-sm text-[var(--muted)]">Not sure which lens? <a className="font-semibold text-[var(--foreground)] underline underline-offset-4" target="_blank" rel="noopener noreferrer"
-              href={whatsAppLink(`Hi Bongkey, I'm looking at ${productName}. Which lens should I choose?`)}>Ask us on WhatsApp</a></p>
+              href={chat(`Hi Bongkey, I'm looking at ${productName}. Which lens should I choose?`)}>Ask us on WhatsApp</a></p>
           ) : null}
         </div>
 

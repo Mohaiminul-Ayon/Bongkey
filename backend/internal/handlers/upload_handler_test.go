@@ -64,3 +64,33 @@ func TestProductImageUploadReturnsHostFreePath(t *testing.T) {
 		})
 	}
 }
+
+// TestBannerVideoUpload keeps a real MP4 and refuses a page renamed as one.
+func TestBannerVideoUpload(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.POST("/upload", UploadHandler{RootDir: t.TempDir()}.BannerVideo)
+	for name, tc := range map[string]struct {
+		content string
+		status  int
+	}{
+		"mp4":                 {"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00isommp42", http.StatusOK},
+		"html renamed as mp4": {"<html><script>alert(1)</script>", http.StatusBadRequest},
+	} {
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		part, err := form.CreateFormFile("video", "Eid Film.mp4")
+		if err != nil {
+			t.Fatal(err)
+		}
+		part.Write([]byte(tc.content))
+		form.Close()
+		request := httptest.NewRequest(http.MethodPost, "/upload", &body)
+		request.Header.Set("Content-Type", form.FormDataContentType())
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Code != tc.status || (tc.status == http.StatusOK && !strings.Contains(response.Body.String(), "/uploads/banners/eid-film-")) {
+			t.Fatalf("%s: %d %s", name, response.Code, response.Body.String())
+		}
+	}
+}

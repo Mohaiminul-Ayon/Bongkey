@@ -275,7 +275,7 @@ func productError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, catalog.ErrInvalidVariant):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "valid SKU, color, size, price and stock are required"})
 	case errors.Is(err, catalog.ErrDuplicateVariant):
-		c.JSON(http.StatusConflict, gin.H{"error": "SKU or color/size is already in use"})
+		c.JSON(http.StatusConflict, gin.H{"error": "another product already has this name, SKU, or colour and size"})
 	case errors.Is(err, catalog.ErrInvalidGallery):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "add up to 6 extra photos, uploaded here"})
 	case errors.Is(err, catalog.ErrInvalidShape):

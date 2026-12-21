@@ -10,9 +10,8 @@ import (
 	"unicode/utf8"
 )
 
-// Ticket kinds. Owner rules (2026-12-14): a change of mind is an exchange for another frame within 15 days of
-// delivery; a defect, wrong colour, wrong lens power or wrong item must be reported within 7 days. Only problems are
-// refunded.
+// Ticket kinds. A change of mind is an exchange for another frame; a defect, wrong colour, wrong lens power or wrong
+// item is a problem. Each has its own time limit after delivery, which the owner sets. Only problems are refunded.
 // Glasses with lenses are never exchanged (owner, 2026-12-14).
 const (
 	KindExchange  = "exchange"
@@ -33,9 +32,7 @@ const (
 )
 
 const (
-	day            = 24 * time.Hour
-	exchangeWindow = 15 * day
-	problemWindow  = 7 * day
+	day = 24 * time.Hour
 	// RefundDeadline counts from the request, not from approval (PRD 10.1), so slow review cannot stretch it.
 	RefundDeadline = 15 * day
 	// MaxPhotos bounds one ticket's pictures; each file is checked by the photo store.
@@ -73,6 +70,8 @@ type Order struct {
 	DeliveredAt *time.Time
 	// LensOnly is true when every line has a lens. A mixed order may still exchange its plain frames; staff check which.
 	LensOnly bool
+	// ExchangeDays and ProblemDays are the limits this order was sold with, in days after delivery.
+	ExchangeDays, ProblemDays int
 }
 
 // Submission is the customer's request; Photos are raw file contents, checked by the photo store.
@@ -157,20 +156,15 @@ func (s Service) now() time.Time {
 	return time.Now()
 }
 
-// Window says how long after delivery a kind of request may be made; zero means the kind is unknown.
-func Window(kind string) time.Duration {
-	switch kind {
-	case KindExchange:
-		return exchangeWindow
-	case KindDefect, KindWrongItem:
-		return problemWindow
-	}
-	return 0
-}
-
 // Eligible reports whether this order may open a ticket of this kind now.
 func Eligible(order Order, kind string, now time.Time) error {
-	window := Window(kind)
+	var window time.Duration
+	switch kind {
+	case KindExchange:
+		window = time.Duration(order.ExchangeDays) * day
+	case KindDefect, KindWrongItem:
+		window = time.Duration(order.ProblemDays) * day
+	}
 	switch {
 	case window == 0:
 		return ErrInvalid

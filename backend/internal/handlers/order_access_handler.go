@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,16 +15,10 @@ import (
 // OrderAccessHandler maps private order access decisions to HTTP responses.
 type OrderAccessHandler struct {
 	Service orders.AccessService
-	// SiteURL and StorePhone are printed on the invoice and order slip so the customer knows where to track or ask.
-	SiteURL    string
-	StorePhone string
+	// Shop reads what the invoice and order slip print about the shop, so the customer knows where to track or ask.
+	Shop func(context.Context) (invoice.Shop, error)
 	// Numbers emails a guest the order numbers placed with their email.
 	Numbers orders.OrderNumberService
-}
-
-// shop is the store contact printed on the PDFs.
-func (h OrderAccessHandler) shop() invoice.Shop {
-	return invoice.Shop{Website: h.SiteURL, Phone: h.StorePhone}
 }
 
 // SendOrderNumbers emails the order numbers placed with an email. Found or not, the answer is the same 202,
@@ -85,7 +80,12 @@ func (h OrderAccessHandler) GetSlip(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the order"})
 		return
 	}
-	data, err := invoice.RenderSlip(order, h.shop())
+	shop, err := h.Shop(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create the order slip"})
+		return
+	}
+	data, err := invoice.RenderSlip(order, shop)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create the order slip"})
 		return
@@ -112,7 +112,12 @@ func (h OrderAccessHandler) respondWithInvoice(c *gin.Context, order orders.Admi
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load invoice"})
 		return
 	}
-	data, err := invoice.Render(order, h.shop())
+	shop, err := h.Shop(c.Request.Context())
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create invoice"})
+		return
+	}
+	data, err := invoice.Render(order, shop)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create invoice"})
 		return
