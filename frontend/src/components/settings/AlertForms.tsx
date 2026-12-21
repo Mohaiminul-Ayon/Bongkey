@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { SaveRow } from "@/components/settings/SaveRow";
-import { fetchAssistantStatus, saveSettings, type AdminSettings } from "@/lib/api";
+import { fetchAssistantStatus, fetchAutofillStatus, saveSettings, type AdminSettings } from "@/lib/api";
 import { useSave } from "@/lib/useSave";
 
 const input = "w-full max-w-sm rounded-md border border-neutral-300 px-3 py-2 font-normal";
@@ -50,6 +50,34 @@ export function AssistantForm({ assistant, onSaved }: { assistant: AdminSettings
       </label>
       {warning ? <p role="alert" className="text-sm font-bold text-[#7b531c]">{warning}</p> : null}
       <SaveRow state={state} label="Save voice helper" />
+    </form>
+  );
+}
+
+/** AutofillForm switches the AI that fills the product form from photos and spoken or typed notes, and limits how often staff may ask it in a day. */
+export function AutofillForm({ autofill, onSaved }: { autofill: AdminSettings["autofill"]; onSaved: (settings: AdminSettings) => void }) {
+  const [warning, setWarning] = useState("");
+  const state = useSave();
+  /** submit saves, then asks the server whether it really works, because it also needs a key there. */
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const next = { on: form.get("on") === "on", daily_limit: Number(form.get("daily_limit")) };
+    setWarning("");
+    void state.save("Saved.", async () => {
+      onSaved(await saveSettings("autofill", next));
+      if (next.on && !(await fetchAutofillStatus()).enabled) setWarning("It is on, but the server has no Gemini key yet, so products are filled by hand.");
+    });
+  }
+  return (
+    <form className="grid gap-4 border-t pt-8" onSubmit={submit}>
+      <h2 className="text-xl font-black">Product helper</h2>
+      <label className="flex items-center gap-2 text-sm font-bold"><input name="on" type="checkbox" className="size-5" defaultChecked={autofill.on} />The AI fills a new product from its photos and your words</label>
+      <label className="grid gap-1 text-sm font-bold">Requests a day, at most<input name="daily_limit" type="number" min={1} max={1000} required defaultValue={autofill.daily_limit} className={input} />
+        <span className="font-normal text-neutral-600">For all staff together. Each photo answer and each voice note counts as one. On Google&apos;s free plan, Google may use the photos and recordings to improve its products.</span>
+      </label>
+      {warning ? <p role="alert" className="text-sm font-bold text-[#7b531c]">{warning}</p> : null}
+      <SaveRow state={state} label="Save product helper" />
     </form>
   );
 }

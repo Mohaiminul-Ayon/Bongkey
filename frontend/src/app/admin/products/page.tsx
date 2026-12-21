@@ -54,7 +54,7 @@ export default function AdminProductsPage() {
         <AdminNav />
         <div className="mb-6 flex items-center justify-between rounded-xl bg-white p-6 shadow-sm">
           <div><h1 className="text-3xl font-black">Products</h1><p className="mt-2 text-sm text-neutral-600">Manage Bongkey product catalog.</p></div>
-          <OwnerOnly><Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/products/new">Add Product</Link></OwnerOnly>
+          <Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/products/new">Add Product</Link>
         </div>
         <label className="mb-4 grid max-w-md gap-1 text-sm font-bold">Find a product
           <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, SKU, colour or category" className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-normal" />
@@ -73,7 +73,7 @@ export default function AdminProductsPage() {
                   <td className="hidden sm:table-cell"><ShowSwitch product={product} onChange={setActive} /></td>
                   <td className="whitespace-nowrap pr-2">
                     <Link className="inline-flex min-h-11 items-center px-2 font-black text-[#173c34]" href={`/admin/products/${product.id}/edit`}><EditLabel /></Link>
-                    {product.parentProductId ? null : <OwnerOnly><Link className="inline-flex min-h-11 items-center px-2 font-black text-[#173c34]" href={`/admin/products/new?copy=${product.id}`}>Copy</Link></OwnerOnly>}
+                    {product.parentProductId ? null : <Link className="inline-flex min-h-11 items-center px-2 font-black text-[#173c34]" href={`/admin/products/new?copy=${product.id}`}>Copy</Link>}
                     <OwnerOnly><button className="inline-flex min-h-11 items-center px-2 font-black text-red-600" onClick={() => void remove(product)}>Delete</button></OwnerOnly>
                   </td>
                 </tr>

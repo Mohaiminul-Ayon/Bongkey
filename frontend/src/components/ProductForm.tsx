@@ -1,9 +1,13 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { assetUrl, adminRequest, adminUpload, fetchCategories, fetchFrameShapes, type Category, type FrameShape } from "@/lib/api";
+import { OwnerOnly, useAdmin } from "@/components/AdminGuard";
+import { ProductQuickFill } from "@/components/ProductQuickFill";
+import { VoiceButton } from "@/components/VoiceButton";
+import { assetUrl, adminRequest, adminUpload, fetchAutofillStatus, fetchCategories, fetchFrameShapes, type Category, type FrameShape } from "@/lib/api";
 import type { Product } from "@/lib/products";
+import { shrinkPhoto } from "@/lib/shrinkPhoto";
 
 // The server allows the same number (catalog.MaxGalleryPhotos).
 const maxGalleryPhotos = 6;
@@ -13,10 +17,18 @@ type ProductFormProps = {
   product?: Product;
 };
 
+// ownPhoto tells our uploads from outside addresses; galleries and the AI accept only our own.
+const ownPhoto = (url: string) => url.startsWith("/uploads/products/");
+
 /** ProductForm adds or edits one product; a product without an id is a copy to add. It sends the loaded stock count, so
  * an old form cannot overwrite a sale. */
 export function ProductForm({ product }: ProductFormProps) {
   const router = useRouter();
+  const isOwner = useAdmin()?.role === "owner";
+  const formRef = useRef<HTMLFormElement>(null);
+  // The AI answer this product started from; sending it back lets the server learn from the changes.
+  const [suggestionId, setSuggestionId] = useState(0);
+  const [aiOn, setAiOn] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [shapeOptions, setShapeOptions] = useState<FrameShape[]>([]);
   const [error, setError] = useState("");
@@ -30,6 +42,7 @@ export function ProductForm({ product }: ProductFormProps) {
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
     fetchFrameShapes().then(setShapeOptions).catch(() => setShapeOptions([]));
+    fetchAutofillStatus().then((status) => setAiOn(status.enabled)).catch(() => setAiOn(false));
   }, []);
 
   useEffect(() => {
@@ -45,7 +58,8 @@ export function ProductForm({ product }: ProductFormProps) {
     setUploading(type);
     try {
       const path = type === "product" ? "/api/admin/uploads/product-image" : "/api/admin/uploads/try-on-mockup";
-      const result = await adminUpload(path, file);
+      // A try-on picture needs its transparent background, so it is never redrawn as a JPEG.
+      const result = await adminUpload(path, type === "product" ? await shrinkPhoto(file) : file);
       if (type === "product") {
         setImageUrl(result.url);
         setUploadMessage("Photo uploaded. Save the product to keep it.");
@@ -73,7 +87,7 @@ export function ProductForm({ product }: ProductFormProps) {
     setUploading("gallery");
     try {
       for (const file of files) {
-        const result = await adminUpload("/api/admin/uploads/product-image", file);
+        const result = await adminUpload("/api/admin/uploads/product-image", await shrinkPhoto(file));
         setGallery((current) => [...current, result.url]);
       }
       setUploadMessage("Extra photos uploaded. Save the product to keep them.");
@@ -82,6 +96,36 @@ export function ProductForm({ product }: ProductFormProps) {
     } finally {
       setUploading("");
     }
+  }
+
+  /** addPhotos uploads a new product's photos together and returns all of them: the first empty place is the main photo,
+   * the rest are extra photos. A failure is thrown for the panel that asked, and photos that finished are kept. */
+  async function addPhotos(files: File[]) {
+    const room = maxGalleryPhotos - gallery.length + (imageUrl ? 0 : 1);
+    if (files.length > room) throw new Error(`You can add ${room} more photo${room === 1 ? "" : "s"}.`);
+    setUploading("gallery");
+    let cover = imageUrl;
+    const extra = [...gallery];
+    try {
+      for (const file of files) {
+        const { url } = await adminUpload("/api/admin/uploads/product-image", await shrinkPhoto(file));
+        if (cover) extra.push(url);
+        else cover = url;
+      }
+      return [cover, ...extra].filter(ownPhoto);
+    } finally {
+      setImageUrl(cover);
+      setGallery(extra);
+      setUploading("");
+    }
+  }
+
+  /** addToDescription puts spoken words after the text that is there, and marks the box as changed by a person. */
+  function addToDescription(text: string) {
+    const area = formRef.current?.elements.namedItem("description") as HTMLTextAreaElement | null;
+    if (!area) return;
+    area.value = [area.value.trim(), text].filter(Boolean).join(" ");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
   /** submit saves the whole form and returns to the list. */
@@ -121,6 +165,7 @@ export function ProductForm({ product }: ProductFormProps) {
       shapes: product?.parentProductId ? (product.shapes ?? []) : form.getAll("shapes").map(String),
       is_featured: form.get("is_featured") === "on",
       is_active: form.get("is_active") === "on",
+      suggestion_id: suggestionId,
     };
     setSaving(true);
     try {
@@ -136,7 +181,12 @@ export function ProductForm({ product }: ProductFormProps) {
   }
 
   return (
-    <form className="grid gap-6 rounded-xl bg-white p-6 shadow-sm" onSubmit={submit}>
+    <>
+    {product?.id ? null : <ProductQuickFill formRef={formRef} enabled={aiOn} copied={Boolean(product)} photos={[imageUrl, ...gallery].filter(ownPhoto)} uploading={uploading !== ""} onAddPhotos={addPhotos} onSuggestion={setSuggestionId} />}
+    {/* data-ai marks a box the AI filled, data-mine one a person decided; only a person's
+        note may change the second. */}
+    <form ref={formRef} onSubmit={submit} onInput={(event) => { const { dataset } = event.target as HTMLElement; delete dataset.ai; dataset.mine = "1"; }}
+      className="grid gap-6 rounded-xl bg-white p-6 shadow-sm [&_[data-ai]]:outline-2 [&_[data-ai]]:outline-dashed [&_[data-ai]]:outline-amber-600">
       <div className="grid items-start gap-4 md:grid-cols-2">
         <Field name="name" label="Product name" value={product?.name} required />
         <Select name="category_id" label="Category" value={product?.categoryId} required options={categories.map((c) => [String(c.id), c.name])} />
@@ -170,7 +220,10 @@ export function ProductForm({ product }: ProductFormProps) {
         onUpload={(file) => uploadImage(file, "product")}
       />
       <GalleryEditor urls={gallery} uploading={uploading === "gallery"} onChange={setGallery} onUpload={(files) => void uploadGallery(files)} />
-      <label className="grid gap-2 text-sm font-black">Description<textarea name="description" className="min-h-28 rounded-md border px-4 py-3 font-normal" defaultValue={product?.description} /></label>
+      <div className="grid gap-2">
+        <label className="grid gap-2 text-sm font-black">Description<textarea name="description" className="min-h-28 rounded-md border px-4 py-3 font-normal" defaultValue={product?.description} /></label>
+        {aiOn ? <VoiceButton english onText={addToDescription} /> : null}
+      </div>
       <details className="rounded-lg border border-black/10 p-4">
         <summary className="cursor-pointer font-bold">More details: measurements, SKU, low-stock alert, try-on photo</summary>
         <div className="mt-4 grid items-start gap-4 md:grid-cols-2">
@@ -182,7 +235,8 @@ export function ProductForm({ product }: ProductFormProps) {
           <Field name="sku" label="SKU (your own code; empty = made for you)" value={product?.sku} />
           <Field name="slug" label="Web address (empty = made from the name)" value={product?.slug} />
         </div>
-        <div className="mt-4">
+        {/* The server takes try-on photos from the owner only. */}
+        <OwnerOnly><div className="mt-4">
           <ImageUpload
             label="Try-on photo"
             helper="A front photo of the frame with a transparent background."
@@ -192,17 +246,18 @@ export function ProductForm({ product }: ProductFormProps) {
             onRemove={() => setTryOnImageUrl("")}
             onUpload={(file) => uploadImage(file, "try-on")}
           />
-        </div>
+        </div></OwnerOnly>
       </details>
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
+      {isOwner ? <div className="flex flex-wrap gap-x-6 gap-y-2">
         <label className="flex min-h-11 items-center gap-2 font-bold"><input name="is_active" type="checkbox" className="size-5" defaultChecked={product?.isActive ?? true} />Show in the shop</label>
         <label className="flex min-h-11 items-center gap-2 font-bold"><input name="is_featured" type="checkbox" className="size-5" defaultChecked={product?.isFeatured} />Featured: comes first on the home page</label>
-      </div>
+      </div> : <p className="text-sm text-neutral-600">After you save, the product is hidden until the owner checks the price and shows it in the shop.</p>}
       {/* Messages sit beside the button, so they are in view when it is pressed. */}
       {uploadMessage ? <p role="status" className="rounded-md bg-[#f0f7f4] p-3 text-sm font-bold text-[#173c34]">{uploadMessage}</p> : null}
       {error ? <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
       <button className="site-button button-primary disabled:opacity-50" type="submit" disabled={saving || uploading !== ""}>{saving ? "Saving…" : "Save product"}</button>
     </form>
+    </>
   );
 }
 

@@ -38,7 +38,7 @@ type Config struct {
 	StorePhone string
 	// AssistantEnabled switches the shop's voice assistant on; it needs GeminiAPIKey.
 	AssistantEnabled bool
-	// GeminiAPIKey creates the assistant's short-lived Gemini tokens; it never leaves the server.
+	// GeminiAPIKey creates the assistant's short-lived Gemini tokens and reads product photos; it never leaves the server.
 	GeminiAPIKey string
 	// AssistantDailyLimit is how many assistant conversations the whole shop may start per Bangladesh day.
 	AssistantDailyLimit int

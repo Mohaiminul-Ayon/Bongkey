@@ -7,6 +7,7 @@ import (
 	"bongkey/backend/internal/assistant"
 	"bongkey/backend/internal/audit"
 	"bongkey/backend/internal/auth"
+	"bongkey/backend/internal/autofill"
 	"bongkey/backend/internal/banners"
 	"bongkey/backend/internal/callbacks"
 	"bongkey/backend/internal/catalog"
@@ -107,9 +108,15 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	adminHandler := handlers.AdminHandler{Service: adminService, Passwords: auth.PasswordService{Accounts: auth.PostgresRepository{DB: database.DB}, Store: auth.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, Secret: cfg.JWTSecret}}
 	// Same shared limiter table as the login, with its own "staff-invite-ip" key kind.
 	staffAccounts := handlers.StaffHandler{Service: auth.StaffService{Store: auth.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, Secret: cfg.JWTSecret}}
+	productAutofill := autofill.Service{
+		HasKey: cfg.GeminiAPIKey != "", Settings: shopService.AutofillNow, UploadDir: cfg.ProjectRoot + "/backend/uploads/products",
+		Store: autofill.PostgresStore{DB: database.DB}, Categories: catalog.PostgresCategoryRepository{DB: database.DB}, Model: autofill.Gemini{APIKey: cfg.GeminiAPIKey},
+	}
+	autofillHandler := handlers.AutofillHandler{Service: productAutofill}
+	presets := handlers.PresetHandler{Service: catalog.PresetService{Store: catalog.PostgresPresetStore{DB: database.DB}}}
 	products := handlers.ProductHandler{Service: catalog.ProductService{
 		Repository: catalog.PostgresProductRepository{DB: database.DB},
-	}}
+	}, Lessons: productAutofill}
 	stock := handlers.StockHandler{Service: catalog.StockService{Store: catalog.PostgresProductRepository{DB: database.DB}}}
 	lensPackages := handlers.LensHandler{Service: lens.Service{Repository: lens.PostgresRepository{DB: database.DB}}}
 	categories := handlers.CategoryHandler{Service: catalog.CategoryService{Repository: catalog.PostgresCategoryRepository{DB: database.DB}}}
@@ -203,7 +210,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.POST("/staff", staffAccounts.Add)
 	admin.POST("/staff/:id/link", staffAccounts.NewLink)
 	admin.DELETE("/staff/:id", staffAccounts.Remove)
-	admin.POST("/uploads/product-image", uploads.ProductImage)
+	staff.POST("/uploads/product-image", uploads.ProductImage)
 	admin.POST("/uploads/try-on-mockup", uploads.TryOnMockup)
 	admin.POST("/uploads/banner-image", uploads.BannerImage)
 	admin.POST("/uploads/banner-video", uploads.BannerVideo)
@@ -214,7 +221,14 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.DELETE("/banners/:id", bannerHandler.Delete)
 	admin.PUT("/notice", bannerHandler.SetNotice)
 	staff.GET("/products", products.AdminListProducts)
-	admin.POST("/products", products.CreateProduct)
+	// A moderator may add a product, but it stays hidden until the owner checks the price and shows it.
+	staff.POST("/products", products.CreateProduct)
+	staff.GET("/product-autofill", autofillHandler.Status)
+	staff.POST("/product-autofill", autofillHandler.Suggest)
+	staff.POST("/product-voice", autofillHandler.Voice)
+	staff.GET("/product-presets", presets.List)
+	admin.PUT("/product-presets", presets.Save)
+	admin.DELETE("/product-presets/:id", presets.Delete)
 	staff.GET("/products/:id/variants", products.ListVariants)
 	staff.GET("/products/:id/stock-history", stock.History)
 	staff.GET("/stock/low", stock.LowStock)
