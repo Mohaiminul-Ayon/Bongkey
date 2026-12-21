@@ -22,7 +22,7 @@ export default function EditProductPage() {
     });
   }, [params.id]);
 
-  return <AdminGuard><section className="mx-auto max-w-5xl px-4 py-8 md:px-6"><AdminNav /><h1 className="mb-6 text-3xl font-black">{product ? product.name : "Product"}</h1>{product ? <><OwnerOnly><ProductForm product={product} /></OwnerOnly><StockForm product={product} /><StockHistory productId={product.id!} />{!product.parentProductId ? <OwnerOnly><VariantEditor productId={product.id!} /></OwnerOnly> : <p className="mt-5 text-sm">This variant belongs to <Link className="underline" href={`/admin/products/${product.parentProductId}/edit`}>its parent product</Link>.</p>}</> : <p>Loading product...</p>}</section></AdminGuard>;
+  return <AdminGuard><section className="mx-auto max-w-5xl px-4 py-8 md:px-6"><AdminNav /><h1 className="mb-6 text-3xl font-black">{product ? product.name : "Product"}</h1>{product ? <><OwnerOnly><ProductForm product={product} /></OwnerOnly><StockForm product={product} />{!product.parentProductId ? <OwnerOnly><VariantEditor productId={product.id!} /></OwnerOnly> : <p className="mt-5 text-sm">This is one colour of <Link className="underline" href={`/admin/products/${product.parentProductId}/edit`}>the main product</Link>.</p>}<StockHistory productId={product.id!} /></> : <p>Loading product...</p>}</section></AdminGuard>;
 }
 
 const reasonNames: Record<string, string> = {
@@ -79,8 +79,8 @@ function StockHistory({ productId }: { productId: number }) {
     fetchStockHistory(productId).then(setChanges).catch((err: Error) => setError(err.message));
   }, [productId]);
 
-  return <section className="mt-8 rounded-xl border border-black/10 bg-white p-6 shadow-sm">
-    <h2 className="text-xl font-black">Stock history</h2>
+  return <details className="mt-5 rounded-xl border border-black/10 bg-white px-6 py-3 shadow-sm">
+    <summary>Stock history</summary>
     {error ? <p role="alert" className="mt-3 text-sm text-red-700">{error}</p> : null}
     {changes && changes.length === 0 ? <p className="mt-2 text-sm text-neutral-600">No stock changes recorded yet.</p> : null}
     <ul className="mt-3 grid gap-2 text-sm">
@@ -89,10 +89,10 @@ function StockHistory({ productId }: { productId: number }) {
         <span className={row.change < 0 ? "font-bold text-red-700" : "font-bold text-green-800"}>{row.change > 0 ? "+" : ""}{row.change} → {row.stock_after}</span>
       </li>)}
     </ul>
-  </section>;
+  </details>;
 }
 
-/** VariantEditor lists stock per SKU and creates one distinct color/size option. */
+/** VariantEditor lists the colours and sizes of one frame and creates one distinct color/size option. */
 function VariantEditor({ productId }: { productId: number }) {
   const [variants, setVariants] = useState<Product[]>([]);
   const [error, setError] = useState("");
@@ -137,20 +137,23 @@ function VariantEditor({ productId }: { productId: number }) {
     }
   }
 
-  return <section className="mt-8 rounded-xl border border-black/10 bg-white p-6 shadow-sm">
-    <h2 className="text-xl font-black">Color and size variants</h2>
-    <p className="mt-1 text-sm text-neutral-600">Each SKU has its own price and stock. The original product is the first option.</p>
+  return <section className="mt-5 rounded-xl border border-black/10 bg-white p-6 shadow-sm">
+    <h2 className="text-xl font-black">Colours and sizes</h2>
+    <p className="mt-1 text-sm text-neutral-600">Each one has its own price, stock and photos.</p>
     {error ? <p role="alert" className="mt-4 text-sm text-red-700">{error}</p> : null}
     <ul className="mt-5 grid gap-2">
       {variants.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"><span>{item.sku} · {item.color} · {item.size} · {formatPrice(item.price)} · {item.stockQuantity} in stock</span><Link className="font-black underline" href={`/admin/products/${item.id}/edit`}>Edit</Link></li>)}
     </ul>
-    <form onSubmit={addVariant} className="mt-6 grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1 text-sm font-bold">SKU<input name="sku" required maxLength={64} className="rounded-md border px-3 py-2" placeholder="BK-BLK-M" /></label>
-      <label className="grid gap-1 text-sm font-bold">Color<input name="color" required className="rounded-md border px-3 py-2" /></label>
+    <details className="mt-3">
+    <summary>Add a colour or size</summary>
+    <form onSubmit={addVariant} className="mt-2 grid gap-3 sm:grid-cols-2">
+      <label className="grid gap-1 text-sm font-bold">Code (SKU)<input name="sku" required maxLength={64} className="rounded-md border px-3 py-2" placeholder="BK-BLK-M" /></label>
+      <label className="grid gap-1 text-sm font-bold">Colour<input name="color" required className="rounded-md border px-3 py-2" /></label>
       <label className="grid gap-1 text-sm font-bold">Size<input name="size" required className="rounded-md border px-3 py-2" /></label>
       <label className="grid gap-1 text-sm font-bold">Price (৳)<input name="price" type="number" min="1" required className="rounded-md border px-3 py-2" /></label>
       <label className="grid gap-1 text-sm font-bold">Stock<input name="stock_quantity" type="number" min="0" required className="rounded-md border px-3 py-2" /></label>
-      <button type="submit" disabled={saving} className="self-end rounded-md bg-neutral-950 px-4 py-3 font-black text-white disabled:opacity-50">{saving ? "Saving..." : "Add variant"}</button>
+      <button type="submit" disabled={saving} className="self-end rounded-md bg-neutral-950 px-4 py-3 font-black text-white disabled:opacity-50">{saving ? "Saving..." : "Add"}</button>
     </form>
+    </details>
   </section>;
 }

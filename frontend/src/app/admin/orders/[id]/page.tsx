@@ -120,9 +120,51 @@ function OrderDetails({ id }: { id: string }) {
           <button type="button" disabled={busy} onClick={saveInvoice} className="site-button button-secondary mt-4 disabled:opacity-50">Download invoice PDF</button>
         </div>
 
-        <OrderHistoryBox orderId={order.id} status={order.order_status} events={events} busy={busy} run={run} />
-
-        <StaffNoteBox key={order.staff_note} orderId={order.id} saved={order.staff_note} busy={busy} run={run} />
+        <div className="grid gap-5 md:grid-cols-2">
+          <div className="rounded-xl bg-white p-6 shadow-sm">
+            <h2 className="text-xl font-black">Customer and delivery</h2>
+            <p className="mt-4 font-bold">{order.customer_name}</p>
+            <RiskFlags flags={order.risk_flags} />
+            <p>{order.customer_email || "No email recorded"}</p>
+            {order.customer_email ? (
+              <label className="mt-2 flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={order.email_confirmed} disabled={busy}
+                  onChange={(event) => { const confirmed = event.target.checked; void run(() => setEmailConfirmed(order.id, confirmed)); }} />
+                <span>Email confirmed on the call. The invoice email is sent once this is ticked and the order is confirmed.</span>
+              </label>
+            ) : null}
+            <p>{order.customer_phone}</p>
+            <div className="mt-2"><OrderContactButtons name={order.customer_name} phone={order.customer_phone} orderNumber={order.order_number} /></div>
+            <p className="mt-3 whitespace-pre-wrap">{order.shipping_address}, {order.city}</p>
+            {["pending", "confirmed", "preparing", "delivery_failed"].includes(order.order_status) ? <AddressEditor key={`${order.customer_phone}-${order.shipping_address}-${order.city}`} order={order} busy={busy} run={run} /> : null}
+            {order.delivery_note ? <p className="mt-3 text-sm text-neutral-600">Note: {order.delivery_note}</p> : null}
+          </div>
+          <div className="rounded-xl bg-white p-6 shadow-sm">
+            <h2 className="text-xl font-black">{openPrices ? "Total (lens price open)" : "Total"}</h2>
+            <div className="mt-4 grid gap-2">
+              <p className="flex justify-between"><span>Items</span><strong>{formatPrice(order.subtotal)}</strong></p>
+              {order.discount > 0 ? <p className="flex justify-between text-green-800"><span>{order.coupon_code ? `Coupon ${order.coupon_code}` : `Staff discount: ${order.discount_reason}`}</span><strong>−{formatPrice(order.discount)}</strong></p> : null}
+              <p className="flex justify-between"><span>Delivery</span><strong>{formatPrice(order.delivery_fee)}</strong></p>
+              <p className="flex justify-between border-t pt-3 text-xl"><span>Total</span><strong>{formatPrice(order.total)}</strong></p>
+            </div>
+          </div>
+        </div>
+        <div className="rounded-xl bg-white p-6 shadow-sm">
+          <h2 className="text-xl font-black">Items ({order.items.length})</h2>
+          <div className="mt-4 grid gap-3">
+            {order.items.map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-3 border-t pt-3">
+              <div><strong>{item.product_name}</strong><p className="text-sm text-neutral-600">{item.sku ? `${item.sku} · ` : ""}{item.lens_option} · {item.quantity} × {formatPrice(item.unit_price)}{item.lens_kind !== "none" ? ` + lens ${item.lens_price_final ? formatPrice(item.lens_price) : "(price open)"}` : ""}</p>
+                {item.out_of_stock ? <p className="mt-1 text-sm font-bold text-red-700">Not in stock</p> : null}
+                {!inShop ? null : item.out_of_stock ? (
+                  <button type="button" disabled={busy} onClick={() => void run(() => markFrameFound(order.id, item.id))} className="mt-2 rounded-md border border-neutral-300 px-3 py-2 text-sm font-bold disabled:opacity-50">Frame is here now</button>
+                ) : (
+                  <button type="button" disabled={busy} onClick={() => { if (window.confirm(`${item.product_name} is not on the shelf? Its stock becomes 0 and this order waits.`)) void run(() => markNotInStock(order.id, item.id)); }} className="mt-2 rounded-md border border-red-300 px-3 py-2 text-sm font-bold text-red-700 disabled:opacity-50">Not in stock</button>
+                )}
+              </div>
+              <strong>{formatPrice(item.total_price)}</strong>
+            </div>)}
+          </div>
+        </div>
 
         {lensItems.length > 0 ? (
           <div className="rounded-xl bg-white p-6 shadow-sm">
@@ -184,54 +226,12 @@ function OrderDetails({ id }: { id: string }) {
               <button type="submit" disabled={busy} className="site-button button-primary w-fit disabled:opacity-50 sm:col-span-3">Save tracking</button>
             </form>
           )}
-          <p className="mt-3 text-xs text-neutral-500">Step times are saved automatically when you change the status. Mark &quot;Delivered&quot; when the courier confirms delivery; that time starts the return window.</p>
+          <p className="mt-3 text-xs text-neutral-500">Mark the order Delivered when the courier confirms it. The return days count from then.</p>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <div className="rounded-xl bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-black">Customer and delivery</h2>
-            <p className="mt-4 font-bold">{order.customer_name}</p>
-            <RiskFlags flags={order.risk_flags} />
-            <p>{order.customer_email || "No email recorded"}</p>
-            {order.customer_email ? (
-              <label className="mt-2 flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-1" checked={order.email_confirmed} disabled={busy}
-                  onChange={(event) => { const confirmed = event.target.checked; void run(() => setEmailConfirmed(order.id, confirmed)); }} />
-                <span>Email confirmed on the call. The invoice email is sent once this is ticked and the order is confirmed.</span>
-              </label>
-            ) : null}
-            <p>{order.customer_phone}</p>
-            <div className="mt-2"><OrderContactButtons name={order.customer_name} phone={order.customer_phone} orderNumber={order.order_number} /></div>
-            <p className="mt-3 whitespace-pre-wrap">{order.shipping_address}, {order.city}</p>
-            {["pending", "confirmed", "preparing", "delivery_failed"].includes(order.order_status) ? <AddressEditor key={`${order.customer_phone}-${order.shipping_address}-${order.city}`} order={order} busy={busy} run={run} /> : null}
-            {order.delivery_note ? <p className="mt-3 text-sm text-neutral-600">Note: {order.delivery_note}</p> : null}
-          </div>
-          <div className="rounded-xl bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-black">{openPrices ? "Total (lens price open)" : "Accepted total"}</h2>
-            <div className="mt-4 grid gap-2">
-              <p className="flex justify-between"><span>Items</span><strong>{formatPrice(order.subtotal)}</strong></p>
-              {order.discount > 0 ? <p className="flex justify-between text-green-800"><span>{order.coupon_code ? `Coupon ${order.coupon_code}` : `Staff discount: ${order.discount_reason}`}</span><strong>−{formatPrice(order.discount)}</strong></p> : null}
-              <p className="flex justify-between"><span>Delivery</span><strong>{formatPrice(order.delivery_fee)}</strong></p>
-              <p className="flex justify-between border-t pt-3 text-xl"><span>Total</span><strong>{formatPrice(order.total)}</strong></p>
-            </div>
-          </div>
-        </div>
-        <div className="rounded-xl bg-white p-6 shadow-sm">
-          <h2 className="text-xl font-black">Items ({order.items.length})</h2>
-          <div className="mt-4 grid gap-3">
-            {order.items.map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-3 border-t pt-3">
-              <div><strong>{item.product_name}</strong><p className="text-sm text-neutral-600">{item.sku ? `${item.sku} · ` : ""}{item.lens_option} · {item.quantity} × {formatPrice(item.unit_price)}{item.lens_kind !== "none" ? ` + lens ${item.lens_price_final ? formatPrice(item.lens_price) : "(price open)"}` : ""}</p>
-                {item.out_of_stock ? <p className="mt-1 text-sm font-bold text-red-700">Not in stock</p> : null}
-                {!inShop ? null : item.out_of_stock ? (
-                  <button type="button" disabled={busy} onClick={() => void run(() => markFrameFound(order.id, item.id))} className="mt-2 rounded-md border border-neutral-300 px-3 py-2 text-sm font-bold disabled:opacity-50">Frame is here now</button>
-                ) : (
-                  <button type="button" disabled={busy} onClick={() => { if (window.confirm(`${item.product_name} is not on the shelf? Its stock becomes 0 and this order waits.`)) void run(() => markNotInStock(order.id, item.id)); }} className="mt-2 rounded-md border border-red-300 px-3 py-2 text-sm font-bold text-red-700 disabled:opacity-50">Not in stock</button>
-                )}
-              </div>
-              <strong>{formatPrice(item.total_price)}</strong>
-            </div>)}
-          </div>
-        </div>
+        <OrderHistoryBox orderId={order.id} status={order.order_status} events={events} busy={busy} run={run} />
+
+        <StaffNoteBox key={order.staff_note} orderId={order.id} saved={order.staff_note} busy={busy} run={run} />
       </div> : null}
     </section>
   );
@@ -297,7 +297,7 @@ function StaffNoteBox({ orderId, saved, busy, run }: { orderId: number; saved: s
     <div className="rounded-xl bg-white p-6 shadow-sm">
       <label className="grid gap-2">
         <span className="text-xl font-black">Team note</span>
-        <span className="text-sm text-neutral-600">Only staff see this. Write what happened on calls, delivery wishes, anything the next person should know.</span>
+        <span className="text-sm text-neutral-600">Only staff see this.</span>
         <textarea value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} placeholder="Called twice, no answer. Try after 5pm." className="min-h-20 rounded-md border border-neutral-300 px-3 py-2" />
       </label>
       <div className="mt-3 flex items-center gap-3">

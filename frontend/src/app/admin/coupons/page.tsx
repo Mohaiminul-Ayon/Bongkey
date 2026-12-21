@@ -35,6 +35,7 @@ export default function AdminCouponsPage() {
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [editing, setEditing] = useState<Coupon | null>(null);
   const [kind, setKind] = useState<Coupon["kind"]>("percent");
+  const [open, setOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -44,12 +45,14 @@ export default function AdminCouponsPage() {
     fetchCoupons().then(setCoupons).catch((err) => setError(err.message));
   }, []);
 
-  // startForm switches the form to edit one coupon, or back to "new" with null.
+  // startForm opens the form to edit one coupon, or a new one with null.
   function startForm(coupon: Coupon | null) {
     setEditing(coupon);
     setKind(coupon?.kind ?? "percent");
     setError("");
     setFormKey((key) => key + 1);
+    setOpen(true);
+    window.scrollTo({ top: 0 });
   }
 
   // submit sends the form; the backend validates every field, the page only shows its answer.
@@ -73,7 +76,7 @@ export default function AdminCouponsPage() {
         active: form.get("active") === "on",
       }, editing?.id);
       setCoupons((list) => editing ? list.map((coupon) => coupon.id === saved.id ? saved : coupon) : [{ ...saved, used: 0 }, ...list]);
-      startForm(null);
+      setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the coupon.");
     } finally {
@@ -87,7 +90,7 @@ export default function AdminCouponsPage() {
     try {
       await deleteCoupon(coupon.id);
       setCoupons((list) => list.filter((item) => item.id !== coupon.id));
-      if (editing?.id === coupon.id) startForm(null);
+      if (editing?.id === coupon.id) setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete the coupon.");
     }
@@ -98,10 +101,14 @@ export default function AdminCouponsPage() {
       <section className="mx-auto max-w-5xl px-4 py-8 md:px-6">
         <AdminNav />
         <div className="rounded-xl bg-white p-6 shadow-sm">
-          <h1 className="text-3xl font-black">Coupons</h1>
-          <p className="mt-1 text-sm text-neutral-600">Customers type a code at checkout. It takes money off the products total, never the delivery charge. Orders keep the discount they were placed with, even if you edit the coupon later.</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-3xl font-black">Coupons</h1>
+            {open ? null : <button type="button" onClick={() => startForm(null)} className="site-button button-primary">Add coupon</button>}
+          </div>
+          <p className="mt-1 text-sm text-neutral-600">Customers type a code at checkout. It takes money off the products, never the delivery charge.</p>
 
-          <form key={formKey} aria-label={editing ? `Edit ${editing.code}` : "New coupon"} className="mt-5 grid gap-3 rounded-md border border-neutral-200 p-4" onSubmit={submit}>
+          {error ? <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
+          {open ? <form key={formKey} aria-label={editing ? `Edit ${editing.code}` : "New coupon"} className="mt-5 grid gap-3 rounded-md border border-neutral-200 p-4" onSubmit={submit}>
             <h2 className="font-black">{editing ? `Edit ${editing.code}` : "New coupon"}</h2>
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="grid gap-1 text-sm font-bold">Code<input name="code" required minLength={3} maxLength={20} pattern="[A-Za-z0-9\-]{3,20}" title="3-20 letters, digits or -" defaultValue={editing?.code} placeholder="EID10" className={`${inputClass} uppercase`} /></label>
@@ -113,29 +120,33 @@ export default function AdminCouponsPage() {
               </label>
               <label className="grid gap-1 text-sm font-bold">{kind === "percent" ? "Percent off" : "Taka off"}<input name="value" required type="number" min={1} max={kind === "percent" ? 100 : 1000000} step={1} defaultValue={editing?.value} className={inputClass} /></label>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              {kind === "percent" ? <label className="grid gap-1 text-sm font-bold">Max discount (৳, optional)<input name="max_discount" type="number" min={0} max={1000000} step={1} defaultValue={editing?.max_discount || ""} placeholder="No cap" className={inputClass} /></label> : null}
-              <label className="grid gap-1 text-sm font-bold">Minimum products total (৳, optional)<input name="min_subtotal" type="number" min={0} step={1} defaultValue={editing?.min_subtotal || ""} placeholder="Any order" className={inputClass} /></label>
-            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1 text-sm font-bold">Starts on<input name="starts_on" required type="date" defaultValue={editing?.starts_on ?? today} className={inputClass} /></label>
               <label className="grid gap-1 text-sm font-bold">Ends on (last day it works)<input name="ends_on" required type="date" defaultValue={editing?.ends_on} className={inputClass} /></label>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1 text-sm font-bold">Total uses (optional)<input name="usage_limit" type="number" min={0} step={1} defaultValue={editing?.usage_limit || ""} placeholder="Unlimited" className={inputClass} /></label>
-              <label className="grid gap-1 text-sm font-bold">Uses per phone number (optional)<input name="per_phone_limit" type="number" min={0} step={1} defaultValue={editing?.per_phone_limit || ""} placeholder="Unlimited" className={inputClass} /></label>
-            </div>
-            <p className="text-sm text-neutral-600">A cancelled order gives its use back. Dates follow Bangladesh time.</p>
+            <details open={Boolean(editing && (editing.max_discount || editing.min_subtotal || editing.usage_limit || editing.per_phone_limit))}>
+              <summary>Limits (optional)</summary>
+              <div className="grid gap-3 pt-1">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {kind === "percent" ? <label className="grid gap-1 text-sm font-bold">Max discount (৳, optional)<input name="max_discount" type="number" min={0} max={1000000} step={1} defaultValue={editing?.max_discount || ""} placeholder="No cap" className={inputClass} /></label> : null}
+                  <label className="grid gap-1 text-sm font-bold">Minimum products total (৳, optional)<input name="min_subtotal" type="number" min={0} step={1} defaultValue={editing?.min_subtotal || ""} placeholder="Any order" className={inputClass} /></label>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1 text-sm font-bold">Total uses (optional)<input name="usage_limit" type="number" min={0} step={1} defaultValue={editing?.usage_limit || ""} placeholder="Unlimited" className={inputClass} /></label>
+                  <label className="grid gap-1 text-sm font-bold">Uses per phone number (optional)<input name="per_phone_limit" type="number" min={0} step={1} defaultValue={editing?.per_phone_limit || ""} placeholder="Unlimited" className={inputClass} /></label>
+                </div>
+                <p className="text-sm text-neutral-600">A cancelled order gives its use back. Dates follow Bangladesh time.</p>
+              </div>
+            </details>
             <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="active" defaultChecked={editing?.active ?? true} />On (customers can use it between the dates)</label>
-            {error ? <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
             <div className="flex gap-2">
               <button type="submit" disabled={saving} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? "Saving..." : editing ? "Save changes" : "Add coupon"}</button>
-              {editing ? <button type="button" onClick={() => startForm(null)} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-bold">Cancel</button> : null}
+              <button type="button" onClick={() => { setOpen(false); setError(""); }} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-bold">Cancel</button>
             </div>
-          </form>
+          </form> : null}
 
           <div className="mt-6 grid gap-3">
-            {coupons.length === 0 ? <p className="text-sm text-neutral-600">No coupons yet. Add your first one above.</p> : null}
+            {coupons.length === 0 ? <p className="text-sm text-neutral-600">No coupons yet.</p> : null}
             {coupons.map((coupon) => {
               const state = couponState(coupon, today);
               return (
@@ -145,7 +156,7 @@ export default function AdminCouponsPage() {
                     <p className="mt-1 text-sm text-neutral-600">{coupon.starts_on} to {coupon.ends_on} · Used {coupon.used}{coupon.usage_limit ? ` of ${coupon.usage_limit}` : ""}</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`rounded-full px-3 py-1 text-xs font-black uppercase ${state.tone}`}>{state.label}</span>
+                    <span className={`rounded-full px-3 py-1 text-xs font-bold ${state.tone}`}>{state.label}</span>
                     <button type="button" onClick={() => startForm(coupon)} className="rounded-md border border-neutral-300 px-3 py-1 text-sm font-bold">Edit</button>
                     {coupon.used === 0 ? <button type="button" onClick={() => void remove(coupon)} className="rounded-md border border-red-200 px-3 py-1 text-sm font-bold text-red-700">Delete</button> : null}
                   </div>
