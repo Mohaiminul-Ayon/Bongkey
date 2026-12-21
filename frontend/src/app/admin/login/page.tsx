@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -75,7 +76,7 @@ export default function AdminLoginPage() {
               />
             </label>
             <Button className="mt-2 w-full" type="submit">{loading ? "Signing In..." : "Sign In"}</Button>
-            <p className="text-sm text-neutral-500">Moderator and forgot your password? Ask the owner for a new link.</p>
+            <Link className="w-fit text-sm font-bold underline" href="/admin/forgot-password">Forgot your password?</Link>
           </form>
         </div>
       </div>

@@ -28,6 +28,7 @@ import (
 	"bongkey/backend/internal/payments"
 	"bongkey/backend/internal/returns"
 	"bongkey/backend/internal/security"
+	"bongkey/backend/internal/shop"
 
 	"github.com/gin-gonic/gin"
 )
@@ -55,8 +56,9 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	// Prescriptions live outside /uploads so the public static route can never serve them.
 	prescriptions := lens.PrescriptionStore{Dir: cfg.PrescriptionDir}
 	lensReview := handlers.LensReviewHandler{Service: orders.LensReviewService{Store: orders.PostgresLensReviewStore{DB: database.DB}, Files: prescriptions}, Files: prescriptions}
-	// The slip prints the same public address as the emails (PUBLIC_SITE_URL, else the first allowed origin).
-	orderAccess := handlers.OrderAccessHandler{SiteURL: cfg.SiteURL, StorePhone: cfg.StorePhone, Service: orders.AccessService{
+	shopService := shop.New(database.DB, cfg)
+	shopHandler := handlers.ShopHandler{Service: shopService}
+	orderAccess := handlers.OrderAccessHandler{Shop: shopService.Printed, Service: orders.AccessService{
 		Reader:           orders.PostgresReader{DB: database.DB},
 		EmailProofSecret: cfg.JWTSecret,
 		// shortcut: shares the login limiter's table (keys are HMACs with their own "order-track-ip" kind, so budgets never mix); give tracking its own table if limits need tuning separately.
@@ -64,7 +66,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	}}
 	mailer := mail.New(cfg)
 	// Emails are queued in the database after each change commits and sent by the worker that serve starts.
-	notifier := notifications.Service{Store: notifications.PostgresStore{DB: database.DB}, Orders: orderAccess.Service, OwnerEmail: cfg.OwnerNotifyEmail, SiteURL: cfg.SiteURL}
+	notifier := notifications.Service{Store: notifications.PostgresStore{DB: database.DB}, Orders: orderAccess.Service, Alerts: shopService.OwnerAlerts, SiteURL: cfg.SiteURL}
 	// Same shared limiter table as tracking, with its own "order-numbers-ip" key kind.
 	orderAccess.Numbers = orders.OrderNumberService{Orders: orders.PostgresReader{DB: database.DB}, Sender: notifier, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, Secret: cfg.JWTSecret}
 	callbackHandler := handlers.CallbackHandler{Service: callbacks.Service{Store: callbacks.PostgresStore{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, Notifier: notifier, Secret: cfg.JWTSecret}}
@@ -88,7 +90,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	// Same shared limiter table as coupons, with its own "assistant-ip" key kind. The API key stays here; browsers get
 	// only a single-use token whose setup is locked.
 	assistantHandler := handlers.AssistantHandler{Service: assistant.Service{
-		Enabled: cfg.AssistantEnabled, DailyLimit: cfg.AssistantDailyLimit, VisitorLimit: cfg.AssistantVisitorLimit, KeySecret: cfg.JWTSecret,
+		HasKey: cfg.GeminiAPIKey != "", Settings: shopService.AssistantNow, VisitorLimit: cfg.AssistantVisitorLimit, KeySecret: cfg.JWTSecret,
 		Visitors: auth.PostgresLoginLimiter{DB: database.DB}, Daily: assistant.PostgresDailyCounter{DB: database.DB},
 		Tokens: assistant.GeminiTokens{APIKey: cfg.GeminiAPIKey},
 	}}
@@ -101,7 +103,8 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 		TestCode: cfg.EmailTestCode,
 	}}
 	adminService := auth.Service{Repository: auth.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, JWTSecret: cfg.JWTSecret}
-	adminHandler := handlers.AdminHandler{Service: adminService}
+	// Same shared limiter table as the login, with its own "admin-password" key kind.
+	adminHandler := handlers.AdminHandler{Service: adminService, Passwords: auth.PasswordService{Accounts: auth.PostgresRepository{DB: database.DB}, Store: auth.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, Secret: cfg.JWTSecret}}
 	// Same shared limiter table as the login, with its own "staff-invite-ip" key kind.
 	staffAccounts := handlers.StaffHandler{Service: auth.StaffService{Store: auth.PostgresRepository{DB: database.DB}, Limiter: auth.PostgresLoginLimiter{DB: database.DB}, Secret: cfg.JWTSecret}}
 	products := handlers.ProductHandler{Service: catalog.ProductService{
@@ -137,6 +140,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	router.GET("/health", handlers.Health)
 	router.POST("/api/admin/login", adminHandler.Login)
 	router.POST("/api/admin/accept-invite", staffAccounts.Accept)
+	router.POST("/api/admin/reset-password", adminHandler.ResetPassword)
 
 	router.GET("/api/products", products.ListProducts)
 	router.GET("/api/products/featured", products.ListFeaturedProducts)
@@ -148,6 +152,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	router.GET("/api/categories", categories.ListCategories)
 	router.GET("/api/frame-shapes", shapes.List)
 	router.GET("/api/banners", bannerHandler.Showing)
+	router.GET("/api/shop", shopHandler.Public)
 	router.GET("/api/delivery-settings", deliverySettings.Get)
 	// OptionalCustomer never blocks checkout; it only lets a signed-in customer's order show in "My orders".
 	router.POST("/api/orders", middleware.OptionalCustomer(customerService), checkout.CreateOrder)
@@ -188,6 +193,9 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin := staff.Group("", middleware.OwnerOnly())
 	uploads := handlers.UploadHandler{RootDir: cfg.ProjectRoot}
 	staff.GET("/me", adminHandler.Me)
+	staff.PUT("/password", adminHandler.ChangePassword)
+	admin.GET("/settings", shopHandler.Admin)
+	admin.PUT("/settings/:id", shopHandler.Save)
 	auditLog := handlers.AuditHandler{Reader: audit.Reader{DB: database.DB}, Actions: actions}
 	admin.GET("/audit", auditLog.List)
 	admin.GET("/actions", auditLog.ListActions)
@@ -222,6 +230,8 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.DELETE("/categories/:id", categories.DeleteCategory)
 	staff.GET("/orders", orderList.ListOrders)
 	staff.POST("/orders", checkout.CreateStaffOrder)
+	admin.GET("/orders/export.csv", orderList.ExportOrders)
+	admin.GET("/customers", orderList.Buyers)
 	staff.GET("/orders/:id", orderAccess.GetAdminOrder)
 	staff.GET("/orders/:id/invoice.pdf", orderAccess.GetAdminInvoice)
 	staff.PATCH("/orders/:id/status", orderFulfillment.ChangeStatus)

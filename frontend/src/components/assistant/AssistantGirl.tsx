@@ -11,9 +11,9 @@ import styles from "./AssistantGirl.module.css";
  * phone voice assistant; the chat panel opens only when the customer picks the keyboard. */
 export function AssistantGirl() {
   const pathname = usePathname();
-  const { mode, mood, live: connected, status, lines, startVoice, openChat, close, sendText } = useAssistant();
+  const { available, mode, mood, live: connected, status, lines, startVoice, openChat, close, sendText } = useAssistant();
   const [draft, setDraft] = useState("");
-  if (pathname.startsWith("/admin")) return null;
+  if (pathname.startsWith("/admin") || !available) return null;
 
   const voice = mode === "voice";
   // What the light around her shows; the text beside it says the same, so colour and motion are never the only sign.

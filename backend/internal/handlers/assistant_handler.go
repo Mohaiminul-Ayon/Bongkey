@@ -14,7 +14,7 @@ type AssistantHandler struct{ Service assistant.Service }
 
 // Status tells the shop pages whether to show the assistant at all.
 func (h AssistantHandler) Status(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"enabled": h.Service.Enabled})
+	c.JSON(http.StatusOK, gin.H{"enabled": h.Service.On(c.Request.Context())})
 }
 
 // Start returns a single-use Gemini token for one conversation. The token is a secret for that one browser, so

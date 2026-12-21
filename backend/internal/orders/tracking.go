@@ -39,6 +39,9 @@ type Tracking struct {
 	Courier      string     `json:"courier"`
 	TrackingCode string     `json:"tracking_code"`
 	TrackingURL  string     `json:"tracking_url"`
+	// ExchangeDays and ProblemDays are the return limits this order was sold with, counted from DeliveredAt.
+	ExchangeDays int `json:"exchange_days"`
+	ProblemDays  int `json:"problem_days"`
 }
 
 // TrackingStore saves the owner's courier details on an order that can still be tracked.

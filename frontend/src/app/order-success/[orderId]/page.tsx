@@ -9,7 +9,7 @@ import { OrderTimeline } from "@/components/OrderTimeline";
 import { ReturnRequestForm } from "@/components/ReturnRequestForm";
 import { downloadInvoice, downloadOrderSlip, fetchOrder, requestEmailCode, requestReturn, verifyEmailCode, type OrderTracking } from "@/lib/api";
 import { formatPrice } from "@/lib/products";
-import { whatsAppLink, whatsAppNumber } from "@/lib/whatsapp";
+import { useWhatsApp } from "@/lib/whatsapp";
 
 type Order = {
   id: number;
@@ -32,15 +32,16 @@ type Order = {
   tracking: OrderTracking;
 };
 
-/** orderChatLink opens a chat that already names the order, so the moderator can find it in admin. */
-function orderChatLink(order: Order) {
-  return whatsAppLink(order.lens_price_pending
+/** orderChatText starts the chat with the order's number, so the moderator can find it in admin. */
+function orderChatText(order: Order) {
+  return (order.lens_price_pending
     ? `Hi Bongkey, my order is ${order.order_number}. I'd like to discuss my lens and its price.`
     : `Hi Bongkey, my order is ${order.order_number}. I have a question about my lens order.`);
 }
 
 /** OrderSuccessPage loads private order details using this session's guest token. */
 export default function OrderSuccessPage() {
+  const chat = useWhatsApp();
   const params = useParams<{ orderId: string }>();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState("");
@@ -127,7 +128,7 @@ export default function OrderSuccessPage() {
               <div className="mt-4 rounded-md bg-amber-50 p-4 font-semibold text-[#7b531c]">
                 <p>{order.lens_agreed ? "Your lens is already agreed. Pay by bKash below and we start making it." : <>Next: we check your prescription{order.lens_price_pending ? " and confirm the final lens price by phone" : ""}, then you pay the advance by bKash below. We start making your lenses only after that.</>}</p>
                 {order.lens_price_pending ? <p className="mt-2">The total shown is an estimate until we confirm the lens price.</p> : null}
-                {whatsAppNumber ? <a className="site-button button-primary mt-3 inline-block" href={orderChatLink(order)} target="_blank" rel="noopener noreferrer">Chat on WhatsApp about order {order.order_number}</a> : <p className="mt-2">We will contact you on your phone number.</p>}
+                {chat ? <a className="site-button button-primary mt-3 inline-block" href={chat(orderChatText(order))} target="_blank" rel="noopener noreferrer">Chat on WhatsApp about order {order.order_number}</a> : <p className="mt-2">We will contact you on your phone number.</p>}
               </div>
             ) : null}
             {accessToken && !["cancelled", "returned", "lost"].includes(order.order_status) ? <BkashPaymentBox orderId={params.orderId} token={accessToken} orderNumber={order.order_number} total={order.total} lensOrder={order.lens_order} /> : null}
@@ -142,7 +143,7 @@ export default function OrderSuccessPage() {
               <div className="mt-2 flex justify-between text-xl"><span className="font-black">Total</span><strong>{formatPrice(order.total)}</strong></div>
             </div>
             <div className="mt-4"><OrderTimeline status={order.order_status} tracking={order.tracking} /></div>
-            {accessToken ? <ReturnRequestForm orderNumber={order.order_number} status={order.order_status} deliveredAt={order.tracking.delivered_at}
+            {accessToken ? <ReturnRequestForm orderNumber={order.order_number} status={order.order_status} tracking={order.tracking}
               send={(form) => requestReturn(params.orderId, accessToken, form)} /> : null}
             <div className="flex flex-wrap gap-3">
               <button type="button" disabled={busy || !accessToken} onClick={() => void saveFile("slip")} className="site-button button-primary w-fit disabled:opacity-50">Download order slip</button>

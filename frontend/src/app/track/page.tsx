@@ -6,7 +6,7 @@ import { OrderTimeline } from "@/components/OrderTimeline";
 import { ReturnRequestForm } from "@/components/ReturnRequestForm";
 import { fetchPaymentOptions, requestReturnFromTrack, sendOrderNumbers, trackOrder, type TrackedOrder } from "@/lib/api";
 import { formatPrice } from "@/lib/products";
-import { whatsAppLink, whatsAppNumber } from "@/lib/whatsapp";
+import { useWhatsApp } from "@/lib/whatsapp";
 
 const inputClass = "rounded-md border border-neutral-300 px-4 py-3 font-normal outline-none focus:border-[#173c34]";
 
@@ -45,6 +45,7 @@ function EmailOrderNumbersForm() {
 
 /** TrackOrderPage finds an order by its number and the phone used at checkout, then shows its progress. */
 export default function TrackOrderPage() {
+  const chat = useWhatsApp();
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [lookup, setLookup] = useState({ orderNumber: "", phone: "" });
   const [error, setError] = useState("");
@@ -97,8 +98,8 @@ export default function TrackOrderPage() {
               <li>It starts with ORD- and is on your order slip and in our order email.</li>
               <li>Gave us your email? We can email you your order numbers (below).</li>
               <li>Have an account? <Link href="/account" className="font-bold underline">Sign in</Link> to see the orders placed with your email.</li>
-              {whatsAppNumber ? (
-                <li><a className="font-bold text-green-800 underline" target="_blank" rel="noopener noreferrer" href={whatsAppLink("Hi Bongkey, I lost my order number. Can you help me find my order?")}>Message us on WhatsApp</a> from the phone you ordered with.</li>
+              {chat ? (
+                <li><a className="font-bold text-green-800 underline" target="_blank" rel="noopener noreferrer" href={chat("Hi Bongkey, I lost my order number. Can you help me find my order?")}>Message us on WhatsApp</a> from the phone you ordered with.</li>
               ) : (
                 <li>Call or message us from the phone you ordered with.</li>
               )}
@@ -114,7 +115,7 @@ export default function TrackOrderPage() {
             <div className="rounded-xl bg-white p-6 shadow-sm">
               <h2 className="text-xl font-black">Order {order.order_number}</h2>
               <div className="mt-4"><OrderTimeline status={order.order_status} tracking={order.tracking} /></div>
-              <div className="mt-4"><ReturnRequestForm orderNumber={order.order_number} status={order.order_status} deliveredAt={order.tracking.delivered_at}
+              <div className="mt-4"><ReturnRequestForm orderNumber={order.order_number} status={order.order_status} tracking={order.tracking}
                 send={(form) => { form.set("order_number", lookup.orderNumber); form.set("phone", lookup.phone); return requestReturnFromTrack(form); }} /></div>
             </div>
             <div className="rounded-xl bg-white p-6 shadow-sm">

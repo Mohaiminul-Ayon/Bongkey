@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
-import { assetUrl, fetchFrameShapes, fetchProducts, shapePicture, type FrameShape, type ShapeKind } from "@/lib/api";
+import { assetUrl, fetchFrameShapes, fetchProducts, shapePicture, type FrameShape, type ShapeKind, type ShopItem } from "@/lib/api";
+import { useShop } from "@/lib/shop";
 import { formatPrice, matchesGender, matchesType, type Product } from "@/lib/products";
 
 export type MenuKey = "eyeglasses" | "sunglasses" | "men" | "women" | "new" | "shapes";
@@ -21,14 +22,17 @@ type Tile = { href: string; image?: string; name: string; note: string };
 type Row = { label: string; tiles: Tile[] };
 type Filter = { type?: ShapeKind; gender?: "men" | "women"; shape?: string; min?: number; max?: number };
 
-const prices: { name: string; min?: number; max?: number }[] = [
-  { name: "Up to ৳1,500", max: 1500 },
-  { name: "৳1,500 to ৳2,000", min: 1500, max: 2000 },
-  { name: "From ৳2,000", min: 2000 },
-];
+/** priceSteps splits today's prices into up to three groups of about the same size, at round numbers. */
+function priceSteps(products: Product[]): { name: string; min?: number; max?: number }[] {
+  const prices = products.map((product) => product.price).sort((a, b) => a - b);
+  const [low, high] = [1 / 3, 2 / 3].map((part) => Math.round((prices[Math.floor(prices.length * part)] ?? 0) / 500) * 500);
+  if (!low) return [];
+  if (low === high) return [{ name: `Up to ${formatPrice(low)}`, max: low }, { name: `From ${formatPrice(low)}`, min: low }];
+  return [{ name: `Up to ${formatPrice(low)}`, max: low }, { name: `${formatPrice(low)} to ${formatPrice(high)}`, min: low, max: high }, { name: `From ${formatPrice(high)}`, min: high }];
+}
 
 /** rowsFor builds one menu's rows from the live catalog. A filter without frames gets no tile, so none leads to an empty page. */
-function rowsFor(menu: MenuKey, products: Product[], shapes: FrameShape[]): Row[] {
+function rowsFor(menu: MenuKey, products: Product[], shapes: FrameShape[], people: ShopItem[]): Row[] {
   const find = (filter: Filter) => products.filter((product) => matchesType(product, filter.type ?? "") && matchesGender(product, filter.gender ?? "")
     && (!filter.shape || product.shapes?.includes(filter.shape)) && product.price >= (filter.min ?? 0) && product.price <= (filter.max ?? Infinity));
 
@@ -66,9 +70,9 @@ function rowsFor(menu: MenuKey, products: Product[], shapes: FrameShape[]): Row[
   /** kind is the menu of one frame type. */
   function kind(type: ShapeKind): Row[] {
     return [
-      { label: "Buying for", tiles: [...group("Men", { type, gender: "men" }, "/images/home/men-menu.jpg"), ...group("Women", { type, gender: "women" }, "/images/home/women-menu.jpg"), ...group("Everyone", { type })] },
+      { label: "Buying for", tiles: [...people.flatMap((item) => group(item.title, { type, ...(item.gender ? { gender: item.gender } : {}) }, assetUrl(item.image_url))), ...group("Everyone", { type })] },
       byShape(type),
-      { label: "By price", tiles: prices.flatMap(({ name, ...range }) => group(name, { type, ...range })) },
+      { label: "By price", tiles: priceSteps(find({ type })).flatMap(({ name, ...range }) => group(name, { type, ...range })) },
       picks({ type }),
     ];
   }
@@ -96,7 +100,9 @@ export function MegaMenu({ menu }: { menu: MenuKey }) {
   }, []);
   useEffect(() => setPicked(0), [menu]);
 
-  const rows = rowsFor(menu, catalog.products, catalog.shapes);
+  // The same photos as the home page's men and women tiles.
+  const people = useShop()?.home.find((section) => section.key === "people")?.items ?? [];
+  const rows = rowsFor(menu, catalog.products, catalog.shapes, people);
   if (!rows.length) return null;
   const row = rows[picked] ?? rows[0];
   return (

@@ -13,6 +13,7 @@ import { useCustomer } from "@/lib/customer";
 import { formatPower, lensPayload, lensPrice, lensPriceKnown, lensSummary, needsPrescription, quotedLensPrice } from "@/lib/lens";
 import { acceptedPrescriptionTypes, keepPrescription, prescriptionFor, prescriptionProblem } from "@/lib/prescriptionFiles";
 import { formatPrice, type Product } from "@/lib/products";
+import { useShop } from "@/lib/shop";
 
 const checkoutAttemptStorageKey = "bongkey_checkout_attempt";
 let volatileCheckoutAttempt: { key: string; signature: string } | null = null;
@@ -73,6 +74,7 @@ function clearCheckoutAttempt() {
 
 /** CheckoutPage submits the cart and keeps guest order access in this browser session. */
 export default function CheckoutPage() {
+  const policy = useShop()?.policy;
   const router = useRouter();
   const { items, ready, subtotal, deliverySettings, refreshDeliverySettings, clearCart, refreshProducts } = useCart();
   const [district, setDistrict] = useState("");
@@ -392,7 +394,7 @@ export default function CheckoutPage() {
                 <p className="font-black">bKash before we make your lenses (no cash on delivery)</p>
                 {total !== null ? <p className="font-bold">{pricePending ? "Estimated: " : ""}Pay the full {formatPrice(total)} by bKash in one transfer.</p> : null}
                 <p>{lensAgreed ? "Your lens is already agreed. Pay by bKash on the order page and we start making it." : <>We check your prescription{pricePending ? " and confirm the final lens price by phone" : ""}. Then you pay by bKash on the order page. Nothing is made before that.</>}</p>
-                <p className="text-neutral-600">Glasses with lenses are made for you, so they can&apos;t be exchanged. If the power does not match your prescription, tell us within 7 days of delivery and we remake them free.</p>
+                <p className="text-neutral-600">Glasses with lenses are made for you, so they can&apos;t be exchanged. If the power does not match your prescription, tell us{policy?.problem_days ? ` within ${policy.problem_days} days of delivery` : ""} and we remake them free.</p>
               </div>
             ) : (
               <fieldset className="grid gap-3">

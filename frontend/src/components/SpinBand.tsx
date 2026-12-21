@@ -7,21 +7,21 @@ import { useAssistant } from "@/components/assistant/AssistantProvider";
 import { Button } from "@/components/Button";
 import { Girl } from "@/components/girl/Girl";
 import { wornFrame } from "@/components/girl/frames";
-import { assetUrl, type FrameShape } from "@/lib/api";
+import { assetUrl, type FrameShape, type ShopSection } from "@/lib/api";
 import { formatPrice, type Product } from "@/lib/products";
 
 const TURNS = 13;
 
 /** SpinBand is "Can't pick? Spin it": the Bongkey girl tries on one random frame after another and stops on one the
  * visitor can open. The shape buttons put one shape on her. */
-export function SpinBand({ products, shapes }: { products: Product[]; shapes: FrameShape[] }) {
+export function SpinBand({ section, products, shapes }: { section: ShopSection; products: Product[]; shapes: FrameShape[] }) {
   const pool = products.filter((product) => product.imageUrl);
   const [slug, setSlug] = useState("");
   // A shape without any frame yet is still drawn on her; the card keeps the last frame.
   const [tried, setTried] = useState("");
   const [spinning, setSpinning] = useState(false);
   const timer = useRef(0);
-  const { startVoice, mode } = useAssistant();
+  const { available, startVoice, mode } = useAssistant();
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const frame = pool.find((product) => product.slug === slug) ?? pool[0];
@@ -59,11 +59,11 @@ export function SpinBand({ products, shapes }: { products: Product[]; shapes: Fr
       <div className="spin-inner">
         <div className="spin-stage"><Girl half shape={worn.shape} colour={worn.colour} sun={worn.sun} /></div>
         <div>
-          <h2 id="spin-title" className="display section-title">Can’t pick? <em>Spin it</em></h2>
-          <p>She tries on a random frame. Like it? It is yours. Or just tell her what you want, in Bangla or English.</p>
+          <h2 id="spin-title" className="display section-title">{section.title} <em>{section.accent}</em></h2>
+          {section.text ? <p>{section.text}</p> : null}
           <div className="spin-buttons">
             <Button onClick={spin} disabled={spinning}>Spin a frame</Button>
-            <Button variant="secondary" onClick={startVoice} disabled={mode === "voice"}><Mic aria-hidden="true" size={20} />Talk to her</Button>
+            {available ? <Button variant="secondary" onClick={startVoice} disabled={mode === "voice"}><Mic aria-hidden="true" size={20} />Talk to her</Button> : null}
           </div>
           {/* Announced only when the spin has stopped, not on every turn. */}
           <div className="spin-result" aria-live={spinning ? "off" : "polite"}>

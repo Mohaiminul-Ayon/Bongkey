@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"bongkey/backend/internal/invoice"
 	"bongkey/backend/internal/orders"
 	"bongkey/backend/internal/security"
 
@@ -106,6 +107,11 @@ func TestAdminOrderResponse(t *testing.T) {
 	}
 }
 
+// printedShop is the shop's contact on the test PDFs.
+func printedShop(context.Context) (invoice.Shop, error) {
+	return invoice.Shop{Phone: "01712345678"}, nil
+}
+
 // TestGuestInvoiceResponse checks PDF delivery and denial without leaking private details; the invoice waits for
 // confirmation while the order slip is available at once.
 func TestGuestInvoiceResponse(t *testing.T) {
@@ -121,9 +127,9 @@ func TestGuestInvoiceResponse(t *testing.T) {
 		}}}
 	}
 	router := gin.New()
-	router.GET("/api/orders/:id/invoice.pdf", OrderAccessHandler{Service: reader("confirmed")}.GetInvoice)
-	router.GET("/pending/orders/:id/invoice.pdf", OrderAccessHandler{Service: reader("pending")}.GetInvoice)
-	router.GET("/pending/orders/:id/slip.pdf", OrderAccessHandler{Service: reader("pending"), SiteURL: "https://shop.example"}.GetSlip)
+	router.GET("/api/orders/:id/invoice.pdf", OrderAccessHandler{Shop: printedShop, Service: reader("confirmed")}.GetInvoice)
+	router.GET("/pending/orders/:id/invoice.pdf", OrderAccessHandler{Shop: printedShop, Service: reader("pending")}.GetInvoice)
+	router.GET("/pending/orders/:id/slip.pdf", OrderAccessHandler{Shop: printedShop, Service: reader("pending")}.GetSlip)
 	for _, tc := range []struct {
 		name, path, auth string
 		status           int

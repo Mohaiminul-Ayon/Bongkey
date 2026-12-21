@@ -12,9 +12,11 @@ import { TryOnModal } from "@/components/TryOnModal";
 import { assetUrl, fetchFrameShapes, fetchLensPackages, fetchProduct, fetchProducts, type FrameShape } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { discountPercent, formatPrice, matchesType, type Product } from "@/lib/products";
+import { useShop } from "@/lib/shop";
 
 /** ProductDetailsPage renders only products returned by the live catalog. */
 export default function ProductDetailsPage() {
+  const policy = useShop()?.policy;
   const params = useParams<{ slug: string }>();
   // The shop assistant opens the lens panel with ?lens=open, prefilling powers it heard (re/le in hundredths).
   const search = useSearchParams();
@@ -153,7 +155,7 @@ export default function ProductDetailsPage() {
           </div>
           <ul className="ticks">
             <li><Check aria-hidden="true" /><span>Frame only: cash on delivery.</span></li>
-            <li><Check aria-hidden="true" /><span>15 days to exchange a frame without lenses. <Link href="/return-policy">Return &amp; exchange policy</Link></span></li>
+            <li><Check aria-hidden="true" /><span>{policy?.exchange_days ? `${policy.exchange_days} days to exchange a frame without lenses. ` : null}<Link href="/return-policy">Return &amp; exchange policy</Link></span></li>
             <li><Check aria-hidden="true" /><span>If we make the wrong power, we remake the lenses free.</span></li>
           </ul>
         </div>

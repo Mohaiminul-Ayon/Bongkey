@@ -122,7 +122,8 @@ func (p postgresCheckoutTx) LensForProduct(ctx context.Context, packageID, produ
 	return choice, err
 }
 
-// InsertOrder allocates its final unique number before inserting the order row.
+// InsertOrder allocates its final unique number before inserting the order row. The return limits come from the owner's
+// policy at this moment; 15 and 7 are the shop's starting limits until the owner saves the policy.
 func (p postgresCheckoutTx) InsertOrder(ctx context.Context, request CheckoutRequest, subtotal, deliveryFee, total int, tokenHash, idempotencyKeyHash, requestHash string, terms PaymentTerms, coupon AppliedCoupon) (int, string, error) {
 	var id int
 	if err := p.Tx.QueryRowContext(ctx, `SELECT nextval(pg_get_serial_sequence('orders', 'id'))`).Scan(&id); err != nil {
@@ -130,8 +131,10 @@ func (p postgresCheckoutTx) InsertOrder(ctx context.Context, request CheckoutReq
 	}
 	number := fmt.Sprintf("ORD-%06d", id)
 	_, err := p.Tx.ExecContext(ctx, `
-		INSERT INTO orders (id, order_number, customer_name, customer_phone, customer_email, email_verified, shipping_address, city, delivery_note, subtotal, delivery_fee, total, guest_token_hash, idempotency_key_hash, idempotency_request_hash, payment_method, payment_status, advance_mode, advance_value, advance_required, customer_id, coupon_id, coupon_code, discount, source, discount_reason)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NULLIF($21::bigint, 0), NULLIF($22::int, 0), $23, $24, COALESCE(NULLIF($25, ''), 'website'), $26)
+		INSERT INTO orders (id, order_number, customer_name, customer_phone, customer_email, email_verified, shipping_address, city, delivery_note, subtotal, delivery_fee, total, guest_token_hash, idempotency_key_hash, idempotency_request_hash, payment_method, payment_status, advance_mode, advance_value, advance_required, customer_id, coupon_id, coupon_code, discount, source, discount_reason, exchange_days, problem_days)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NULLIF($21::bigint, 0), NULLIF($22::int, 0), $23, $24, COALESCE(NULLIF($25, ''), 'website'), $26,
+			COALESCE((SELECT (value->>'exchange_days')::int FROM shop_settings WHERE part = 'policy'), 15),
+			COALESCE((SELECT (value->>'problem_days')::int FROM shop_settings WHERE part = 'policy'), 7))
 	`, id, number, request.CustomerName, request.CustomerPhone, request.CustomerEmail, request.EmailVerified, request.ShippingAddress, request.City, request.DeliveryNote, subtotal, deliveryFee, total, tokenHash, idempotencyKeyHash, requestHash,
 		terms.Method, terms.Status, terms.AdvanceMode, terms.AdvanceValue, terms.AdvanceRequired, request.CustomerID,
 		coupon.ID, coupon.Code, coupon.Discount, request.Source, request.DiscountReason)

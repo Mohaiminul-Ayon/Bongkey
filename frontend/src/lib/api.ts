@@ -220,6 +220,37 @@ export async function fetchBanners() {
   return request<ShopBanners>("/api/banners");
 }
 
+/** ShopItem is one repeated piece of a home section: a frame tab, a photo tile, a moving line or a promise. */
+export type ShopItem = { title: string; text?: string; image_url?: string; type?: "" | "eyeglasses" | "sunglasses"; gender?: "" | "men" | "women"; shape?: string; materials?: string; max_price?: number };
+
+/** ShopSection is one part of the home page, in display order; accent is the highlighted end of the title. */
+export type ShopSection = { key: "frames" | "people" | "lines" | "spin" | "shapes" | "banner" | "sun" | "promises"; show: boolean; title?: string; accent?: string; text?: string; button?: string; image_url?: string; items?: ShopItem[] };
+
+/** ShopSettings is what the owner writes in the admin panel and every shop page may show. */
+export type ShopSettings = {
+  contact: { phone: string; whatsapp: string; email: string; address: string; about: string; facebook: string; instagram: string; youtube: string; tiktok: string };
+  home: ShopSection[];
+  policy: { exchange_days: number; problem_days: number; sections: { title: string; points: string[] }[] };
+};
+
+/** AdminSettings adds the parts only the owner sees. */
+export type AdminSettings = ShopSettings & { assistant: { on: boolean; daily_limit: number }; alerts: { email: string; new_orders: boolean } };
+
+/** fetchShop reads the settings the shop pages show. */
+export async function fetchShop() {
+  return request<ShopSettings>("/api/shop", { cache: "no-store" });
+}
+
+/** fetchSettings reads every setting for the owner's forms. */
+export async function fetchSettings() {
+  return adminRequest<AdminSettings>("/api/admin/settings", { cache: "no-store" });
+}
+
+/** saveSettings stores one part and returns the settings as they now are. */
+export async function saveSettings<Part extends keyof AdminSettings>(part: Part, value: AdminSettings[Part]) {
+  return adminRequest<AdminSettings>(`/api/admin/settings/${part}`, { method: "PUT", body: JSON.stringify(value) });
+}
+
 /** fetchAdminBanners reads every banner, hidden and future ones included. */
 export async function fetchAdminBanners() {
   return adminRequest<ShopBanners>("/api/admin/banners", { cache: "no-store" });
@@ -261,6 +292,9 @@ export type OrderTracking = {
   courier: string;
   tracking_code: string;
   tracking_url: string;
+  /** the return limits this order was sold with, in days after delivery */
+  exchange_days: number;
+  problem_days: number;
 };
 
 /** TrackedOrder is what the public tracking page may show: no full name, phone, address or email. */
@@ -390,6 +424,29 @@ export async function loginAdmin(email: string, password: string) {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
+}
+
+/** changeAdminPassword replaces the signed-in person's own password and returns their new session. */
+export async function changeAdminPassword(current: string, password: string) {
+  return adminRequest<{ token: string }>("/api/admin/password", { method: "PUT", body: JSON.stringify({ current, password }) });
+}
+
+/** resetAdminPassword sets a new password after an email code and returns the new session. */
+export async function resetAdminPassword(emailProof: string, password: string) {
+  return request<{ token: string }>("/api/admin/reset-password", { method: "POST", body: JSON.stringify({ email_proof: emailProof, password }) });
+}
+
+/** Buyer is one phone number that ordered; spent and problems follow the order's final state. */
+export type Buyer = { phone: string; name: string; city: string; orders: number; problems: number; spent: number; last_order: string };
+
+/** fetchBuyers lists the latest customers, or those matching a name or phone. */
+export async function fetchBuyers(search: string) {
+  return adminRequest<Buyer[]>(`/api/admin/customers?${new URLSearchParams({ search })}`, { cache: "no-store" });
+}
+
+/** downloadOrders saves the orders matching the list's filter as a spreadsheet file. */
+export async function downloadOrders(query: string) {
+  await downloadFile(`/api/admin/orders/export.csv?${query}`, getAdminToken() ?? "", "bongkey-orders.csv", "Could not download the orders.");
 }
 
 /** StaffMember is one moderator; has_password is false until they use their first link. */
@@ -611,6 +668,11 @@ export async function fetchProducts(filter: CatalogFilter = {}) {
 
 export async function fetchProduct(slug: string) {
   return toProduct(await request<ApiProduct>(`/api/products/${slug}`));
+}
+
+/** fetchAssistantStatus says whether customers can talk to the voice helper now. */
+export async function fetchAssistantStatus() {
+  return request<{ enabled: boolean }>("/api/assistant", { cache: "no-store" });
 }
 
 /** startAssistantSession asks our server for a single-use Gemini Live token; the API key never reaches the browser. */
@@ -963,16 +1025,16 @@ export async function savePaymentMethod(method: PaymentMethod) {
 /** downloadInvoice keeps guest and admin bearer proofs out of URLs. */
 export async function downloadInvoice(id: string, token: string, admin = false) {
   const path = admin ? `/api/admin/orders/${encodeURIComponent(id)}` : `/api/orders/${encodeURIComponent(id)}`;
-  await downloadPdf(`${path}/invoice.pdf`, token, `bongkey-invoice-${id}.pdf`, "Could not download invoice.");
+  await downloadFile(`${path}/invoice.pdf`, token, `bongkey-invoice-${id}.pdf`, "Could not download invoice.");
 }
 
 /** downloadOrderSlip saves the order slip (not an invoice) the customer gets right after checkout. */
 export async function downloadOrderSlip(id: string, token: string) {
-  await downloadPdf(`/api/orders/${encodeURIComponent(id)}/slip.pdf`, token, `bongkey-order-${id}.pdf`, "Could not download the order slip.");
+  await downloadFile(`/api/orders/${encodeURIComponent(id)}/slip.pdf`, token, `bongkey-order-${id}.pdf`, "Could not download the order slip.");
 }
 
-/** downloadPdf fetches an authorized PDF and saves it without putting the token in a URL. */
-async function downloadPdf(path: string, token: string, filename: string, failure: string) {
+/** downloadFile fetches an authorized file and saves it without putting the token in a URL. */
+async function downloadFile(path: string, token: string, filename: string, failure: string) {
   const response = await fetch(`${API_URL}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
