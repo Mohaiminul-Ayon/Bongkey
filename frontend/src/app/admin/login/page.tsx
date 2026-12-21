@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
+import { BrandLogo } from "@/components/BrandLogo";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -46,7 +47,7 @@ export default function AdminLoginPage() {
         </div>
         <div className="p-6 sm:p-8">
           <div className="mb-8">
-            <p className="text-2xl font-black tracking-[0.16em] text-neutral-950">BONGKEY</p>
+            <BrandLogo />
             <p className="mt-2 text-sm font-semibold text-neutral-500">Sign in to the admin dashboard</p>
           </div>
           <form className="grid gap-4" onSubmit={submit}>
