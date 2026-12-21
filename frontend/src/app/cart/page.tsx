@@ -43,11 +43,11 @@ export default function CartPage() {
           <Button href="/products">Shop frames</Button>
         </div>
       ) : (
-        <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14">
           <div className="divide-y divide-[var(--border)] border-y border-[var(--border)]">
             {items.map((item) => <BagLine key={item.lineId} item={item} />)}
           </div>
-          <aside className="grid content-start gap-3 rounded-[var(--radius)] border border-[var(--border)] p-5 lg:sticky lg:top-24">
+          <aside className="order-side grid content-start gap-3 p-6 lg:sticky lg:top-24">
             <h2 className="text-lg font-semibold">Order summary</h2>
             <div className="flex justify-between text-sm"><span className="text-[var(--muted)]">Subtotal</span><span className="font-semibold">{formatPrice(subtotal)}</span></div>
             {deliverySettings ? <>
@@ -58,8 +58,8 @@ export default function CartPage() {
               <span className="font-semibold">Total</span>
               <span className="text-right"><span className="text-lg font-semibold">{formatPrice(subtotal)}</span><span className="block text-xs text-[var(--muted)]">+ delivery, chosen by district at checkout</span></span>
             </div>
-            <Button className="w-full" href="/checkout">Checkout</Button>
-            <p className="rounded-md bg-[var(--surface-raised)] p-3 text-sm leading-6">{paymentNote(hasLens, bkashOn)}</p>
+            <Button className="w-full" variant="now" href="/checkout">Checkout</Button>
+            <p className="info-note">{paymentNote(hasLens, bkashOn)}</p>
             <p className="text-xs text-[var(--muted)]">Frames without lenses can be exchanged within 15 days of delivery. <Link href="/return-policy" className="underline underline-offset-4">Return &amp; exchange policy</Link></p>
           </aside>
         </div>

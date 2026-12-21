@@ -28,11 +28,11 @@ export default function WishlistPage() {
 
   return (
     <section className="catalog-page">
-      <h1 className="text-4xl font-black">Saved frames</h1>
+      <h1 className="display page-title">Saved frames</h1>
       <p className="mt-2 text-neutral-600">Saved in this browser only. Clearing your browser data removes them.</p>
-      {error ? <p role="alert" className="empty-note">{error}</p> : null}
+      {error ? <p role="alert" className="empty-note mt-6">{error}</p> : null}
       {!error && wishlist.slugs.length === 0 ? (
-        <div className="empty-note">
+        <div className="empty-note mt-6">
           Nothing saved yet. Tap ♡ on a frame to keep it here. <Link className="underline" href="/products">Shop all frames</Link>
         </div>
       ) : null}

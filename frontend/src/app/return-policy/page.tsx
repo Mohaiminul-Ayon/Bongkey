@@ -75,16 +75,15 @@ const sections: { title: string; points: string[] }[] = [
  * checkout and payment pages. */
 export default function ReturnPolicyPage() {
   return (
-    <section className="mx-auto grid max-w-3xl gap-8 px-4 py-12 md:px-6">
+    <section className="store-flow store-flow--narrow grid gap-8">
       <div className="grid gap-3">
-        <p className="kicker">Help</p>
-        <h1 className="display text-4xl">Return &amp; exchange policy</h1>
+        <h1>Return &amp; exchange policy</h1>
         <p className="text-[var(--muted)]">Short and simple: what you can exchange or return, for how long, and who pays the courier.</p>
       </div>
       {sections.map((section) => (
         <div key={section.title} className="grid gap-2 border-t border-[var(--border)] pt-6">
           <h2 className="text-lg font-semibold">{section.title}</h2>
-          <ul className="grid list-disc gap-1.5 pl-5 text-[15px] leading-7">
+          <ul className="grid list-disc gap-1.5 pl-5 leading-7">
             {section.points.map((point) => <li key={point}>{point}</li>)}
           </ul>
         </div>

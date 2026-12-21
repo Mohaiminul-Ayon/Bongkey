@@ -342,14 +342,14 @@ export default function CheckoutPage() {
       ) : null}
 
       {/* On phones the summary sits above the form, folded, so the total is visible before typing. */}
-      <details className="mt-5 rounded-[var(--radius)] border border-[var(--border)] lg:hidden">
+      <details className="order-side mt-5 lg:hidden">
         <summary className="flex cursor-pointer items-center justify-between gap-3 p-4 text-sm font-semibold">
           <span>Order summary ({items.length} {items.length === 1 ? "item" : "items"})</span><span>{total === null ? `${formatPrice(subtotal)} + delivery` : totalLabel}</span>
         </summary>
         <div className="border-t border-[var(--border)] p-4"><OrderSummary items={items} subtotal={subtotal} coupon={coupon} deliveryFee={deliveryFee} total={total} pricePending={pricePending} /></div>
       </details>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-14">
         <form ref={formRef} id="checkout-form" className="grid content-start gap-8" onSubmit={submitOrder}>
           {error ? <p ref={errorRef} role="alert" className="rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
           {placedOrderNumber ? <p role="status" className="rounded-md bg-amber-50 p-3 text-sm font-bold text-[#7b531c]">Order {placedOrderNumber} was placed, but this browser could not save access. <a className="underline" href="/track">Track it with your order number and phone</a>.</p> : null}
@@ -415,10 +415,10 @@ export default function CheckoutPage() {
 
           <p className="text-xs text-neutral-600">By placing this order you accept our <Link href="/return-policy" className="font-bold underline">return &amp; exchange policy</Link>. We may call to confirm your order before dispatch.</p>
           {/* Wide screens only; the wrapper hides it, because .site-button's display would override a hidden class. */}
-          {!placedOrderNumber ? <div className="hidden lg:block"><Button className="w-full" type="submit" disabled={loading || deliveryFee === null || priceCheck !== "ready"}>{loading ? "Placing order..." : deliveryFee === null ? "Select district to continue" : `Place order · ${totalLabel}`}</Button></div> : null}
+          {!placedOrderNumber ? <div className="hidden lg:block"><Button className="w-full" variant="now" type="submit" disabled={loading || deliveryFee === null || priceCheck !== "ready"}>{loading ? "Placing order..." : deliveryFee === null ? "Select district to continue" : `Place order · ${totalLabel}`}</Button></div> : null}
         </form>
 
-        <aside className="hidden content-start gap-4 rounded-[var(--radius)] border border-[var(--border)] p-5 lg:sticky lg:top-24 lg:grid">
+        <aside className="order-side hidden content-start gap-4 p-6 lg:sticky lg:top-24 lg:grid">
           <h2 className="text-lg font-semibold">Order summary</h2>
           <OrderSummary items={items} subtotal={subtotal} coupon={coupon} deliveryFee={deliveryFee} total={total} pricePending={pricePending} />
         </aside>
@@ -426,9 +426,9 @@ export default function CheckoutPage() {
 
       {/* Phones: the button follows the reader to the end of the checkout section and stops before the footer. */}
       {!placedOrderNumber ? (
-        <div className="sticky bottom-0 z-30 -mx-4 mt-8 border-t border-[var(--border)] bg-[var(--background)] px-4 py-3 lg:hidden">
+        <div className="order-bar sticky bottom-0 z-30 mt-8 border-t border-[var(--border)] bg-[var(--background)] py-3 lg:hidden">
           {/* A plain button: it sits outside the form and submits it through the form attribute. */}
-          <button className="site-button button-primary w-full" type="submit" form="checkout-form" disabled={loading || deliveryFee === null || priceCheck !== "ready"}>
+          <button className="site-button button-now w-full" type="submit" form="checkout-form" disabled={loading || deliveryFee === null || priceCheck !== "ready"}>
             {loading ? "Placing order..." : deliveryFee === null ? "Select district to continue" : `Place order · ${totalLabel}`}
           </button>
         </div>
@@ -442,7 +442,7 @@ function CheckoutSection({ id, number, title, children }: { id?: string; number:
   return (
     <fieldset id={id} className="grid gap-4">
       <legend className="mb-4 flex items-center gap-3 text-lg font-semibold">
-        <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-[var(--foreground)] text-sm text-[var(--inverse)]">{number}</span>{title}
+        <span aria-hidden="true" className="grid size-8 place-items-center rounded-full bg-[var(--pop)] text-base text-[var(--on-pop)]">{number}</span>{title}
       </legend>
       {children}
     </fieldset>
@@ -456,8 +456,8 @@ function OrderSummary({ items, subtotal, coupon, deliveryFee, total, pricePendin
   return (
     <div className="grid gap-4 text-sm">
       {items.length === 0 ? <p className="text-neutral-600">Your bag is empty.</p> : items.map((item) => (
-        <div key={item.lineId} className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-start gap-3">
-          <div className="relative"><ProductVisual compact product={item.product} />
+        <div key={item.lineId} className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-start gap-3">
+          <div className="relative"><ProductVisual product={item.product} />
             <span className="absolute -right-2 -top-2 grid size-5 place-items-center rounded-full bg-[var(--foreground)] text-[11px] text-[var(--inverse)]">{item.quantity}</span></div>
           <div className="min-w-0">
             <p className="font-semibold">{item.product.name}</p>
