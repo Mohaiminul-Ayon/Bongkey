@@ -22,7 +22,7 @@ type CartContextValue = {
   deliverySettings: DeliverySettings | null;
   refreshDeliverySettings: () => Promise<void>;
   addItem: (product: Product, lens?: CartLens) => void;
-  /** buyNow makes sure the bag holds this frame without lenses, so Buy now can go straight to checkout. */
+  /** buyNow makes sure the bag holds this frame without lenses, so Buy now can open the bag page with it. */
   buyNow: (product: Product) => void;
   updateQuantity: (lineId: string, quantity: number) => void;
   removeItem: (lineId: string) => void;
