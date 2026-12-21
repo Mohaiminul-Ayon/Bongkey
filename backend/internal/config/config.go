@@ -84,6 +84,7 @@ func Load() (Config, error) {
 		MailFrom:         getEnv("MAIL_FROM", ""),
 		MailFromName:     getEnv("MAIL_FROM_NAME", "Bongkey"),
 		OwnerNotifyEmail: getEnv("OWNER_NOTIFY_EMAIL", ""),
+		StorePhone:       getEnv("STORE_PHONE", ""),
 		FrontendOrigins:  strings.Split(getEnv("FRONTEND_ORIGIN", "http://localhost:3000"), ","),
 		ProjectRoot:      projectRoot,
 		PrescriptionDir:  filepath.Join(projectRoot, "backend", "private", "prescriptions"),
