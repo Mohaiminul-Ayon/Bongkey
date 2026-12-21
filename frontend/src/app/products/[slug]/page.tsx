@@ -96,7 +96,7 @@ export default function ProductDetailsPage() {
           <div className="product-actions">
             {/* Frame only is the default: Buy now and Add to bag take the bare frame; lenses are chosen in the panel. */}
             {(variant.stockQuantity ?? 0) < 1 ? <Button disabled>Out of stock</Button> : <>
-              <Button onClick={() => { buyNow(variant); router.push("/checkout"); }}>Buy now</Button>
+              <Button onClick={() => { buyNow(variant); router.push("/cart"); }}>Buy now</Button>
               <Button variant="secondary" onClick={() => { addItem(variant); openBag(); }}>Add to bag</Button>
               <Button variant="secondary" onClick={() => setShowLenses(true)}>{product.shape === "sunglass" ? "With power lenses" : "With lenses"}</Button>
             </>}

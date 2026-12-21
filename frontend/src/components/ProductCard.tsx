@@ -11,7 +11,7 @@ import { useWishlist } from "@/lib/wishlist";
 type ProductCardProps = { product: Product };
 
 /** ProductCard leads with the photo and opens the product; Add to bag puts the frame straight in the bag and Buy now
- * takes it (frame only) to checkout.
+ * takes it (frame only) to the bag page, the first step before checkout and payment.
  * Each colour is uploaded as its own product (owner decision 2026-11-12), so the card never asks to choose options. */
 export function ProductCard({ product }: ProductCardProps) {
   const router = useRouter();
@@ -78,9 +78,9 @@ export function ProductCard({ product }: ProductCardProps) {
           >
             {atLimit ? "All in bag" : added ? <span className="added-note">Added ✓</span> : "Add to bag"}
           </button>
-          {/* Still works when all stock is in the bag: buyNow adds nothing then and checkout opens. */}
+          {/* Still works when all stock is in the bag: buyNow adds nothing then and the bag opens. */}
           <button type="button" className="site-button button-secondary card-buy" aria-label={`Buy ${product.name} now`}
-            onClick={() => { buyNow(sellable); router.push("/checkout"); }}>Buy now</button>
+            onClick={() => { buyNow(sellable); router.push("/cart"); }}>Buy now</button>
         </div>
       )}
     </article>
