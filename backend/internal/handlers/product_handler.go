@@ -1,11 +1,16 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
 
+	"bongkey/backend/internal/autofill"
 	"bongkey/backend/internal/catalog"
+	"bongkey/backend/internal/middleware"
+	"bongkey/backend/internal/models"
+	"bongkey/backend/internal/security"
 
 	"github.com/gin-gonic/gin"
 )
@@ -36,10 +41,21 @@ type productRequest struct {
 	Shapes                []string `json:"shapes"`
 	IsFeatured            bool     `json:"is_featured"`
 	IsActive              bool     `json:"is_active"`
+	// SuggestionID is the autofill answer this new product started from; 0 means it was filled by hand.
+	SuggestionID int64 `json:"suggestion_id"`
 }
 
 // ProductHandler maps product HTTP requests to catalog decisions.
-type ProductHandler struct{ Service catalog.ProductService }
+type ProductHandler struct {
+	Service catalog.ProductService
+	// Lessons remembers what staff changed in an autofill answer; nil remembers nothing.
+	Lessons LessonKeeper
+}
+
+// LessonKeeper learns from a saved product.
+type LessonKeeper interface {
+	Learn(ctx context.Context, suggestionID int64, productID int, final autofill.Fields) error
+}
 
 type variantRequest struct {
 	SKU           string `json:"sku"`
@@ -166,7 +182,7 @@ func (h ProductHandler) GetProduct(c *gin.Context) {
 	c.JSON(http.StatusOK, product)
 }
 
-// CreateProduct accepts an owner product and delegates its rules and persistence.
+// CreateProduct accepts a new product from staff and delegates its rules and persistence.
 func (h ProductHandler) CreateProduct(c *gin.Context) {
 	h.saveProduct(c, 0)
 }
@@ -197,12 +213,35 @@ func (h ProductHandler) saveProduct(c *gin.Context, id int) {
 		LensWidth: req.LensWidth, BridgeWidth: req.BridgeWidth, TempleLength: req.TempleLength,
 		ImageURL: req.ImageURL, TryOnImageURL: req.TryOnImageURL, GalleryURLs: req.GalleryURLs, Shapes: req.Shapes,
 		IsFeatured: req.IsFeatured, IsActive: req.IsActive,
+		NeedsOwnerCheck: c.GetString("admin_role") != security.RoleOwner,
 	})
 	if err != nil {
 		productError(c, err, "could not save product")
 		return
 	}
+	if id == 0 {
+		c.Set(middleware.ActionRecordKey, strconv.Itoa(product.ID))
+	}
+	h.learn(c, req.SuggestionID, id == 0, product)
 	c.JSON(http.StatusOK, product)
+}
+
+// learn passes the saved boxes on. The product is already saved, so a failure is only logged. An edit never links a
+// suggestion; it updates the one the product was made from.
+func (h ProductHandler) learn(c *gin.Context, suggestionID int64, isNew bool, p models.Product) {
+	if h.Lessons == nil {
+		return
+	}
+	if !isNew {
+		suggestionID = 0
+	}
+	if err := h.Lessons.Learn(c.Request.Context(), suggestionID, p.ID, autofill.Fields{
+		Name: p.Name, Description: p.Description, CategoryID: p.CategoryID, FrameType: p.FrameType, Gender: p.Gender,
+		Color: p.Color, Shapes: p.Shapes, Material: p.Material,
+		LensWidth: p.LensWidth, BridgeWidth: p.BridgeWidth, TempleLength: p.TempleLength,
+	}); err != nil {
+		_ = c.Error(err)
+	}
 }
 
 // DeleteProduct removes a product after the owner route has authenticated the caller.
@@ -275,7 +314,7 @@ func productError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, catalog.ErrInvalidVariant):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "valid SKU, color, size, price and stock are required"})
 	case errors.Is(err, catalog.ErrDuplicateVariant):
-		c.JSON(http.StatusConflict, gin.H{"error": "SKU or color/size is already in use"})
+		c.JSON(http.StatusConflict, gin.H{"error": "another product already has this name, SKU, or colour and size"})
 	case errors.Is(err, catalog.ErrInvalidGallery):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "add up to 6 extra photos, uploaded here"})
 	case errors.Is(err, catalog.ErrInvalidShape):

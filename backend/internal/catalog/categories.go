@@ -11,6 +11,12 @@ import (
 // ErrCategoryNameRequired rejects empty category names before persistence.
 var ErrCategoryNameRequired = errors.New("category name required")
 
+// ErrCategoryInUse keeps a category that still holds products, because they would lose their place in the shop.
+var ErrCategoryInUse = errors.New("category has products")
+
+// ErrCategoryExists means another category already has this name or web address.
+var ErrCategoryExists = errors.New("category already exists")
+
 // CategoryRepository stores categories without HTTP concerns.
 type CategoryRepository interface {
 	List(context.Context) ([]models.Category, error)
@@ -38,7 +44,7 @@ func (s CategoryService) Save(ctx context.Context, id int, category models.Categ
 	return s.Repository.Save(ctx, id, category)
 }
 
-// Delete removes a category when database references permit it.
+// Delete removes a category that holds no products.
 func (s CategoryService) Delete(ctx context.Context, id int) error {
 	return s.Repository.Delete(ctx, id)
 }

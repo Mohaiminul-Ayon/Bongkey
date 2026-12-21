@@ -55,7 +55,7 @@ function toBase64(bytes: Uint8Array) {
 }
 
 /** floatToPcm16 turns Web Audio samples (-1..1) into the 16-bit PCM Gemini expects. */
-function floatToPcm16(samples: Float32Array) {
+export function floatToPcm16(samples: Float32Array) {
   const pcm = new Int16Array(samples.length);
   for (let i = 0; i < samples.length; i++) pcm[i] = Math.max(-1, Math.min(1, samples[i])) * 0x7fff;
   return new Uint8Array(pcm.buffer);

@@ -10,6 +10,7 @@ import (
 
 	"bongkey/backend/internal/invoice"
 	"bongkey/backend/internal/mail"
+	"bongkey/backend/internal/shop"
 )
 
 // Queued is one claimed email ready to send.
@@ -82,11 +83,11 @@ type Worker struct {
 	Store  Store
 	Mail   mail.Sender
 	Orders Orders
-	// OwnerEmail receives the daily summary; empty turns it off.
-	OwnerEmail string
-	SiteURL    string
-	// StorePhone is printed on the invoice attached to emails.
-	StorePhone string
+	// Alerts reads where the owner gets the daily summary; nil or an empty address turns it off.
+	Alerts  func(context.Context) (shop.Alerts, error)
+	SiteURL string
+	// Shop reads what the invoice attached to emails prints about the shop.
+	Shop func(context.Context) (invoice.Shop, error)
 	// Interval is how often the queue is checked; Now is replaced in tests.
 	Interval time.Duration
 	Now      func() time.Time
@@ -175,7 +176,11 @@ func (w Worker) invoice(ctx context.Context, orderID int) (*mail.Attachment, err
 	if err != nil {
 		return nil, err
 	}
-	pdf, err := invoice.Render(order, invoice.Shop{Website: w.SiteURL, Phone: w.StorePhone})
+	printed, err := w.Shop(ctx)
+	if err != nil {
+		return nil, err
+	}
+	pdf, err := invoice.Render(order, printed)
 	if err != nil {
 		return nil, err
 	}
@@ -185,11 +190,12 @@ func (w Worker) invoice(ctx context.Context, orderID int) (*mail.Attachment, err
 // queueSummary queues today's owner summary once, at or after 9 PM. A server that starts later the same
 // evening still sends it; a restart never sends it twice, because the day's event key is unique.
 func (w Worker) queueSummary(ctx context.Context, now time.Time) {
-	if w.OwnerEmail == "" {
-		return
-	}
 	local := now.In(dhaka)
 	if local.Hour() < summaryHour {
+		return
+	}
+	owner := ownerAlerts(ctx, w.Alerts).Email
+	if owner == "" {
 		return
 	}
 	key := "owner_summary:" + local.Format("2006-01-02")
@@ -202,7 +208,7 @@ func (w Worker) queueSummary(ctx context.Context, now time.Time) {
 		log.Printf("owner summary not built")
 		return
 	}
-	out := Outgoing{Key: key, To: w.OwnerEmail, Subject: "Bongkey summary for " + local.Format("2 Jan 2006"), Text: summaryText(summary, w.SiteURL), Skip: summary.quiet()}
+	out := Outgoing{Key: key, To: owner, Subject: "Bongkey summary for " + local.Format("2 Jan 2006"), Text: summaryText(summary, w.SiteURL), Skip: summary.quiet()}
 	if err := w.Store.Enqueue(ctx, out); err != nil {
 		log.Printf("notification not queued: event=%s", key)
 	}

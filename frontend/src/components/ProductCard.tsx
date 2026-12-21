@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Check, Heart, ShoppingBag } from "lucide-react";
 import { ProductVisual } from "@/components/ProductVisual";
 import { useCart } from "@/lib/cart";
 import { discountPercent, formatPrice, type Product } from "@/lib/products";
@@ -36,53 +37,50 @@ export function ProductCard({ product }: ProductCardProps) {
     <article className="product-card">
       <button
         type="button"
-        className="wish-button"
+        className="card-round card-save"
         aria-pressed={saved}
         aria-label={saved ? `Remove ${product.name} from saved` : `Save ${product.name}`}
         onClick={() => wishlist.toggle(product.slug)}
       >
-        <span aria-hidden="true">{saved ? "♥" : "♡"}</span>
+        <Heart aria-hidden="true" />
       </button>
+      {/* The round bag button and Buy now slide in over the photo on mouse screens; touch screens always show them. */}
+      {sellable ? (
+        <button
+          type="button"
+          className="card-round card-add"
+          data-added={added || undefined}
+          disabled={atLimit}
+          aria-label={atLimit ? `All ${product.name} frames in stock are in your bag` : `Add ${product.name} to bag`}
+          title={atLimit ? "All in bag" : "Add to bag"}
+          onClick={() => {
+            addItem(sellable);
+            setAdded(true);
+            openBag();
+          }}
+        >
+          {added ? <Check aria-hidden="true" /> : <ShoppingBag aria-hidden="true" />}
+        </button>
+      ) : null}
       <Link className="product-card-link" href={`/products/${product.slug}`}>
-        <ProductVisual compact product={product} badge={sellable ? undefined : "Sold out"} />
+        {off ? <span className="sale-badge">-{off}%</span> : null}
+        <ProductVisual product={product} badge={sellable ? undefined : "Sold out"} />
         <div className="product-card-body">
-          <div className="product-card-row">
-            <h3 className="product-card-name">{product.name}</h3>
-            <p className={`product-card-price${off ? " on-sale" : ""}`}>
-              <strong>{formatPrice(product.price)}</strong>
-              {product.oldPrice && off ? (
-                <span className="product-card-was">
-                  <del>{formatPrice(product.oldPrice)}</del>
-                  <span className="sale-badge">-{off}%</span>
-                </span>
-              ) : null}
-            </p>
-          </div>
+          <h3 className="product-card-name">{product.name}</h3>
+          <p className="product-card-price">
+            <strong>{formatPrice(product.price)}</strong>
+            {product.oldPrice && off ? <del>{formatPrice(product.oldPrice)}</del> : null}
+          </p>
           <p className="product-card-detail">{product.material} · {product.color}</p>
         </div>
       </Link>
-      {/* On mouse screens the buttons rise over the photo on hover; touch screens show them under the card. */}
-      {!sellable ? <div className="card-actions"><button type="button" className="site-button button-secondary card-add" disabled>Out of stock</button></div> : (
-        <div className="card-actions">
-          <button
-            type="button"
-            className="site-button button-secondary card-add"
-            data-added={added || undefined}
-            disabled={atLimit}
-            aria-label={`Add ${product.name} to bag`}
-            onClick={() => {
-              addItem(sellable);
-              setAdded(true);
-              openBag();
-            }}
-          >
-            {atLimit ? "All in bag" : added ? <span className="added-note">Added ✓</span> : "Add to bag"}
-          </button>
-          {/* Still works when all stock is in the bag: buyNow adds nothing then and the bag opens. */}
+      {/* Still works when all stock is in the bag: buyNow adds nothing then and the bag opens. */}
+      {sellable ? (
+        <div className="card-buy-place">
           <button type="button" className="site-button button-secondary card-buy" aria-label={`Buy ${product.name} now`}
             onClick={() => { buyNow(sellable); router.push("/cart"); }}>Buy now</button>
         </div>
-      )}
+      ) : null}
     </article>
   );
 }
