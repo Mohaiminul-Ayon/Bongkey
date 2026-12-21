@@ -88,6 +88,12 @@ type Assistant struct {
 	DailyLimit int  `json:"daily_limit"`
 }
 
+// Autofill switches the AI that fills the product form from photos and bounds how often staff may ask it in a day.
+type Autofill struct {
+	On         bool `json:"on"`
+	DailyLimit int  `json:"daily_limit"`
+}
+
 // Alerts is where the owner gets emails; NewOrders adds one for every website order.
 type Alerts struct {
 	Email     string `json:"email"`
@@ -100,6 +106,7 @@ type Settings struct {
 	Home      []Section `json:"home"`
 	Policy    Policy    `json:"policy"`
 	Assistant Assistant `json:"assistant"`
+	Autofill  Autofill  `json:"autofill"`
 	Alerts    Alerts    `json:"alerts"`
 }
 
@@ -137,7 +144,7 @@ func (s Service) Get(ctx context.Context) (Settings, error) {
 		return Settings{}, err
 	}
 	current := s.Start
-	for part, target := range map[string]any{"contact": &current.Contact, "home": &current.Home, "policy": &current.Policy, "assistant": &current.Assistant, "alerts": &current.Alerts} {
+	for part, target := range map[string]any{"contact": &current.Contact, "home": &current.Home, "policy": &current.Policy, "assistant": &current.Assistant, "autofill": &current.Autofill, "alerts": &current.Alerts} {
 		value, ok := saved[part]
 		if !ok {
 			continue
@@ -186,6 +193,8 @@ func (s Service) Save(ctx context.Context, part string, body []byte) error {
 		value, err = checked(body, cleanPolicy)
 	case "assistant":
 		value, err = checked(body, cleanAssistant)
+	case "autofill":
+		value, err = checked(body, cleanAutofill)
 	case "alerts":
 		value, err = checked(body, cleanAlerts)
 	default:
@@ -374,6 +383,14 @@ func cleanAssistant(a Assistant) (Assistant, error) {
 	return a, nil
 }
 
+// cleanAutofill bounds the daily requests, because Google counts and may charge for each one.
+func cleanAutofill(a Autofill) (Autofill, error) {
+	if a.DailyLimit < 1 || a.DailyLimit > 1000 {
+		return a, Invalid("the daily limit must be 1 to 1000")
+	}
+	return a, nil
+}
+
 // cleanAlerts accepts an empty email, which turns the owner's emails off.
 func cleanAlerts(a Alerts) (Alerts, error) {
 	a.Email = strings.TrimSpace(a.Email)
@@ -399,4 +416,10 @@ func (s Service) Printed(ctx context.Context) (invoice.Shop, error) {
 func (s Service) AssistantNow(ctx context.Context) (on bool, dailyLimit int, err error) {
 	current, err := s.Get(ctx)
 	return current.Assistant.On, current.Assistant.DailyLimit, err
+}
+
+// AutofillNow gives the product form's AI switch and daily limit.
+func (s Service) AutofillNow(ctx context.Context) (on bool, dailyLimit int, err error) {
+	current, err := s.Get(ctx)
+	return current.Autofill.On, current.Autofill.DailyLimit, err
 }

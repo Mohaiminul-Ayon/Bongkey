@@ -22,7 +22,7 @@ const groups: { name: string; links: NavLink[] }[] = [
   ] },
   { name: "Products", links: [
     { href: "/admin/products", label: "Products" },
-    { href: "/admin/products/new", label: "Add product", owner: true },
+    { href: "/admin/products/new", label: "Add product" },
     { href: "/admin/categories", label: "Categories", owner: true },
     { href: "/admin/shapes", label: "Shapes", owner: true },
     { href: "/admin/lens", label: "Lens types", owner: true },

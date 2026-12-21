@@ -9,6 +9,7 @@ func Start(cfg config.Config) Settings {
 		Home:      startHome,
 		Policy:    startPolicy,
 		Assistant: Assistant{On: cfg.AssistantEnabled, DailyLimit: cfg.AssistantDailyLimit},
+		Autofill:  Autofill{On: true, DailyLimit: 100},
 		Alerts:    Alerts{Email: cfg.OwnerNotifyEmail, NewOrders: true},
 	}
 }

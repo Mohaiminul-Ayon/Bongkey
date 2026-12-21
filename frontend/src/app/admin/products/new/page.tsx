@@ -9,7 +9,7 @@ import type { Product } from "@/lib/products";
 
 /** NewProductPage adds a product, empty or filled from another one (?copy=id). */
 export default function NewProductPage() {
-  return <AdminGuard ownerOnly><section className="mx-auto max-w-5xl px-4 py-8 md:px-6"><AdminNav /><NewProduct /></section></AdminGuard>;
+  return <AdminGuard><section className="mx-auto max-w-5xl px-4 py-8 md:px-6"><AdminNav /><NewProduct /></section></AdminGuard>;
 }
 
 /** NewProduct reads the product to copy first. Its photos, code and stock are its own, so they start empty. */

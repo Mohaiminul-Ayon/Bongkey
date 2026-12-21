@@ -234,7 +234,7 @@ export type ShopSettings = {
 };
 
 /** AdminSettings adds the parts only the owner sees. */
-export type AdminSettings = ShopSettings & { assistant: { on: boolean; daily_limit: number }; alerts: { email: string; new_orders: boolean } };
+export type AdminSettings = ShopSettings & { assistant: { on: boolean; daily_limit: number }; autofill: { on: boolean; daily_limit: number }; alerts: { email: string; new_orders: boolean } };
 
 /** fetchShop reads the settings the shop pages show. */
 export async function fetchShop() {
@@ -404,7 +404,7 @@ export async function adminRequest<T>(path: string, options: RequestInit = {}) {
   return request<T>(path, { ...options, headers });
 }
 
-export async function adminUpload(path: string, file: File, field = "image") {
+export async function adminUpload<T = { url: string }>(path: string, file: File, field = "image") {
   const body = new FormData();
   body.set(field, file);
   const response = await fetch(`${API_URL}${path}`, {
@@ -416,7 +416,7 @@ export async function adminUpload(path: string, file: File, field = "image") {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw requestError(response, data, "Upload failed");
-  return data as { url: string };
+  return data as T;
 }
 
 export async function loginAdmin(email: string, password: string) {
@@ -1107,6 +1107,56 @@ export function fetchLinkCandidates() {
 /** linkEarlierOrders links guest orders whose email and phone both match; the phone travels in the body. */
 export function linkEarlierOrders(phone: string) {
   return customerRequest<{ linked: number }>("/api/customer/link", { method: "POST", body: JSON.stringify({ phone }) });
+}
+
+/** ProductPresetBoxes are the product boxes that stay the same for many frames; never a price or stock. */
+export type ProductPresetBoxes = {
+  category_id: number; gender: string; brand_tier: string; frame_type: string; material: string; size: string;
+  lens_width: string; bridge_width: string; temple_length: string; low_stock_threshold: number;
+};
+
+/** ProductPreset is one named set of boxes. A starter preset may leave some out. */
+export type ProductPreset = { id: number; name: string; boxes: Partial<ProductPresetBoxes> };
+
+/** fetchProductPresets lists the presets for the product form. */
+export function fetchProductPresets() {
+  return adminRequest<ProductPreset[]>("/api/admin/product-presets", { cache: "no-store" });
+}
+
+/** saveProductPreset adds a preset or replaces the one with this name, and returns the new list. Owner only. */
+export function saveProductPreset(name: string, boxes: ProductPresetBoxes) {
+  return adminRequest<ProductPreset[]>("/api/admin/product-presets", { method: "PUT", body: JSON.stringify({ name, boxes }) });
+}
+
+/** deleteProductPreset removes a preset and returns the new list. Owner only. */
+export function deleteProductPreset(id: number) {
+  return adminRequest<ProductPreset[]>(`/api/admin/product-presets/${id}`, { method: "DELETE" });
+}
+
+/** fetchAutofillStatus tells whether the server can fill product boxes from photos and notes. */
+export function fetchAutofillStatus() {
+  return adminRequest<{ enabled: boolean }>("/api/admin/product-autofill", { cache: "no-store" });
+}
+
+/** ProductSuggestion is the AI's answer in the form's own box names. said holds what only the note can give, such as the
+ * price; told names the boxes the note itself decided. */
+export type ProductSuggestion = {
+  id: number;
+  fields: Record<string, string | number | string[]>;
+  said: Record<string, string | number>;
+  told: string[];
+  warning: string;
+};
+
+/** suggestProduct asks the AI about up to 4 uploaded photos of one frame, a note, or both. form holds the boxes as they
+ * are now when the note only changes something. */
+export function suggestProduct(ask: { photos: string[]; note: string; form?: Record<string, string> }) {
+  return adminRequest<ProductSuggestion>("/api/admin/product-autofill", { method: "POST", body: JSON.stringify(ask) });
+}
+
+/** speechToText writes down one recording; english turns it into English. The server does not keep the recording. */
+export function speechToText(recording: File, english: boolean) {
+  return adminUpload<{ text: string }>(`/api/admin/product-voice${english ? "?english=1" : ""}`, recording, "audio");
 }
 
 /** LowStockItem is a frame or option at or below the owner's alert level. */

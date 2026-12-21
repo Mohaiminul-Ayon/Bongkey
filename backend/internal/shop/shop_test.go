@@ -34,7 +34,7 @@ func testService() (Service, memoryStore) {
 func TestStartingSettingsCanBeSaved(t *testing.T) {
 	ctx := context.Background()
 	service, _ := testService()
-	for part, value := range map[string]any{"contact": service.Start.Contact, "home": service.Start.Home, "policy": service.Start.Policy, "assistant": service.Start.Assistant, "alerts": service.Start.Alerts} {
+	for part, value := range map[string]any{"contact": service.Start.Contact, "home": service.Start.Home, "policy": service.Start.Policy, "assistant": service.Start.Assistant, "autofill": service.Start.Autofill, "alerts": service.Start.Alerts} {
 		body, err := json.Marshal(value)
 		if err != nil {
 			t.Fatal(err)
@@ -65,6 +65,7 @@ func TestSaveRefusesBadInput(t *testing.T) {
 		"heading without a line": {"policy", `{"exchange_days":15,"problem_days":7,"sections":[{"title":"A","points":[" "]}]}`},
 		"lost sections":          {"home", `[{"key":"spin","show":true}]`},
 		"unlimited assistant":    {"assistant", `{"on":true,"daily_limit":0}`},
+		"unlimited autofill":     {"autofill", `{"on":true,"daily_limit":1001}`},
 		"bad email":              {"alerts", `{"email":"owner","new_orders":true}`},
 	} {
 		var invalid Invalid

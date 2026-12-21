@@ -3,17 +3,17 @@
 import { useEffect, useState } from "react";
 import { AdminGuard } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
-import { AlertsForm, AssistantForm } from "@/components/settings/AlertForms";
+import { AlertsForm, AssistantForm, AutofillForm } from "@/components/settings/AlertForms";
 import { ContactForm } from "@/components/settings/ContactForm";
 import { BkashForm, DeliveryForm } from "@/components/settings/MoneyForms";
 import { PolicyForm } from "@/components/settings/PolicyForm";
 import { fetchSettings, type AdminSettings } from "@/lib/api";
 import { forgetShop } from "@/lib/shop";
 
-const tabs = [["contact", "Contact"], ["money", "Delivery and bKash"], ["policy", "Return policy"], ["alerts", "Emails and voice helper"]] as const;
+const tabs = [["contact", "Contact"], ["money", "Delivery and bKash"], ["policy", "Return policy"], ["alerts", "Emails and AI helpers"]] as const;
 
 /** AdminSettingsPage is where the owner sets what the whole shop uses: contact, charges, return rules, emails and the
- * voice helper. */
+ * AI helpers. */
 export default function AdminSettingsPage() {
   return <AdminGuard ownerOnly><section className="mx-auto max-w-5xl px-4 py-8 md:px-6"><AdminNav /><SettingsTabs /></section></AdminGuard>;
 }
@@ -46,7 +46,7 @@ function SettingsTabs() {
         {!settings && !error && tab !== "money" ? <p className="text-sm">Loading…</p> : null}
         {settings && tab === "contact" ? <ContactForm contact={settings.contact} onSaved={saved} /> : null}
         {settings && tab === "policy" ? <PolicyForm policy={settings.policy} onSaved={saved} /> : null}
-        {settings && tab === "alerts" ? <><AlertsForm alerts={settings.alerts} onSaved={saved} /><AssistantForm assistant={settings.assistant} onSaved={saved} /></> : null}
+        {settings && tab === "alerts" ? <><AlertsForm alerts={settings.alerts} onSaved={saved} /><AssistantForm assistant={settings.assistant} onSaved={saved} /><AutofillForm autofill={settings.autofill} onSaved={saved} /></> : null}
       </div>
     </div>
   );
