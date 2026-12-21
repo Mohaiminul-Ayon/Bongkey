@@ -36,7 +36,7 @@ export default function AdminProductsPage() {
         <AdminNav />
         <div className="mb-6 flex items-center justify-between rounded-xl bg-white p-6 shadow-sm">
           <div><h1 className="text-3xl font-black">Products</h1><p className="mt-2 text-sm text-neutral-600">Manage Bongkey product catalog.</p></div>
-          <OwnerOnly><Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/products/new">Add Product</Link></OwnerOnly>
+          <Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/products/new">Add Product</Link>
         </div>
         {error ? <p className="rounded-md bg-red-50 p-3 text-red-700">{error}</p> : null}
         <div className="overflow-x-auto rounded-xl bg-white shadow-sm">

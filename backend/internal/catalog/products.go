@@ -20,6 +20,7 @@ var (
 	ErrExpectedStockMissing = errors.New("expected stock required")
 	ErrInvalidVariant       = errors.New("invalid variant")
 	ErrDuplicateVariant     = errors.New("duplicate variant")
+	ErrDuplicateName        = errors.New("duplicate product name")
 	ErrHasVariants          = errors.New("product has variants")
 	ErrInvalidFilter        = errors.New("invalid product filter")
 	ErrInvalidGallery       = errors.New("invalid product gallery")
@@ -42,6 +43,9 @@ type ProductInput struct {
 	GalleryURLs                                []string
 	Shapes                                     []string
 	IsFeatured, IsActive                       bool
+	// NeedsOwnerCheck is set when a moderator adds the product: it stays hidden until the owner publishes it,
+	// because prices are the owner's decision.
+	NeedsOwnerCheck bool
 }
 
 // ProductRepository stores catalog products without HTTP concerns.
@@ -155,6 +159,9 @@ func (s ProductService) Save(ctx context.Context, id int, input ProductInput) (m
 	input.GalleryURLs = gallery
 	if input.Shapes, err = cleanShapes(input.Shapes); err != nil {
 		return models.Product{}, err
+	}
+	if input.NeedsOwnerCheck {
+		input.IsActive, input.IsFeatured = false, false
 	}
 	if input.Slug == "" {
 		input.Slug = Slugify(input.Name)
