@@ -52,7 +52,7 @@ func MigrateAndSeed(cfg config.Config) error {
 	if _, err := DB.Exec(schemaSQL); err != nil {
 		return err
 	}
-	for _, name := range []string{"002_guest_order_access.sql", "003_stock_quantity_nonnegative.sql", "004_email_otp.sql", "005_checkout_idempotency.sql", "006_order_fulfillment.sql", "007_delivery_settings.sql", "008_product_variants.sql", "009_delivery_zones.sql", "010_admin_login_limits.sql", "011_lens_packages.sql", "012_lens_orders.sql", "013_prescription_review.sql", "014_manual_payments.sql", "015_advance_policies.sql", "016_delivery_tracking.sql", "017_frame_line_price_final.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql", "022_audit_log.sql", "023_customer_passwords.sql", "024_callback_requests.sql", "025_return_requests.sql", "026_product_gallery.sql", "027_order_staff_note.sql", "028_coupons.sql", "029_lens_quotes.sql", "030_frame_shapes.sql", "031_delivery_problems.sql", "032_not_in_stock.sql", "033_staff_orders.sql", "034_staff_accounts.sql", "035_assistant_sessions.sql"} {
+	for _, name := range []string{"002_guest_order_access.sql", "003_stock_quantity_nonnegative.sql", "004_email_otp.sql", "005_checkout_idempotency.sql", "006_order_fulfillment.sql", "007_delivery_settings.sql", "008_product_variants.sql", "009_delivery_zones.sql", "010_admin_login_limits.sql", "011_lens_packages.sql", "012_lens_orders.sql", "013_prescription_review.sql", "014_manual_payments.sql", "015_advance_policies.sql", "016_delivery_tracking.sql", "017_frame_line_price_final.sql", "018_notifications.sql", "019_order_risk_flags.sql", "020_customers.sql", "021_stock_history.sql", "022_audit_log.sql", "023_customer_passwords.sql", "024_callback_requests.sql", "025_return_requests.sql", "026_product_gallery.sql", "027_order_staff_note.sql", "028_coupons.sql", "029_lens_quotes.sql", "030_frame_shapes.sql", "031_delivery_problems.sql", "032_not_in_stock.sql", "033_staff_orders.sql", "034_staff_accounts.sql", "035_assistant_sessions.sql", "036_banners.sql", "037_shop_settings.sql", "038_product_autofill.sql"} {
 		migration, err := os.ReadFile(filepath.Join(cfg.ProjectRoot, "backend", "migrations", name))
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", name, err)
@@ -110,7 +110,12 @@ func seedAdmin(db *sql.DB, email, password string) error {
 	return tx.Commit()
 }
 
+// seedCategories fills an empty shop once; later starts must not bring back a category the owner deleted.
 func seedCategories() error {
+	var count int
+	if err := DB.QueryRow(`SELECT COUNT(*) FROM categories`).Scan(&count); err != nil || count > 0 {
+		return err
+	}
 	for _, name := range []string{"Blue-Cut Glasses", "Sunglasses", "Men's Frames", "Women's Frames", "Premium Collection", "Budget Picks", "Prescription-ready"} {
 		_, err := DB.Exec(`INSERT INTO categories (name, slug) VALUES ($1, $2) ON CONFLICT (slug) DO NOTHING`, name, catalog.Slugify(name))
 		if err != nil {
@@ -187,7 +192,12 @@ type seedProduct struct {
 }
 
 // seedProducts inserts local catalog examples while products.stock_quantity remains the stock source.
+// seedProducts gives an empty shop its sample frames once; later starts must not bring back one the owner deleted.
 func seedProducts() error {
+	var count int
+	if err := DB.QueryRow(`SELECT COUNT(*) FROM products`).Scan(&count); err != nil || count > 0 {
+		return err
+	}
 	items := []seedProduct{
 		{"Bongkey Classic Black Blue-Cut", "Blue-Cut Glasses", "unisex", "budget", "blue_cut", 1190, 1590, 18, "TR90", "Matte Black", "Medium", "52 mm", "18 mm", "140 mm", true,
 			[]string{"rectangle"},

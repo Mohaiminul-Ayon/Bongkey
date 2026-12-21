@@ -23,6 +23,7 @@ export function OwnerOnly({ children }: { children: React.ReactNode }) {
 export function AdminGuard({ children, ownerOnly = false }: { children: React.ReactNode; ownerOnly?: boolean }) {
   const [admin, setAdmin] = useState<AdminIdentity | null>(null);
   const [checked, setChecked] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -34,9 +35,10 @@ export function AdminGuard({ children, ownerOnly = false }: { children: React.Re
       .then((identity) => {
         if (active) setAdmin(identity);
       })
-      .catch(() => {
-        clearAdminToken();
-        if (active) setAdmin(null);
+      .catch((error: { status?: number }) => {
+        // Only a refused session signs out. A server that is asleep or restarting must not.
+        if (error.status === 401) clearAdminToken();
+        else if (active) setOffline(true);
       })
       .finally(() => {
         if (active) setChecked(true);
@@ -45,6 +47,15 @@ export function AdminGuard({ children, ownerOnly = false }: { children: React.Re
   }, []);
 
   if (!checked) return <div className="p-8">Checking admin session...</div>;
+  if (offline) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12 text-center">
+        <h1 className="text-3xl font-black">The shop&apos;s server did not answer</h1>
+        <p className="mt-2 text-neutral-600">You are still signed in. Wait a moment, then try again.</p>
+        <button type="button" className="site-button button-primary mt-5" onClick={() => window.location.reload()}>Try again</button>
+      </div>
+    );
+  }
   if (!admin) {
     return (
       <div className="mx-auto max-w-xl px-4 py-12 text-center">

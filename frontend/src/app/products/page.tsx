@@ -7,14 +7,17 @@ import { ProductCard } from "@/components/ProductCard";
 import { ProductGridSkeleton } from "@/components/ProductGridSkeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { fetchFrameShapes, fetchProducts, type CatalogFilter, type FrameShape } from "@/lib/api";
-import { formatPrice, type Product } from "@/lib/products";
+import { WideBanner } from "@/components/WideBanner";
+import { fetchFrameShapes, fetchProducts, shapePicture, type Banner, type CatalogFilter, type FrameShape, type ShapeKind } from "@/lib/api";
+import { formatPrice, matchesGender, matchesType, type Product } from "@/lib/products";
 
-const frameTypes = [
-  { key: "", label: "All frames", title: "All eyewear" },
-  { key: "eyeglasses", label: "Eyeglasses", title: "Eyeglasses" },
-  { key: "sunglasses", label: "Sunglasses", title: "Sunglasses" },
+const frameTypes: { key: ShapeKind | ""; label: string }[] = [
+  { key: "", label: "All frames" },
+  { key: "eyeglasses", label: "Eyeglasses" },
+  { key: "sunglasses", label: "Sunglasses" },
 ];
+// Men's and women's views both keep unisex frames; any other gender value shows everything.
+const genders: { key: "men" | "women"; label: string }[] = [{ key: "men", label: "Men" }, { key: "women", label: "Women" }];
 
 // The menu needs a non-empty value for every option, so "newest" stands for "no sort in the URL".
 const sortOptions = [
@@ -22,19 +25,6 @@ const sortOptions = [
   { value: "price_asc", label: "Price: low to high" },
   { value: "price_desc", label: "Price: high to low" },
 ];
-
-/** matchesType splits the catalog by the API's frame_type; every non-sunglass frame is an eyeglass. */
-function matchesType(product: Product, type: string) {
-  if (type === "sunglasses") return product.shape === "sunglass";
-  if (type === "eyeglasses") return product.shape !== "sunglass";
-  return true;
-}
-
-// Men's and women's views both keep unisex frames; any other gender value shows everything.
-const genders: Record<string, { label: string; keep: Product["gender"][] }> = {
-  men: { label: "for him", keep: ["Men", "Unisex"] },
-  women: { label: "for her", keep: ["Women", "Unisex"] },
-};
 
 /** wholeTaka reads a positive whole-taka URL value; anything else means "no limit". */
 function wholeTaka(value: string | null) {
@@ -58,7 +48,7 @@ function Catalog() {
   const type = searchParams.get("type") ?? "";
   const current = frameTypes.find((item) => item.key === type) ?? frameTypes[0];
   const shapeKey = searchParams.get("shape") ?? "";
-  const gender = genders[searchParams.get("gender") ?? ""];
+  const gender = genders.find((item) => item.key === searchParams.get("gender"));
   const minPrice = wholeTaka(searchParams.get("min"));
   const maxPrice = wholeTaka(searchParams.get("max"));
   const sortParam = searchParams.get("sort");
@@ -112,17 +102,20 @@ function Catalog() {
     go({ min: low > 0 ? String(low) : undefined, max: high < ceiling ? String(high) : undefined });
   }
 
-  /** resetFilters clears price and sort but keeps the chosen frame type. */
+  /** resetFilters clears shape, price and sort but keeps the chosen frame type and gender. */
   function resetFilters() {
-    go({ min: undefined, max: undefined, sort: undefined });
+    go({ shape: undefined, min: undefined, max: undefined, sort: undefined });
   }
 
-  const ofType = products.filter((product) => matchesType(product, current.key));
   const shape = shapes.find((item) => item.key === shapeKey);
-  const ofGender = gender ? ofType.filter((product) => gender.keep.includes(product.gender)) : ofType;
-  const shown = shape ? ofGender.filter((product) => product.shapes?.includes(shape.key)) : ofGender;
-  const filtered = Boolean(minPrice || maxPrice || sort);
-  // hrefWith is this view's link with one filter changed, for the type tabs, shape chips and the gender reset.
+  const shown = products.filter((product) => matchesType(product, current.key) && matchesGender(product, gender?.key ?? "") && (!shape || product.shapes?.includes(shape.key)));
+  const filtered = Boolean(shape || minPrice || maxPrice || sort);
+  // "Men's round sunglasses", "Round frames", "Women": the filters read as one name.
+  const words = [gender ? `${gender.label}’s` : "", shape?.name ?? "", current.key || "frames"].filter(Boolean).join(" ").toLowerCase();
+  const title = !shape && !current.key ? gender?.label ?? "All frames" : words.charAt(0).toUpperCase() + words.slice(1);
+  // Each plain view has its own banner place; a view narrowed further shows none, so the frames come first.
+  const place: Banner["place"] | null = shape || (gender && current.key) ? null : gender?.key ?? (current.key || "all");
+  // hrefWith is this view's link with one filter changed, for the type tabs, men and women, and the shape chips.
   const hrefWith = (name: "type" | "shape" | "gender", value: string) => {
     const params = new URLSearchParams(searchParams.toString());
     if (value) params.set(name, value);
@@ -132,34 +125,35 @@ function Catalog() {
   };
 
   return (
+    <>
+    {place ? <WideBanner place={place} /> : null}
     <section className="catalog-page">
-      <div className="catalog-intro">
-        <p className="kicker">Shop</p>
-        <h1 className="display">{shape ? `${shape.name} ${current.key || "frames"}` : current.title}{gender ? ` ${gender.label}` : ""}</h1>
-        <p>Every frame lists its size, material and price up front. Pay cash when it arrives.
-          {gender ? <> <Link className="underline underline-offset-4" href={hrefWith("gender", "")}>Show frames for everyone</Link></> : null}</p>
+      <div className="catalog-head">
+        <h1 className="display">{title}</h1>
+        <span className="catalog-count" aria-live="polite">{shown.length} {shown.length === 1 ? "frame" : "frames"}</span>
       </div>
-      <div className="catalog-toolbar">
-        <nav aria-label="Frame type" className="filter-chips">
-          {frameTypes.map((item) => (
-            <Link key={item.key} aria-current={item.key === current.key ? "page" : undefined} className="filter-chip" href={hrefWith("type", item.key)}>{item.label}</Link>
-          ))}
-        </nav>
-        <span className="catalog-count">{shown.length} {shown.length === 1 ? "frame" : "frames"}</span>
-      </div>
+      <nav aria-label="Frame type" className="tab-pills">
+        {frameTypes.map((item) => (
+          <Link key={item.key} aria-current={item.key === current.key ? "page" : undefined} href={hrefWith("type", item.key)}>{item.label}</Link>
+        ))}
+        {/* A second press on Men or Women shows everyone's frames again. */}
+        {genders.map((item) => (
+          <Link key={item.key} aria-current={item.key === gender?.key ? "page" : undefined} href={hrefWith("gender", item.key === gender?.key ? "" : item.key)}>{item.label}</Link>
+        ))}
+      </nav>
 
+      <div className="catalog-tools">
       {shapes.length > 0 ? (
         <nav aria-label="Frame shape" className="shape-chips">
-          <Link aria-current={shape ? undefined : "page"} className="shape-chip" href={hrefWith("shape", "")}>All shapes</Link>
+          {/* A second press on the chosen shape clears it. */}
           {shapes.map((item) => (
-            <Link key={item.key} aria-current={item.key === shape?.key ? "page" : undefined} className="shape-chip" href={hrefWith("shape", item.key)}>
-              <span aria-hidden="true" className="shape-chip-icon" style={{ maskImage: `url(/shapes/${item.key}.svg)` }} />{item.name}
+            <Link key={item.key} scroll={false} aria-current={item.key === shape?.key ? "page" : undefined} className="shape-chip" href={hrefWith("shape", item.key === shape?.key ? "" : item.key)}>
+              <span><img alt="" src={shapePicture(item, current.key || "eyeglasses")} loading="lazy" /></span>{item.name}
             </Link>
           ))}
         </nav>
-      ) : null}
+      ) : <span />}
 
-      <div className="catalog-filters">
         <div role="group" aria-labelledby="price-range-label" className="price-filter">
           <div className="price-filter-head">
             <span id="price-range-label">Price</span>
@@ -169,20 +163,17 @@ function Catalog() {
             <Slider min={0} max={ceiling} step={priceStep} minStepsBetweenThumbs={1} value={range} thumbLabels={["Minimum price", "Maximum price"]}
               onValueChange={(value) => setRange([value[0], value[1]])} onValueCommit={applyPrice} />
           )}
-          {filtered ? <button className="price-reset" type="button" onClick={resetFilters}>Reset filters</button> : null}
-        </div>
-        <div className="catalog-selects">
-        <div className="sort-select">
-          <span aria-hidden="true">Sort by</span>
+          <div className="price-tools">
           <Select value={sort ?? "newest"} onValueChange={(value) => go({ sort: value === "newest" ? undefined : value })}>
-            <SelectTrigger aria-label="Sort by" className="w-[200px] rounded-[2px] bg-[var(--surface)] text-sm font-normal text-foreground normal-case tracking-normal shadow-none data-[size=default]:h-[41px]">
+            <SelectTrigger aria-label="Sort by" className="w-[200px] rounded-full bg-[var(--surface)] px-4 text-base text-foreground shadow-none data-[size=default]:h-[44px]">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent position="popper" align="start" className="rounded-[2px]">
-              {sortOptions.map((option) => <SelectItem key={option.value} value={option.value} className="rounded-[2px] py-2">{option.label}</SelectItem>)}
+            <SelectContent position="popper" align="start" className="rounded-xl">
+              {sortOptions.map((option) => <SelectItem key={option.value} value={option.value} className="rounded-lg py-2 text-base">{option.label}</SelectItem>)}
             </SelectContent>
           </Select>
-        </div>
+          {filtered ? <button className="price-reset" type="button" onClick={resetFilters}>Reset filters</button> : null}
+          </div>
         </div>
       </div>
 
@@ -190,8 +181,8 @@ function Catalog() {
       {!error && !loading && shown.length === 0 && (products.length > 0 || filtered) ? (
         <div className="empty-note">
           {minPrice || maxPrice
-            ? `No ${current.key || "frames"} between ${formatPrice(minPrice ?? 0)} and ${maxPrice ? formatPrice(maxPrice) : "any price"}.`
-            : shape ? `No ${shape.name.toLowerCase()} ${current.key || "frames"} yet.` : "No frames of this type yet."}
+            ? `No ${words} between ${formatPrice(minPrice ?? 0)} and ${maxPrice ? formatPrice(maxPrice) : "any price"}.`
+            : `No ${words} yet.`}
           {filtered ? <> <button className="price-reset" type="button" onClick={resetFilters}>Reset filters</button></> : null}
         </div>
       ) : null}
@@ -201,5 +192,6 @@ function Catalog() {
         </div>
       )}
     </section>
+    </>
   );
 }

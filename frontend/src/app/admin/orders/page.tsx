@@ -2,13 +2,13 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { AdminGuard } from "@/components/AdminGuard";
+import { AdminGuard, OwnerOnly } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import { OrderContactButtons } from "@/components/OrderContactButtons";
 import { orderSourceLabel } from "@/components/OrderSource";
 import { OrderStatusActions, orderStatusLabel } from "@/components/OrderStatusActions";
 import { RiskFlags } from "@/components/RiskFlags";
-import { adminRequest, updateAdminOrderStatus, type StatusDetails } from "@/lib/api";
+import { adminRequest, downloadOrders, updateAdminOrderStatus, type StatusDetails } from "@/lib/api";
 import { formatPrice } from "@/lib/products";
 
 type OrderRow = {
@@ -115,7 +115,10 @@ export default function AdminOrdersPage() {
         <div className="rounded-xl bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-3xl font-black">Orders</h1>
-            <Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/orders/new">New order</Link>
+            <div className="flex flex-wrap gap-2">
+              <OwnerOnly><button type="button" className="site-button button-secondary" onClick={() => downloadOrders(filterQuery).catch((err: Error) => setError(err.message))}>Download for Excel</button></OwnerOnly>
+              <Link className="rounded-md bg-neutral-950 px-5 py-2.5 font-black text-white" href="/admin/orders/new">New order</Link>
+            </div>
           </div>
           <form key={`${opened.status}-${opened.queue}`} aria-label="Find orders" className="mt-5 flex flex-wrap items-end gap-3" onSubmit={applyFilter} onReset={clearFilter}>
             <label className="grid gap-1 text-sm font-bold">Order number or phone
@@ -127,28 +130,33 @@ export default function AdminOrdersPage() {
                 {Object.entries(orderStatusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <label className="grid gap-1 text-sm font-bold">Needs action
-              <select name="queue" defaultValue={opened.queue} className="rounded-md border border-neutral-300 px-3 py-2 font-normal">
-                <option value="">Any</option>
-                <option value="stale">Stuck new orders</option>
-                <option value="out_of_stock">Not in stock or refund due</option>
-                <option value="late">Late parcels</option>
-              </select>
-            </label>
-            <label className="grid gap-1 text-sm font-bold">Came from
-              <select name="source" className="rounded-md border border-neutral-300 px-3 py-2 font-normal">
-                <option value="">Anywhere</option>
-                {Object.entries(orderSourceLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-            <label className="grid gap-1 text-sm font-bold">From
-              <input name="from" type="date" className="rounded-md border border-neutral-300 px-3 py-2 font-normal" />
-            </label>
-            <label className="grid gap-1 text-sm font-bold">To
-              <input name="to" type="date" className="rounded-md border border-neutral-300 px-3 py-2 font-normal" />
-            </label>
             <button type="submit" disabled={loading} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Search</button>
             <button type="reset" disabled={loading} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-bold disabled:opacity-50">Clear</button>
+            <details className="w-full" open={Boolean(opened.queue)}>
+              <summary>More filters</summary>
+              <div className="flex flex-wrap items-end gap-3 pt-1">
+                <label className="grid gap-1 text-sm font-bold">Needs action
+                  <select name="queue" defaultValue={opened.queue} className="rounded-md border border-neutral-300 px-3 py-2 font-normal">
+                    <option value="">Any</option>
+                    <option value="stale">Stuck new orders</option>
+                    <option value="out_of_stock">Not in stock or refund due</option>
+                    <option value="late">Late parcels</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm font-bold">Came from
+                  <select name="source" className="rounded-md border border-neutral-300 px-3 py-2 font-normal">
+                    <option value="">Anywhere</option>
+                    {Object.entries(orderSourceLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm font-bold">From
+                  <input name="from" type="date" className="rounded-md border border-neutral-300 px-3 py-2 font-normal" />
+                </label>
+                <label className="grid gap-1 text-sm font-bold">To
+                  <input name="to" type="date" className="rounded-md border border-neutral-300 px-3 py-2 font-normal" />
+                </label>
+              </div>
+            </details>
           </form>
           {error ? <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
           <div className="mt-5 grid gap-3">
@@ -160,7 +168,7 @@ export default function AdminOrdersPage() {
                 <article key={order.id} className="rounded-md border border-neutral-200 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <strong>{order.order_number}</strong>
+                      <Link className="font-bold underline" href={`/admin/orders/${order.id}`}>{order.order_number}</Link>
                       <span className="ml-2 text-xs text-neutral-500">{placedAt.format(new Date(order.created_at))}</span>
                       <p className="mt-1 text-sm text-neutral-600">{order.customer_name} · {order.customer_phone} · {order.city}</p>
                       <p className="mt-1 flex flex-wrap items-center gap-2">
@@ -170,15 +178,17 @@ export default function AdminOrdersPage() {
                         {order.source !== "website" ? <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-bold">{orderSourceLabel[order.source] ?? order.source}</span> : null}
                       </p>
                       <RiskFlags flags={order.risk_flags} />
-                      <Link className="mt-1 inline-flex min-h-11 items-center text-sm font-black text-[#173c34] underline" href={`/admin/orders/${order.id}`}>View details</Link>
                     </div>
-                    <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-black uppercase tracking-wide">
+                    <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-bold">
                       {orderStatusLabel[order.order_status] ?? order.order_status}
                     </span>
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                     <OrderStatusActions order={order} busy={busyOrder === order.id} onChange={(status, details) => void changeStatus(order, status, details)} />
-                    <OrderContactButtons name={order.customer_name} phone={order.customer_phone} orderNumber={order.order_number} />
+                    <div className="flex flex-wrap gap-2">
+                      <OrderContactButtons name={order.customer_name} phone={order.customer_phone} orderNumber={order.order_number} />
+                      <Link className="rounded-md border border-neutral-300 px-3 py-2 text-sm font-bold" href={`/admin/orders/${order.id}`}>View details</Link>
+                    </div>
                   </div>
                 </article>
               );

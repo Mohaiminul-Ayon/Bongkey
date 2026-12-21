@@ -74,7 +74,7 @@ export function BkashPaymentBox({ orderId, token, orderNumber, total, lensOrder 
 
   return (
     <div className="mt-4 rounded-md border border-[#e2136e]/30 bg-[#fdf2f7] p-4 text-sm text-neutral-900">
-      <h2 className="text-lg font-black text-[#b0105a]">Pay by bKash</h2>
+      <h2 className="font-black text-[#b0105a]">Pay by bKash</h2>
       {view.payable === "price_pending" ? <p className="mt-2">We first confirm your lens price by phone. After that you can pay the advance here.</p> : null}
       {view.payable === "off" && view.advance_required > 0 ? <p className="mt-2">We will call you about the payment.</p> : null}
       {view.payable === "not_due" && paid > 0 ? <p className="mt-2 font-bold text-green-800">Payment received. Thank you! {lensOrder ? "We start making your lenses now." : "We will confirm and ship your order soon."}{total > paid ? ` Please pay ${formatPrice(total - paid)} on delivery.` : ""}</p> : null}
@@ -104,7 +104,7 @@ export function BkashPaymentBox({ orderId, token, orderNumber, total, lensOrder 
             <label className="grid gap-1 font-bold">TrxID<input name="trx_id" required minLength={8} maxLength={12} pattern="[A-Za-z0-9]{8,12}" placeholder="9ABC12XY34" className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-mono font-normal uppercase" /></label>
             <label className="grid gap-1 font-bold">Your bKash number<input name="sender" required inputMode="tel" placeholder="01XXXXXXXXX" className="rounded-md border border-neutral-300 bg-white px-3 py-2 font-normal" /></label>
             <label className="grid gap-1 font-bold">Amount sent (৳)<input name="amount" readOnly type="number" value={exactAmount} className="rounded-md border border-neutral-300 bg-neutral-100 px-3 py-2 font-normal" /></label>
-            <button type="submit" disabled={busy} className="site-button button-primary sm:col-span-3 disabled:opacity-50">{busy ? "Sending..." : "I have paid — send for checking"}</button>
+            <button type="submit" disabled={busy} className="site-button button-now sm:col-span-3 disabled:opacity-50">{busy ? "Sending..." : "I have paid — send for checking"}</button>
           </form>
           <p className="mt-2 text-xs text-neutral-600">Send the whole amount in one bKash transfer; part payments can&apos;t be accepted.</p>
         </>

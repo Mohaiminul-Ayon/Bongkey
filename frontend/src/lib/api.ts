@@ -192,6 +192,90 @@ export async function setFrameShapeImage(key: string, kind: ShapeKind, imageUrl:
   return adminRequest(`/api/admin/frame-shapes/${key}`, { method: "PUT", body: JSON.stringify({ kind, image_url: imageUrl }) });
 }
 
+/** Banner is one slide or wide banner. The tall pair is an upright version for phones; focus is the spot (0-100) that
+ * stays in view; "" dates mean no limit. */
+export type Banner = {
+  id: number;
+  place: "home" | "mid" | "all" | "eyeglasses" | "sunglasses" | "men" | "women";
+  image_url: string;
+  video_url: string;
+  tall_image_url: string;
+  tall_video_url: string;
+  focus_x: number;
+  focus_y: number;
+  title: string;
+  text: string;
+  button: string;
+  link: string;
+  starts_on: string;
+  ends_on: string;
+  active: boolean;
+};
+
+/** ShopBanners is the notice line above the menu and the banners in display order. */
+export type ShopBanners = { notice: string; banners: Banner[] };
+
+/** fetchBanners reads what customers see today. */
+export async function fetchBanners() {
+  return request<ShopBanners>("/api/banners");
+}
+
+/** ShopItem is one repeated piece of a home section: a frame tab, a photo tile, a moving line or a promise. */
+export type ShopItem = { title: string; text?: string; image_url?: string; type?: "" | "eyeglasses" | "sunglasses"; gender?: "" | "men" | "women"; shape?: string; materials?: string; max_price?: number };
+
+/** ShopSection is one part of the home page, in display order; accent is the highlighted end of the title. */
+export type ShopSection = { key: "frames" | "people" | "lines" | "spin" | "shapes" | "banner" | "sun" | "promises"; show: boolean; title?: string; accent?: string; text?: string; button?: string; image_url?: string; items?: ShopItem[] };
+
+/** ShopSettings is what the owner writes in the admin panel and every shop page may show. */
+export type ShopSettings = {
+  contact: { phone: string; whatsapp: string; email: string; address: string; about: string; facebook: string; instagram: string; youtube: string; tiktok: string };
+  home: ShopSection[];
+  policy: { exchange_days: number; problem_days: number; sections: { title: string; points: string[] }[] };
+};
+
+/** AdminSettings adds the parts only the owner sees. */
+export type AdminSettings = ShopSettings & { assistant: { on: boolean; daily_limit: number }; autofill: { on: boolean; daily_limit: number }; alerts: { email: string; new_orders: boolean } };
+
+/** fetchShop reads the settings the shop pages show. */
+export async function fetchShop() {
+  return request<ShopSettings>("/api/shop", { cache: "no-store" });
+}
+
+/** fetchSettings reads every setting for the owner's forms. */
+export async function fetchSettings() {
+  return adminRequest<AdminSettings>("/api/admin/settings", { cache: "no-store" });
+}
+
+/** saveSettings stores one part and returns the settings as they now are. */
+export async function saveSettings<Part extends keyof AdminSettings>(part: Part, value: AdminSettings[Part]) {
+  return adminRequest<AdminSettings>(`/api/admin/settings/${part}`, { method: "PUT", body: JSON.stringify(value) });
+}
+
+/** fetchAdminBanners reads every banner, hidden and future ones included. */
+export async function fetchAdminBanners() {
+  return adminRequest<ShopBanners>("/api/admin/banners", { cache: "no-store" });
+}
+
+/** saveBanner creates a banner (id 0) or saves an existing one. */
+export async function saveBanner(banner: Banner) {
+  return adminRequest<Banner>(banner.id ? `/api/admin/banners/${banner.id}` : "/api/admin/banners", { method: banner.id ? "PUT" : "POST", body: JSON.stringify(banner) });
+}
+
+/** deleteBanner removes a banner from the shop for good. */
+export async function deleteBanner(id: number) {
+  return adminRequest(`/api/admin/banners/${id}`, { method: "DELETE" });
+}
+
+/** saveBannerOrder saves the order, first to last. */
+export async function saveBannerOrder(ids: number[]) {
+  return adminRequest("/api/admin/banners/order", { method: "PUT", body: JSON.stringify({ ids }) });
+}
+
+/** saveNotice saves the line above the shop's menu; "" hides it. */
+export async function saveNotice(notice: string) {
+  return adminRequest("/api/admin/notice", { method: "PUT", body: JSON.stringify({ notice }) });
+}
+
 /** saveOrderNote replaces the team's private note on an order; an empty note clears it. */
 export async function saveOrderNote(id: number, note: string) {
   return adminRequest(`/api/admin/orders/${id}/note`, { method: "PUT", body: JSON.stringify({ note }) });
@@ -208,6 +292,9 @@ export type OrderTracking = {
   courier: string;
   tracking_code: string;
   tracking_url: string;
+  /** the return limits this order was sold with, in days after delivery */
+  exchange_days: number;
+  problem_days: number;
 };
 
 /** TrackedOrder is what the public tracking page may show: no full name, phone, address or email. */
@@ -317,7 +404,7 @@ export async function adminRequest<T>(path: string, options: RequestInit = {}) {
   return request<T>(path, { ...options, headers });
 }
 
-export async function adminUpload(path: string, file: File, field = "image") {
+export async function adminUpload<T = { url: string }>(path: string, file: File, field = "image") {
   const body = new FormData();
   body.set(field, file);
   const response = await fetch(`${API_URL}${path}`, {
@@ -329,7 +416,7 @@ export async function adminUpload(path: string, file: File, field = "image") {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw requestError(response, data, "Upload failed");
-  return data as { url: string };
+  return data as T;
 }
 
 export async function loginAdmin(email: string, password: string) {
@@ -337,6 +424,29 @@ export async function loginAdmin(email: string, password: string) {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
+}
+
+/** changeAdminPassword replaces the signed-in person's own password and returns their new session. */
+export async function changeAdminPassword(current: string, password: string) {
+  return adminRequest<{ token: string }>("/api/admin/password", { method: "PUT", body: JSON.stringify({ current, password }) });
+}
+
+/** resetAdminPassword sets a new password after an email code and returns the new session. */
+export async function resetAdminPassword(emailProof: string, password: string) {
+  return request<{ token: string }>("/api/admin/reset-password", { method: "POST", body: JSON.stringify({ email_proof: emailProof, password }) });
+}
+
+/** Buyer is one phone number that ordered; spent and problems follow the order's final state. */
+export type Buyer = { phone: string; name: string; city: string; orders: number; problems: number; spent: number; last_order: string };
+
+/** fetchBuyers lists the latest customers, or those matching a name or phone. */
+export async function fetchBuyers(search: string) {
+  return adminRequest<Buyer[]>(`/api/admin/customers?${new URLSearchParams({ search })}`, { cache: "no-store" });
+}
+
+/** downloadOrders saves the orders matching the list's filter as a spreadsheet file. */
+export async function downloadOrders(query: string) {
+  await downloadFile(`/api/admin/orders/export.csv?${query}`, getAdminToken() ?? "", "bongkey-orders.csv", "Could not download the orders.");
 }
 
 /** StaffMember is one moderator; has_password is false until they use their first link. */
@@ -556,13 +666,13 @@ export async function fetchProducts(filter: CatalogFilter = {}) {
   return data.map(toProduct);
 }
 
-export async function fetchFeaturedProducts() {
-  const data = await request<ApiProduct[]>("/api/products/featured");
-  return data.map(toProduct);
-}
-
 export async function fetchProduct(slug: string) {
   return toProduct(await request<ApiProduct>(`/api/products/${slug}`));
+}
+
+/** fetchAssistantStatus says whether customers can talk to the voice helper now. */
+export async function fetchAssistantStatus() {
+  return request<{ enabled: boolean }>("/api/assistant", { cache: "no-store" });
 }
 
 /** startAssistantSession asks our server for a single-use Gemini Live token; the API key never reaches the browser. */
@@ -915,16 +1025,16 @@ export async function savePaymentMethod(method: PaymentMethod) {
 /** downloadInvoice keeps guest and admin bearer proofs out of URLs. */
 export async function downloadInvoice(id: string, token: string, admin = false) {
   const path = admin ? `/api/admin/orders/${encodeURIComponent(id)}` : `/api/orders/${encodeURIComponent(id)}`;
-  await downloadPdf(`${path}/invoice.pdf`, token, `bongkey-invoice-${id}.pdf`, "Could not download invoice.");
+  await downloadFile(`${path}/invoice.pdf`, token, `bongkey-invoice-${id}.pdf`, "Could not download invoice.");
 }
 
 /** downloadOrderSlip saves the order slip (not an invoice) the customer gets right after checkout. */
 export async function downloadOrderSlip(id: string, token: string) {
-  await downloadPdf(`/api/orders/${encodeURIComponent(id)}/slip.pdf`, token, `bongkey-order-${id}.pdf`, "Could not download the order slip.");
+  await downloadFile(`/api/orders/${encodeURIComponent(id)}/slip.pdf`, token, `bongkey-order-${id}.pdf`, "Could not download the order slip.");
 }
 
-/** downloadPdf fetches an authorized PDF and saves it without putting the token in a URL. */
-async function downloadPdf(path: string, token: string, filename: string, failure: string) {
+/** downloadFile fetches an authorized file and saves it without putting the token in a URL. */
+async function downloadFile(path: string, token: string, filename: string, failure: string) {
   const response = await fetch(`${API_URL}${path}`, {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
@@ -999,6 +1109,56 @@ export function linkEarlierOrders(phone: string) {
   return customerRequest<{ linked: number }>("/api/customer/link", { method: "POST", body: JSON.stringify({ phone }) });
 }
 
+/** ProductPresetBoxes are the product boxes that stay the same for many frames; never a price or stock. */
+export type ProductPresetBoxes = {
+  category_id: number; gender: string; brand_tier: string; frame_type: string; material: string; size: string;
+  lens_width: string; bridge_width: string; temple_length: string; low_stock_threshold: number;
+};
+
+/** ProductPreset is one named set of boxes. A starter preset may leave some out. */
+export type ProductPreset = { id: number; name: string; boxes: Partial<ProductPresetBoxes> };
+
+/** fetchProductPresets lists the presets for the product form. */
+export function fetchProductPresets() {
+  return adminRequest<ProductPreset[]>("/api/admin/product-presets", { cache: "no-store" });
+}
+
+/** saveProductPreset adds a preset or replaces the one with this name, and returns the new list. Owner only. */
+export function saveProductPreset(name: string, boxes: ProductPresetBoxes) {
+  return adminRequest<ProductPreset[]>("/api/admin/product-presets", { method: "PUT", body: JSON.stringify({ name, boxes }) });
+}
+
+/** deleteProductPreset removes a preset and returns the new list. Owner only. */
+export function deleteProductPreset(id: number) {
+  return adminRequest<ProductPreset[]>(`/api/admin/product-presets/${id}`, { method: "DELETE" });
+}
+
+/** fetchAutofillStatus tells whether the server can fill product boxes from photos and notes. */
+export function fetchAutofillStatus() {
+  return adminRequest<{ enabled: boolean }>("/api/admin/product-autofill", { cache: "no-store" });
+}
+
+/** ProductSuggestion is the AI's answer in the form's own box names. said holds what only the note can give, such as the
+ * price; told names the boxes the note itself decided. */
+export type ProductSuggestion = {
+  id: number;
+  fields: Record<string, string | number | string[]>;
+  said: Record<string, string | number>;
+  told: string[];
+  warning: string;
+};
+
+/** suggestProduct asks the AI about up to 4 uploaded photos of one frame, a note, or both. form holds the boxes as they
+ * are now when the note only changes something. */
+export function suggestProduct(ask: { photos: string[]; note: string; form?: Record<string, string> }) {
+  return adminRequest<ProductSuggestion>("/api/admin/product-autofill", { method: "POST", body: JSON.stringify(ask) });
+}
+
+/** speechToText writes down one recording; english turns it into English. The server does not keep the recording. */
+export function speechToText(recording: File, english: boolean) {
+  return adminUpload<{ text: string }>(`/api/admin/product-voice${english ? "?english=1" : ""}`, recording, "audio");
+}
+
 /** LowStockItem is a frame or option at or below the owner's alert level. */
 export type LowStockItem = { id: number; root_id: number; name: string; sku: string; color: string; size: string; stock_quantity: number; low_stock_threshold: number };
 
@@ -1061,10 +1221,10 @@ export function toProduct(product: ApiProduct): Product {
   };
 }
 
-/** assetUrl resolves backend-served upload paths and keeps older absolute image URLs working. */
+/** assetUrl resolves backend-served upload paths and keeps older absolute image URLs and the site's own files working. */
 export function assetUrl(url?: string) {
   if (!url) return "";
-  if (url.startsWith("http")) return url;
+  if (url.startsWith("http") || url.startsWith("/images/")) return url;
   return `${API_URL}${url}`;
 }
 

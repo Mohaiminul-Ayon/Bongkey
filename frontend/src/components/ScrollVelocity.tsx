@@ -14,6 +14,8 @@ type Props = {
   skewWithVelocity?: number;
   /** Fraction the rows stretch taller at full speed. */
   scaleWithVelocity?: number;
+  /** Starts the first row in the other direction. */
+  reverse?: boolean;
   outlineAlternate?: boolean;
   draggable?: boolean;
   fadeEdges?: boolean;
@@ -23,7 +25,7 @@ type Props = {
   copies?: number;
 };
 
-type RowProps = Omit<Props, "texts" | "outlineAlternate" | "fadeEdges"> & { text: ReactNode; direction: 1 | -1; outline: boolean };
+type RowProps = Omit<Props, "texts" | "reverse" | "outlineAlternate" | "fadeEdges"> & { text: ReactNode; direction: 1 | -1; outline: boolean };
 
 /** wrap keeps value inside [min, max) so the repeated copies loop seamlessly. */
 function wrap(min: number, max: number, value: number) {
@@ -153,11 +155,11 @@ function VelocityRow({ text, direction, velocity = 50, skewWithVelocity = 0, sca
 }
 
 /** ScrollVelocity renders one moving row per text, alternating direction (and outline, when asked). */
-export function ScrollVelocity({ texts, outlineAlternate = false, fadeEdges = false, ...row }: Props) {
+export function ScrollVelocity({ texts, reverse = false, outlineAlternate = false, fadeEdges = false, ...row }: Props) {
   return (
     <div className={`velocity${fadeEdges ? " velocity--fade" : ""}`}>
       {texts.map((text, index) => (
-        <VelocityRow key={index} text={text} direction={index % 2 ? -1 : 1} outline={outlineAlternate && index % 2 === 1} {...row} />
+        <VelocityRow key={index} text={text} direction={(index % 2 === 1) !== reverse ? -1 : 1} outline={outlineAlternate && index % 2 === 1} {...row} />
       ))}
     </div>
   );

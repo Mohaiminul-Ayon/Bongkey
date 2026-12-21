@@ -40,7 +40,7 @@ export function OrderTimeline({ status, tracking }: OrderTimelineProps) {
           const done = index <= reached;
           return (
             <li key={value} aria-current={index === reached ? "step" : undefined} className="grid justify-items-center gap-1">
-              <span className={`grid h-8 w-8 place-items-center rounded-full border-2 text-sm font-black ${done ? "border-[#173c34] bg-[#173c34] text-white" : "border-neutral-300 text-neutral-400"}`}>{done ? "✓" : index + 1}</span>
+              <span className={`grid h-8 w-8 place-items-center rounded-full border-2 text-sm font-black ${done ? "border-[var(--foreground)] bg-[var(--foreground)] text-[var(--inverse)]" : "border-neutral-300 text-neutral-400"}`}>{done ? "✓" : index + 1}</span>
               <span className={done ? "font-bold" : "text-neutral-500"}>{label}</span>
               <span className="text-neutral-500">{done ? formatStepDate(tracking[field]) : ""}</span>
             </li>
@@ -49,7 +49,7 @@ export function OrderTimeline({ status, tracking }: OrderTimelineProps) {
       </ol>
       {status === "delivery_failed" ? <p className="rounded-md bg-amber-50 p-3 text-sm font-bold text-[#7b531c]">The courier could not hand over the parcel. We will call you to agree a new time.</p> : null}
       {tracking.courier || tracking.tracking_code ? (
-        <p className="rounded-md bg-[#f0f7f4] p-3 text-sm text-[#173c34]">
+        <p className="rounded-md bg-[var(--surface-raised)] p-3 text-sm">
           Courier: <strong>{tracking.courier || "—"}</strong>
           {tracking.tracking_code ? <> · Tracking code: <strong className="font-mono">{tracking.tracking_code}</strong></> : null}
           {tracking.tracking_url ? <> · <a className="font-bold underline" href={tracking.tracking_url} target="_blank" rel="noopener noreferrer">Track with the courier</a></> : null}

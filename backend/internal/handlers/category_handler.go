@@ -56,6 +56,10 @@ func (h CategoryHandler) saveCategory(c *gin.Context, id int) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "category name is required"})
 		return
 	}
+	if errors.Is(err, catalog.ErrCategoryExists) {
+		c.JSON(http.StatusConflict, gin.H{"error": "a category with this name already exists"})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save category"})
 		return
@@ -70,7 +74,12 @@ func (h CategoryHandler) DeleteCategory(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "valid category ID is required"})
 		return
 	}
-	if err := h.Service.Delete(c.Request.Context(), id); err != nil {
+	err = h.Service.Delete(c.Request.Context(), id)
+	if errors.Is(err, catalog.ErrCategoryInUse) {
+		c.JSON(http.StatusConflict, gin.H{"error": "this category still has products; move them to another category first"})
+		return
+	}
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not delete category"})
 		return
 	}

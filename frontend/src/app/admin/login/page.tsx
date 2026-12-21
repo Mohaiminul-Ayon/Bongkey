@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -45,7 +46,7 @@ export default function AdminLoginPage() {
         </div>
         <div className="p-6 sm:p-8">
           <div className="mb-8">
-            <p className="text-2xl font-black tracking-[0.16em] text-neutral-950">BONGKEY</p>
+            <div className="md:hidden"><BrandLogo /></div>
             <p className="mt-2 text-sm font-semibold text-neutral-500">Sign in to the admin dashboard</p>
           </div>
           <form className="grid gap-4" onSubmit={submit}>
@@ -75,7 +76,7 @@ export default function AdminLoginPage() {
               />
             </label>
             <Button className="mt-2 w-full" type="submit">{loading ? "Signing In..." : "Sign In"}</Button>
-            <p className="text-sm text-neutral-500">Moderator and forgot your password? Ask the owner for a new link.</p>
+            <Link className="w-fit text-sm font-bold underline" href="/admin/forgot-password">Forgot your password?</Link>
           </form>
         </div>
       </div>

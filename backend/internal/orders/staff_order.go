@@ -16,6 +16,9 @@ const maxDiscountReason = 200
 // ErrStaffDiscount means a special price is above the limit or has no reason.
 var ErrStaffDiscount = errors.New("staff discount not allowed")
 
+// SourceWebsite marks an order the customer placed in the shop.
+const SourceWebsite = "website"
+
 // staffSources are the places staff may take an order from; the website is every order without a source.
 var staffSources = map[string]bool{"whatsapp": true, "facebook": true, "phone": true}
 

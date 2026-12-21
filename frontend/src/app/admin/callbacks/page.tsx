@@ -40,8 +40,7 @@ export default function AdminCallbacksPage() {
       <section className="mx-auto max-w-5xl px-4 py-8 md:px-6">
         <AdminNav />
         <h1 className="text-3xl font-black">Call-backs</h1>
-        <p className="mt-1 text-sm text-neutral-600">Customers who asked about a customized lens. Call or message them, agree the lens and price, make a lens code for them, then mark it done.</p>
-        <LensQuotes draft={draft} setDraft={setDraft} />
+        <p className="mt-1 text-sm text-neutral-600">Customers asking about a special lens. Call, agree the price, send a lens code, then mark it done.</p>
         {error ? <p role="alert" className="mt-4 rounded-md bg-red-50 p-4 text-red-700">{error}</p> : null}
         <div role="tablist" className="mt-4 flex flex-wrap gap-2">
           {filters.map(([value, label]) => (
@@ -50,7 +49,7 @@ export default function AdminCallbacksPage() {
           ))}
         </div>
         {list === null ? <p role="status" className="mt-4 text-sm">Loading...</p> : null}
-        {list?.length === 0 ? <p className="mt-4 rounded-xl bg-white p-6 text-sm text-neutral-600 shadow-sm">Nothing here.</p> : null}
+        {list?.length === 0 ? <p className="mt-4 rounded-xl bg-white p-6 text-sm text-neutral-600 shadow-sm">{status === "open" ? "Nobody is waiting for a call." : "Nothing here."}</p> : null}
         <ul className="mt-4 grid gap-3">
           {list?.map((r) => (
             <li key={r.id} className="grid gap-2 rounded-xl bg-white p-5 shadow-sm">
@@ -63,12 +62,13 @@ export default function AdminCallbacksPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <a className="site-button button-primary" href={`tel:${r.phone}`}>Call {r.phone}</a>
                 <a className="site-button button-secondary" target="_blank" rel="noopener noreferrer" href={whatsAppLinkTo(r.phone, `Hi ${r.name}, this is Bongkey about your lens request.`)}>WhatsApp</a>
-                <button type="button" onClick={() => { setDraft({ phone: r.phone, product_slug: r.product_slug, description: r.message }); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="site-button button-secondary">Make lens code</button>
+                <button type="button" onClick={() => { setDraft({ phone: r.phone, product_slug: r.product_slug, description: r.message }); document.getElementById("lens-codes")?.scrollIntoView({ behavior: "smooth" }); }} className="site-button button-secondary">Make lens code</button>
                 {r.status === "open" ? <button type="button" onClick={() => void done(r.id)} className="site-button button-secondary">Mark done</button> : <span className="text-sm font-bold text-green-800">Done</span>}
               </div>
             </li>
           ))}
         </ul>
+        <LensQuotes draft={draft} setDraft={setDraft} />
       </section>
     </AdminGuard>
   );
@@ -149,7 +149,7 @@ function LensQuotes({ draft, setDraft }: LensQuotesProps) {
         <h2 id="lens-codes" className="text-xl font-black">Lens codes</h2>
         {draft ? null : <button type="button" onClick={() => { setMade(null); setDraft({ phone: "", product_slug: "", description: "" }); }} className="site-button button-secondary">New lens code</button>}
       </div>
-      <p className="text-sm text-neutral-600">A lens code holds the lens and price you agreed. The customer enters it on the frame&apos;s page and pays the full total by bKash at checkout. It works once, only with their mobile number.</p>
+      <p className="text-sm text-neutral-600">Holds the lens and price you agreed. It works once, with that customer&apos;s mobile number, and is paid in full by bKash.</p>
       {error ? <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
 
       {made ? (
@@ -194,7 +194,7 @@ function LensQuotes({ draft, setDraft }: LensQuotesProps) {
                   <p className="mt-1 text-neutral-600">{quote.description} · until {quote.expires_on}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`rounded-full px-3 py-1 text-xs font-black uppercase ${state.tone}`}>{state.label}</span>
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${state.tone}`}>{state.label}</span>
                   {quote.active && !quote.used_by ? <button type="button" onClick={() => void switchOff(quote)} className="rounded-md border border-neutral-300 px-3 py-1 font-bold">Switch off</button> : null}
                 </div>
               </li>
