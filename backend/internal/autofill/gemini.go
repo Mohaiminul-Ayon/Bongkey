@@ -21,7 +21,9 @@ const (
 	geminiURL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
 	// geminiTimeout stays below the server's 30-second write timeout, so staff get an error message, not a cut line.
 	geminiTimeout = 20 * time.Second
-	// retryPause is the wait before the one retry: the model was "busy" for about 1 in 7 test photos, then answered.
+	// maxTries counts the first try too: after one retry the free model was still "busy" for about 1 in 4 test requests.
+	maxTries = 4
+	// retryPause is the wait before each retry; geminiTimeout bounds all tries together.
 	retryPause = 1500 * time.Millisecond
 	// maxReply bounds what is read back; a full answer is a few kilobytes.
 	maxReply = 256 << 10
@@ -95,7 +97,7 @@ func (g Gemini) Listen(ctx context.Context, wav []byte, english bool) (string, e
 	return answer.Text, err
 }
 
-// generate asks once, again after a short pause when the model is overloaded, and reads the JSON answer into answer.
+// generate asks, and asks again after a short pause while the model is overloaded, then reads the JSON answer into answer.
 // Gemini's reply is never put in an error, because it could carry details of our account.
 func (g Gemini) generate(ctx context.Context, task string, parts []part, schema map[string]any, answer any) error {
 	if g.APIKey == "" {
@@ -112,12 +114,13 @@ func (g Gemini) generate(ctx context.Context, task string, parts []part, schema 
 	ctx, cancel := context.WithTimeout(ctx, geminiTimeout)
 	defer cancel()
 	text, status, err := g.send(ctx, body)
-	if status == http.StatusServiceUnavailable {
+	for try := 1; status == http.StatusServiceUnavailable && try < maxTries; try++ {
 		select {
 		case <-time.After(retryPause):
-			text, _, err = g.send(ctx, body)
 		case <-ctx.Done():
+			return err
 		}
+		text, status, err = g.send(ctx, body)
 	}
 	if err != nil {
 		return err

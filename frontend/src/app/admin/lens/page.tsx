@@ -13,6 +13,7 @@ export default function AdminLensPage() {
   const [packages, setPackages] = useState<LensPackage[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [editing, setEditing] = useState<LensPackage | null>(null);
+  const [open, setOpen] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -22,11 +23,13 @@ export default function AdminLensPage() {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
-  // startForm switches the form to edit one package, or back to "new" with null.
+  // startForm opens the form to edit one package, or a new one with null.
   function startForm(pkg: LensPackage | null) {
     setEditing(pkg);
     setError("");
     setFormKey((key) => key + 1);
+    setOpen(true);
+    window.scrollTo({ top: 0 });
   }
 
   // submit sends the form; the backend validates and prices, the page only shows its answer.
@@ -48,7 +51,7 @@ export default function AdminLensPage() {
         category_ids: form.getAll("category_ids").map(Number),
       }, editing?.id);
       setPackages(list);
-      startForm(null);
+      setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the lens type.");
     } finally {
@@ -63,10 +66,14 @@ export default function AdminLensPage() {
       <section className="mx-auto max-w-5xl px-4 py-8 md:px-6">
         <AdminNav />
         <div className="rounded-xl bg-white p-6 shadow-sm">
-          <h1 className="text-3xl font-black">Lens types</h1>
-          <p className="mt-1 text-sm text-neutral-600">Shoppers see enabled lens types on frames from the ticked categories. Customized lenses are handled by chat.</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-3xl font-black">Lens types</h1>
+            {open ? null : <button type="button" onClick={() => startForm(null)} className="site-button button-primary">Add lens type</button>}
+          </div>
+          <p className="mt-1 text-sm text-neutral-600">The lenses a customer can pick on a frame. Special lenses are agreed by chat.</p>
 
-          <form key={formKey} aria-label={editing ? `Edit ${editing.name}` : "New lens type"} className="mt-5 grid gap-3 rounded-md border border-neutral-200 p-4" onSubmit={submit}>
+          {error ? <p role="alert" className="mt-4 rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
+          {open ? <form key={formKey} aria-label={editing ? `Edit ${editing.name}` : "New lens type"} className="mt-5 grid gap-3 rounded-md border border-neutral-200 p-4" onSubmit={submit}>
             <h2 className="font-black">{editing ? `Edit ${editing.name}` : "New lens type"}</h2>
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
               <label className="grid gap-1 text-sm font-bold">Name<input name="name" required maxLength={80} defaultValue={editing?.name} placeholder="Blue-cut" className={inputClass} /></label>
@@ -86,16 +93,15 @@ export default function AdminLensPage() {
                 </label>
               ))}
             </fieldset>
-            <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="active" defaultChecked={editing?.active ?? true} />Enabled (shoppers can buy it)</label>
-            {error ? <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-bold text-red-700">{error}</p> : null}
+            <label className="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="active" defaultChecked={editing?.active ?? true} />Show in the shop</label>
             <div className="flex gap-2">
               <button type="submit" disabled={saving} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? "Saving..." : editing ? "Save changes" : "Add lens type"}</button>
-              {editing ? <button type="button" onClick={() => startForm(null)} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-bold">Cancel</button> : null}
+              <button type="button" onClick={() => { setOpen(false); setError(""); }} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-bold">Cancel</button>
             </div>
-          </form>
+          </form> : null}
 
           <div className="mt-6 grid gap-3">
-            {packages.length === 0 ? <p className="text-sm text-neutral-600">No lens types yet. Add your first one above.</p> : null}
+            {packages.length === 0 ? <p className="text-sm text-neutral-600">No lens types yet.</p> : null}
             {packages.map((pkg) => (
               <article key={pkg.id} className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-neutral-200 p-4">
                 <div>
@@ -104,7 +110,7 @@ export default function AdminLensPage() {
                   <p className="mt-1 text-sm text-neutral-600">Fits: {pkg.category_ids?.length ? pkg.category_ids.map(categoryName).join(", ") : "no category (hidden)"} · Fixed price up to ±{(pkg.max_power / 100).toFixed(2)}{pkg.prescription_required ? " · Prescription always required" : ""}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`rounded-full px-3 py-1 text-xs font-black uppercase ${pkg.active ? "bg-green-50 text-green-800" : "bg-neutral-100 text-neutral-600"}`}>{pkg.active ? "Enabled" : "Disabled"}</span>
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${pkg.active ? "bg-green-50 text-green-800" : "bg-neutral-100 text-neutral-600"}`}>{pkg.active ? "In the shop" : "Hidden"}</span>
                   <button type="button" onClick={() => startForm(pkg)} className="rounded-md border border-neutral-300 px-3 py-1 text-sm font-bold">Edit</button>
                 </div>
               </article>

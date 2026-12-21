@@ -3,36 +3,32 @@
 import { AdminGuard, OwnerOnly } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import Link from "next/link";
-import { adminRequest, fetchAdminTodo, fetchAdminTotals, fetchBestSellers, fetchCategories, fetchLowStock, type AdminTodo, type AdminTotals, type ApiProduct, type BestSellers, type LowStockItem } from "@/lib/api";
+import { fetchAdminTodo, fetchAdminTotals, fetchBestSellers, fetchLowStock, type AdminTodo, type AdminTotals, type BestSellers, type LowStockItem } from "@/lib/api";
 import { formatPrice } from "@/lib/products";
 import { useEffect, useState } from "react";
 
-type Counts = { products: number; categories: number };
-
-// totalRows are the sales table rows; money rows are shown in taka, the order count as a plain number.
+// totalRows are the sales table rows; the first mainRows always show and the rest open on request. Money rows are shown in taka, the order count as a plain number.
 const totalRows: { key: keyof AdminTotals; label: string; note?: string; money?: boolean }[] = [
   { key: "orders", label: "Orders", note: "Without cancelled, returned and lost orders" },
   { key: "sales", label: "Sales", note: "Frames and lenses after coupons, without delivery", money: true },
+  { key: "received", label: "Received", note: "Confirmed bKash payments and advances", money: true },
+  { key: "to_collect", label: "Still to collect", note: "Orders not delivered yet", money: true },
+  { key: "collected_on_delivery", label: "Cash collected on delivery", note: "Delivered orders' unpaid part", money: true },
   { key: "average", label: "Average order", money: true },
   { key: "discount", label: "Discounts given", money: true },
   { key: "delivery", label: "Delivery charges", money: true },
-  { key: "received", label: "Received", note: "Confirmed bKash payments and advances", money: true },
-  { key: "collected_on_delivery", label: "Cash collected on delivery", note: "Delivered orders' unpaid part", money: true },
-  { key: "to_collect", label: "Still to collect", note: "Orders not delivered yet", money: true },
   { key: "refunded", label: "Refunded", note: "Through return tickets on these orders", money: true },
 ];
 
-// AdminDashboardPage shows the waiting work and catalog counts; the owner also sees sales and best sellers.
+const mainRows = 4;
+
+// AdminDashboardPage shows the waiting work and frames running out; the owner also sees sales and best sellers.
 export default function AdminDashboardPage() {
-  const [counts, setCounts] = useState<Counts | null>(null);
   const [todo, setTodo] = useState<AdminTodo | null>(null);
   const [lowStock, setLowStock] = useState<LowStockItem[] | null>(null);
 
   useEffect(() => {
     fetchAdminTodo().then(setTodo).catch(() => setTodo(null));
-    Promise.all([adminRequest<ApiProduct[]>("/api/admin/products"), fetchCategories()])
-      .then(([products, categories]) => setCounts({ products: products.length, categories: categories.length }))
-      .catch(() => setCounts(null));
     // Each frame or option has its own alert level, set on its edit page.
     fetchLowStock().then(setLowStock).catch(() => setLowStock(null));
   }, []);
@@ -57,11 +53,6 @@ export default function AdminDashboardPage() {
             {todo && todo.courier_cash > 0 ? <OwnerOnly><Link className="admin-card" href="/admin/payments#courier-cash"><span>Cash with couriers</span><strong>{formatPrice(todo.courier_cash)}</strong><em>Record it when the courier pays</em></Link></OwnerOnly> : null}
           </div>
           <OwnerOnly><SalesReport /></OwnerOnly>
-          <h2 className="mt-8 text-xl font-black">Catalog</h2>
-          <div className="admin-cards mt-3">
-            <Link className="admin-card" href="/admin/products"><span>Products</span><strong>{counts ? counts.products : "–"}</strong><em data-alert={lowStock && lowStock.length > 0 ? "" : undefined}>{lowStock ? `${lowStock.length} low on stock` : "Manage the catalog"}</em></Link>
-            <OwnerOnly><Link className="admin-card" href="/admin/categories"><span>Categories</span><strong>{counts ? counts.categories : "–"}</strong><em>Maintain categories</em></Link></OwnerOnly>
-          </div>
           {lowStock && lowStock.length > 0 ? (
             <div className="mt-8 rounded-lg border border-black/10 p-5">
               <h2 className="text-xl font-black">Low stock</h2>
@@ -85,6 +76,7 @@ export default function AdminDashboardPage() {
 function SalesReport() {
   const [totals, setTotals] = useState<AdminTotals[] | null>(null);
   const [best, setBest] = useState<{ last_30_days: BestSellers; this_month: BestSellers } | null>(null);
+  const [allRows, setAllRows] = useState(false);
   const [bestPeriod, setBestPeriod] = useState<"last_30_days" | "this_month">("last_30_days");
 
   useEffect(() => {
@@ -97,18 +89,19 @@ function SalesReport() {
       <h2 className="mt-8 text-xl font-black">Sales</h2>
       <p className="mt-1 text-sm text-neutral-600">Orders placed in each period, Bangladesh time.</p>
       <div className="mt-3 overflow-x-auto rounded-lg border border-black/10">
-        <table className="w-full min-w-[520px] text-sm">
-          <thead><tr className="border-b bg-[#f7f5ef] text-left"><th className="p-3"></th><th className="p-3 text-right">Today</th><th className="p-3 text-right">Last 7 days</th><th className="p-3 text-right">This month</th></tr></thead>
+        <table className="w-full text-sm">
+          <thead><tr className="border-b bg-[#f7f5ef] text-left"><th className="p-2 sm:p-3"></th><th className="p-2 sm:p-3 text-right">Today</th><th className="p-2 sm:p-3 text-right">Last 7 days</th><th className="p-2 sm:p-3 text-right">This month</th></tr></thead>
           <tbody>
-            {totalRows.map((row) => (
+            {totalRows.slice(0, allRows ? undefined : mainRows).map((row) => (
               <tr key={row.key} className="border-b last:border-0">
-                <th scope="row" className="p-3 text-left font-bold">{row.label}{row.note ? <span className="block text-xs font-normal text-neutral-600">{row.note}</span> : null}</th>
-                {[0, 1, 2].map((period) => <td key={period} className="p-3 text-right font-bold tabular-nums">{totals ? (row.money ? formatPrice(totals[period][row.key]) : totals[period][row.key]) : "–"}</td>)}
+                <th scope="row" className="p-2 sm:p-3 text-left font-bold">{row.label}{row.note ? <span className="hidden text-xs font-normal sm:block text-neutral-600">{row.note}</span> : null}</th>
+                {[0, 1, 2].map((period) => <td key={period} className="p-2 sm:p-3 text-right font-bold tabular-nums">{totals ? (row.money ? formatPrice(totals[period][row.key]) : totals[period][row.key]) : "–"}</td>)}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <button type="button" aria-expanded={allRows} className="mt-2 min-h-11 text-sm font-bold underline" onClick={() => setAllRows(!allRows)}>{allRows ? "Show fewer numbers" : "Show all numbers"}</button>
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-black">Best sellers</h2>
         <div className="flex gap-2" role="tablist" aria-label="Best sellers period">
@@ -117,7 +110,7 @@ function SalesReport() {
           ))}
         </div>
       </div>
-      <p className="mt-1 text-sm text-neutral-600">Top 5 by pairs sold, same orders as the sales table. Money is the frame or lens part only, before coupons.</p>
+      <p className="mt-1 text-sm text-neutral-600">Top 5 by pairs sold, before coupons.</p>
       <BestSellerLists best={best ? best[bestPeriod] : null} />
     </>
   );
