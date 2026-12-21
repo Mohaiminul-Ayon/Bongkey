@@ -24,7 +24,7 @@ var moderatorRoutes = map[string]bool{
 	"GET /me": true, "PUT /password": true, "GET /todo": true,
 	"GET /products": true, "GET /products/:id/variants": true, "GET /products/:id/stock-history": true,
 	"POST /products": true, "POST /uploads/product-image": true,
-	"GET /product-autofill": true, "POST /product-autofill": true, "GET /product-presets": true,
+	"GET /product-autofill": true, "POST /product-autofill": true, "POST /product-voice": true, "GET /product-presets": true,
 	"GET /stock/low": true, "PUT /products/:id/stock": true,
 	"GET /orders": true, "POST /orders": true, "GET /orders/:id": true, "GET /orders/:id/invoice.pdf": true,
 	"PATCH /orders/:id/status": true, "PUT /orders/:id/tracking": true, "PUT /orders/:id/email-confirmed": true,

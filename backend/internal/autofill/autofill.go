@@ -1,5 +1,5 @@
-// Package autofill suggests the product form's boxes from photos of a frame, and learns from how the shop changes
-// those suggestions. It only suggests: nothing reaches the catalog until a person saves the form.
+// Package autofill suggests the product form's boxes from photos of a frame and what staff say about it, and learns from
+// how the shop changes those suggestions. It only suggests: nothing reaches the catalog until a person saves the form.
 package autofill
 
 import (
@@ -23,6 +23,10 @@ var (
 	ErrOff = errors.New("product autofill is off")
 	// ErrPhotos means the photos are missing, too many, too large, or not our own uploads.
 	ErrPhotos = errors.New("invalid product photos")
+	// ErrNote means the staff note is too long.
+	ErrNote = errors.New("invalid product note")
+	// ErrVoice means the recording is empty, too long, or not a WAV file.
+	ErrVoice = errors.New("invalid voice recording")
 	// ErrDailyLimit means the shop reached today's number of requests.
 	ErrDailyLimit = errors.New("product autofill daily limit reached")
 	// ErrBusy means Gemini is overloaded or its free quota is used up for now.
@@ -36,6 +40,12 @@ const (
 	maxPhotos = 4
 	// maxPhotoBytes bounds all photos of one request together.
 	maxPhotoBytes = 12 << 20
+	// maxNote bounds the staff note in characters; about three minutes of talking.
+	maxNote = 2000
+	// MaxVoiceBytes is two minutes of the 16 kHz mono WAV the admin page records, with a little room.
+	MaxVoiceBytes = 4 << 20
+	// maxTaka stops a misheard price or count from being absurd; a person still checks every number.
+	maxTaka = 1_000_000
 	// maxLessons is how many past corrections are sent, newest first.
 	maxLessons = 15
 	// lessonRows is how many changed products are searched for lessons; many only have an empty box filled in.
@@ -44,14 +54,26 @@ const (
 	maxKnownNames = 200
 )
 
-// frameTypes and genders are the values the product form offers.
+// frameTypes, genders and brandTiers are the values the product form offers.
 var (
+	brandTiers = []string{"budget", "mid_range", "premium"}
 	frameTypes = []string{"blue_cut", "sunglass", "prescription_ready", "premium_frame"}
 	genders    = []string{"men", "women", "unisex"}
 )
 
-// Fields are the product boxes the AI may fill. Price, stock, size, brand tier and SKU are left out on purpose:
-// a photo cannot prove them.
+// boxNames are all boxes the AI may answer, by the form's own names.
+var boxNames = append(jsonNames(Fields{}), jsonNames(Said{})...)
+
+// jsonNames lists a struct's JSON names, so the names are written down only once.
+func jsonNames(value any) []string {
+	names := []string{}
+	for _, field := range reflect.VisibleFields(reflect.TypeOf(value)) {
+		names = append(names, field.Tag.Get("json"))
+	}
+	return names
+}
+
+// Fields are the product boxes the AI may fill from photos, and the ones it learns the shop's taste for.
 type Fields struct {
 	Name         string   `json:"name"`
 	Description  string   `json:"description"`
@@ -66,11 +88,40 @@ type Fields struct {
 	TempleLength string   `json:"temple_length"`
 }
 
-// Suggestion is one answer. ID comes back when the product is saved, so the shop's changes can be learned.
+// Said are the boxes a photo cannot prove, so they are filled only from the staff note. They are never learned from:
+// one frame's price says nothing about the next.
+type Said struct {
+	Price         int    `json:"price"`
+	OldPrice      int    `json:"old_price"`
+	StockQuantity int    `json:"stock_quantity"`
+	Size          string `json:"size"`
+	BrandTier     string `json:"brand_tier"`
+}
+
+// Answer is what the AI returns. Told names the boxes the note itself decided; those may replace what a person or a
+// preset put in the form, everything else may not.
+type Answer struct {
+	Fields
+	Said
+	Told    []string `json:"told"`
+	Warning string   `json:"warning"`
+}
+
+// Suggestion is one checked answer. ID comes back when the product is saved, so the shop's changes can be learned.
 type Suggestion struct {
-	ID      int64  `json:"id"`
-	Fields  Fields `json:"fields"`
-	Warning string `json:"warning"`
+	ID      int64    `json:"id"`
+	Fields  Fields   `json:"fields"`
+	Said    Said     `json:"said"`
+	Told    []string `json:"told"`
+	Warning string   `json:"warning"`
+}
+
+// Request is what staff send: photos, a note, or both. Form holds the boxes as they are now when the note asks for a
+// change to a form that is already filled.
+type Request struct {
+	Photos []string          `json:"photos"`
+	Note   string            `json:"note"`
+	Form   map[string]string `json:"form"`
 }
 
 // Correction is one earlier suggestion and what the shop saved instead.
@@ -85,6 +136,8 @@ type Photo struct {
 // Question is everything sent to the AI for one frame.
 type Question struct {
 	Photos     []Photo
+	Note       string
+	Form       map[string]string
 	Categories []models.Category
 	KnownNames []string
 	Lessons    []string
@@ -105,12 +158,14 @@ type Categories interface {
 	List(ctx context.Context) ([]models.Category, error)
 }
 
-// Model answers a question about photos with the boxes and a warning ("" when all is fine).
+// Model is the AI.
 type Model interface {
-	Ask(ctx context.Context, question Question) (Fields, string, error)
+	Ask(ctx context.Context, question Question) (Answer, error)
+	// Listen writes down a WAV recording; english turns any language into clear English. "" means nobody spoke.
+	Listen(ctx context.Context, wav []byte, english bool) (string, error)
 }
 
-// Service turns photos into a suggestion and remembers corrections.
+// Service turns photos and notes into a suggestion and remembers corrections.
 type Service struct {
 	// HasKey is false when the server has no Gemini key; autofill then stays off whatever the owner chose.
 	HasKey bool
@@ -141,25 +196,54 @@ func (s Service) On(ctx context.Context) bool {
 	return err == nil
 }
 
-// Suggest reads the uploaded photos and returns boxes for a person to check. The request is counted before Gemini is
-// asked, so a failing provider cannot be retried without end.
-func (s Service) Suggest(ctx context.Context, photoURLs []string) (Suggestion, error) {
+// start counts one request against the day's limit and returns its ID. It runs before Gemini is asked, so a failing
+// provider cannot be retried without end.
+func (s Service) start(ctx context.Context, dailyLimit int) (int64, error) {
+	id, today, err := s.Store.Start(ctx)
+	if err == nil && today > dailyLimit {
+		err = ErrDailyLimit
+	}
+	return id, err
+}
+
+// Listen writes down what staff said, for them to check before it is used. The recording is not kept.
+func (s Service) Listen(ctx context.Context, wav []byte, english bool) (string, error) {
+	dailyLimit, err := s.limit(ctx)
+	if err != nil {
+		return "", err
+	}
+	if len(wav) > MaxVoiceBytes || http.DetectContentType(wav) != "audio/wave" {
+		return "", ErrVoice
+	}
+	if _, err := s.start(ctx, dailyLimit); err != nil {
+		return "", err
+	}
+	text, err := s.Model.Listen(ctx, wav, english)
+	return cut(text, maxNote), err
+}
+
+// Suggest reads the uploaded photos and the note, and returns boxes for a person to check.
+func (s Service) Suggest(ctx context.Context, req Request) (Suggestion, error) {
 	dailyLimit, err := s.limit(ctx)
 	if err != nil {
 		return Suggestion{}, err
 	}
-	photos, err := s.readPhotos(photoURLs)
+	note := strings.TrimSpace(req.Note)
+	if len([]rune(note)) > maxNote {
+		return Suggestion{}, ErrNote
+	}
+	photos, err := s.readPhotos(req.Photos)
 	if err != nil {
 		return Suggestion{}, err
 	}
-	id, today, err := s.Store.Start(ctx)
+	if len(photos) == 0 && note == "" {
+		return Suggestion{}, ErrPhotos
+	}
+	id, err := s.start(ctx, dailyLimit)
 	if err != nil {
 		return Suggestion{}, err
 	}
-	if today > dailyLimit {
-		return Suggestion{}, ErrDailyLimit
-	}
-	question := Question{Photos: photos}
+	question := Question{Photos: photos, Note: note, Form: req.Form}
 	if question.Categories, err = s.Categories.List(ctx); err != nil {
 		return Suggestion{}, err
 	}
@@ -171,15 +255,16 @@ func (s Service) Suggest(ctx context.Context, photoURLs []string) (Suggestion, e
 		return Suggestion{}, err
 	}
 	question.Lessons = lessons(corrections)
-	fields, warning, err := s.Model.Ask(ctx, question)
+	answer, err := s.Model.Ask(ctx, question)
 	if err != nil {
 		return Suggestion{}, err
 	}
-	fields = clean(fields, question.Categories)
+	fields := clean(answer.Fields, question.Categories)
 	if err := s.Store.SaveSuggested(ctx, id, fields); err != nil {
 		return Suggestion{}, err
 	}
-	return Suggestion{ID: id, Fields: fields, Warning: cut(warning, 300)}, nil
+	said, told := cleanSaid(answer, note)
+	return Suggestion{ID: id, Fields: fields, Said: said, Told: told, Warning: cut(answer.Warning, 300)}, nil
 }
 
 // Learn remembers what the shop saved. suggestionID links a new product to its suggestion; later edits of the same
@@ -191,10 +276,10 @@ func (s Service) Learn(ctx context.Context, suggestionID int64, productID int, f
 	return s.Store.Learn(ctx, suggestionID, productID, final)
 }
 
-// readPhotos loads 1 to maxPhotos of our own uploads. The rest of the address must be a plain file name, so it cannot
+// readPhotos loads up to maxPhotos of our own uploads. The rest of the address must be a plain file name, so it cannot
 // point outside the upload folder.
 func (s Service) readPhotos(urls []string) ([]Photo, error) {
-	if len(urls) == 0 || len(urls) > maxPhotos {
+	if len(urls) > maxPhotos {
 		return nil, ErrPhotos
 	}
 	photos := make([]Photo, 0, len(urls))
@@ -260,6 +345,31 @@ func clean(f Fields, categories []models.Category) Fields {
 	f.Material, f.LensWidth = cut(f.Material, 60), cut(f.LensWidth, 20)
 	f.BridgeWidth, f.TempleLength = cut(f.BridgeWidth, 20), cut(f.TempleLength, 20)
 	return f
+}
+
+// cleanSaid keeps the told boxes that exist and the numbers that make sense. Without a note nothing was said, so an AI
+// that made up a price or stock count from a photo is ignored.
+func cleanSaid(answer Answer, note string) (Said, []string) {
+	told := []string{}
+	if note == "" {
+		return Said{}, told
+	}
+	said := answer.Said
+	for _, number := range []*int{&said.Price, &said.OldPrice, &said.StockQuantity} {
+		if *number < 0 || *number > maxTaka {
+			*number = 0
+		}
+	}
+	said.Size = cut(said.Size, 30)
+	if !slices.Contains(brandTiers, said.BrandTier) {
+		said.BrandTier = ""
+	}
+	for _, name := range boxNames {
+		if slices.Contains(answer.Told, name) {
+			told = append(told, name)
+		}
+	}
+	return said, told
 }
 
 // cut trims text and keeps at most limit characters.

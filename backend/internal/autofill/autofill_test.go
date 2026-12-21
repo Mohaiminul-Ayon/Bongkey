@@ -18,6 +18,9 @@ import (
 // jpeg is just enough of a file to be recognised as a photo.
 var jpeg = []byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00")
 
+// wav is just enough of a file to be recognised as a recording.
+var wav = []byte("RIFF\x24\x00\x00\x00WAVEfmt ")
+
 // fakeStore keeps one suggestion in memory and returns fixed corrections.
 type fakeStore struct {
 	today       int
@@ -47,14 +50,19 @@ func (f *fakeStore) List(context.Context) ([]models.Category, error) {
 
 // fakeModel returns a fixed answer and remembers the question.
 type fakeModel struct {
-	fields Fields
+	answer Answer
 	err    error
 	asked  *Question
+	heard  bool
 }
 
-func (f *fakeModel) Ask(_ context.Context, q Question) (Fields, string, error) {
+func (f *fakeModel) Ask(_ context.Context, q Question) (Answer, error) {
 	f.asked = &q
-	return f.fields, "check the colour", f.err
+	return f.answer, f.err
+}
+func (f *fakeModel) Listen(context.Context, []byte, bool) (string, error) {
+	f.heard = true
+	return " for men, 1950 taka ", f.err
 }
 
 // settings answers like the owner's saved settings.
@@ -90,24 +98,27 @@ func TestSuggestRefusesBeforeAsking(t *testing.T) {
 		key, on     bool
 		today       int
 		photos      []string
+		note        string
 		want        error
 		wantStarted bool
 	}{
-		{"switched off", true, false, 1, []string{good}, ErrOff, false},
-		{"no key", false, true, 1, []string{good}, ErrOff, false},
-		{"no photo", true, true, 1, nil, ErrPhotos, false},
-		{"five photos", true, true, 1, []string{good, good, good, good, good}, ErrPhotos, false},
-		{"outside address", true, true, 1, []string{"https://example.test/a.jpg"}, ErrPhotos, false},
-		{"another folder", true, true, 1, []string{"/uploads/products/../secret.jpg"}, ErrPhotos, false},
-		{"another folder, Windows style", true, true, 1, []string{`/uploads/products/..\secret.jpg`}, ErrPhotos, false},
-		{"missing file", true, true, 1, []string{"/uploads/products/gone.jpg"}, ErrPhotos, false},
-		{"not a photo", true, true, 1, []string{"/uploads/products/text.jpg"}, ErrPhotos, false},
-		{"too large", true, true, 1, []string{"/uploads/products/big.jpg"}, ErrPhotos, false},
-		{"over the daily limit", true, true, 101, []string{good}, ErrDailyLimit, true},
+		{"switched off", true, false, 1, []string{good}, "", ErrOff, false},
+		{"no key", false, true, 1, []string{good}, "", ErrOff, false},
+		{"no photo", true, true, 1, nil, "", ErrPhotos, false},
+		{"five photos", true, true, 1, []string{good, good, good, good, good}, "", ErrPhotos, false},
+		{"outside address", true, true, 1, []string{"https://example.test/a.jpg"}, "", ErrPhotos, false},
+		{"another folder", true, true, 1, []string{"/uploads/products/../secret.jpg"}, "", ErrPhotos, false},
+		{"another folder, Windows style", true, true, 1, []string{`/uploads/products/..\secret.jpg`}, "", ErrPhotos, false},
+		{"missing file", true, true, 1, []string{"/uploads/products/gone.jpg"}, "", ErrPhotos, false},
+		{"not a photo", true, true, 1, []string{"/uploads/products/text.jpg"}, "", ErrPhotos, false},
+		{"too large", true, true, 1, []string{"/uploads/products/big.jpg"}, "", ErrPhotos, false},
+		{"over the daily limit", true, true, 101, []string{good}, "", ErrDailyLimit, true},
+		{"only spaces", true, true, 1, nil, "  ", ErrPhotos, false},
+		{"long note", true, true, 1, []string{good}, strings.Repeat("ক", maxNote+1), ErrNote, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			store, model := &fakeStore{today: test.today}, &fakeModel{}
-			_, err := Service{HasKey: test.key, Settings: settings(test.on, 100), UploadDir: dir, Store: store, Categories: store, Model: model}.Suggest(context.Background(), test.photos)
+			_, err := Service{HasKey: test.key, Settings: settings(test.on, 100), UploadDir: dir, Store: store, Categories: store, Model: model}.Suggest(context.Background(), Request{Photos: test.photos, Note: test.note})
 			if !errors.Is(err, test.want) {
 				t.Fatalf("error = %v, want %v", err, test.want)
 			}
@@ -124,14 +135,17 @@ func TestSuggestCleansAndRemembers(t *testing.T) {
 	store := &fakeStore{today: 100, corrections: []Correction{{
 		Suggested: Fields{Name: "Black Frame", Shapes: []string{"round"}}, Final: Fields{Name: "Midnight Round", Shapes: []string{"round"}, Material: "TR90"},
 	}}}
-	model := &fakeModel{fields: Fields{Name: "  Gold Round ", CategoryID: 99, FrameType: "goggles", Gender: "women", Shapes: []string{"star", "round"}, Color: strings.Repeat("x", 500)}}
-	got, err := Service{HasKey: true, Settings: settings(true, 100), UploadDir: photoFolder(t), Store: store, Categories: store, Model: model}.Suggest(context.Background(), []string{"/uploads/products/a.jpg"})
+	model := &fakeModel{answer: Answer{Warning: "check the colour", Said: Said{Price: 900}, Told: []string{"price"}, Fields: Fields{Name: "  Gold Round ", CategoryID: 99, FrameType: "goggles", Gender: "women", Shapes: []string{"star", "round"}, Color: strings.Repeat("x", 500)}}}
+	got, err := Service{HasKey: true, Settings: settings(true, 100), UploadDir: photoFolder(t), Store: store, Categories: store, Model: model}.Suggest(context.Background(), Request{Photos: []string{"/uploads/products/a.jpg"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := got.Fields
 	if got.ID != 7 || got.Warning == "" || f.Name != "Gold Round" || f.CategoryID != 0 || f.FrameType != "" || f.Gender != "women" || len(f.Shapes) != 1 || f.Shapes[0] != "round" || len(f.Color) != 60 {
 		t.Fatalf("suggestion = %+v", got)
+	}
+	if got.Said != (Said{}) || len(got.Told) != 0 {
+		t.Fatalf("said %+v, told %v; want nothing, because there was no note", got.Said, got.Told)
 	}
 	if store.saved == nil || store.saved.Name != "Gold Round" {
 		t.Fatalf("stored = %+v", store.saved)
@@ -141,10 +155,58 @@ func TestSuggestCleansAndRemembers(t *testing.T) {
 	}
 }
 
+// TestNoteFillsWhatPhotosCannot proves a note works without photos, that a misheard number, tier or box name is dropped,
+// and that the price never reaches the lessons.
+func TestNoteFillsWhatPhotosCannot(t *testing.T) {
+	store := &fakeStore{today: 1}
+	model := &fakeModel{answer: Answer{Said: Said{Price: 1950, OldPrice: -5, StockQuantity: maxTaka + 1, Size: " Medium ", BrandTier: "gold"}, Told: []string{"price", "is_active", "gender"}}}
+	form := map[string]string{"name": "Old name"}
+	got, err := Service{HasKey: true, Settings: settings(true, 100), Store: store, Categories: store, Model: model}.Suggest(context.Background(), Request{Note: " for men, 1950 ", Form: form})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Said != (Said{Price: 1950, Size: "Medium"}) || strings.Join(got.Told, ",") != "gender,price" {
+		t.Fatalf("said %+v, told %v", got.Said, got.Told)
+	}
+	if model.asked.Note != "for men, 1950" || model.asked.Form["name"] != "Old name" {
+		t.Fatalf("asked %+v", model.asked)
+	}
+	if stored, _ := json.Marshal(store.saved); strings.Contains(string(stored), "price") {
+		t.Fatalf("stored = %s", stored)
+	}
+}
+
+// TestListen proves the off switch, a file that is not a recording and the daily limit stop before Gemini hears it.
+func TestListen(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		on    bool
+		today int
+		wav   []byte
+		want  error
+		text  string
+	}{
+		{"works", true, 1, wav, nil, "for men, 1950 taka"},
+		{"switched off", false, 1, wav, ErrOff, ""},
+		{"empty", true, 1, nil, ErrVoice, ""},
+		{"a photo", true, 1, jpeg, ErrVoice, ""},
+		{"too long", true, 1, append(wav[:len(wav):len(wav)], make([]byte, MaxVoiceBytes)...), ErrVoice, ""},
+		{"over the daily limit", true, 101, wav, ErrDailyLimit, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			model := &fakeModel{}
+			text, err := Service{HasKey: true, Settings: settings(test.on, 100), Store: &fakeStore{today: test.today}, Model: model}.Listen(context.Background(), test.wav, false)
+			if !errors.Is(err, test.want) || text != test.text || model.heard != (test.want == nil) {
+				t.Fatalf("text %q, error %v, heard %v", text, err, model.heard)
+			}
+		})
+	}
+}
+
 // TestSuggestStoresNothingWhenGeminiFails keeps a failed answer out of the lessons.
 func TestSuggestStoresNothingWhenGeminiFails(t *testing.T) {
 	store := &fakeStore{today: 1}
-	_, err := Service{HasKey: true, Settings: settings(true, 100), UploadDir: photoFolder(t), Store: store, Categories: store, Model: &fakeModel{err: ErrBusy}}.Suggest(context.Background(), []string{"/uploads/products/a.jpg"})
+	_, err := Service{HasKey: true, Settings: settings(true, 100), UploadDir: photoFolder(t), Store: store, Categories: store, Model: &fakeModel{err: ErrBusy}}.Suggest(context.Background(), Request{Photos: []string{"/uploads/products/a.jpg"}})
 	if !errors.Is(err, ErrBusy) || store.saved != nil {
 		t.Fatalf("error = %v, stored = %v", err, store.saved)
 	}
@@ -179,19 +241,47 @@ func TestGeminiAsk(t *testing.T) {
 		if photo == nil || photo.MimeType != "image/jpeg" || string(photo.Data) != string(jpeg) {
 			t.Errorf("photo = %+v", photo)
 		}
-		for _, want := range []string{"2 Sunglasses", "Old Frame", "lesson one"} {
+		for _, want := range []string{"2 Sunglasses", "Old Frame", "lesson one", "for men", `{"gender":"women"}`} {
 			if !strings.Contains(facts, want) {
 				t.Errorf("facts miss %q: %s", want, facts)
 			}
 		}
-		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"name\":\"Gold Round\",\"category_id\":2,\"warning\":\"dark photo\"}"}]}}]}`))
+		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"name\":\"Gold Round\",\"category_id\":2,\"price\":1950,\"warning\":\"dark photo\"}"}]}}]}`))
 	}))
 	defer server.Close()
-	fields, warning, err := Gemini{APIKey: "secret-key", URL: server.URL}.Ask(context.Background(), Question{
+	answer, err := Gemini{APIKey: "secret-key", URL: server.URL}.Ask(context.Background(), Question{
 		Photos: []Photo{{MimeType: "image/jpeg", Data: jpeg}}, Categories: []models.Category{{ID: 2, Name: "Sunglasses"}}, KnownNames: []string{"Old Frame"}, Lessons: []string{"lesson one"},
+		Note: "for men", Form: map[string]string{"gender": "women"},
 	})
-	if err != nil || fields.Name != "Gold Round" || fields.CategoryID != 2 || warning != "dark photo" {
-		t.Fatalf("fields %+v, warning %q, error %v", fields, warning, err)
+	if err != nil || answer.Name != "Gold Round" || answer.CategoryID != 2 || answer.Price != 1950 || answer.Warning != "dark photo" {
+		t.Fatalf("answer %+v, error %v", answer, err)
+	}
+}
+
+// TestGeminiListen checks the recording that is sent and that only the description's mic asks for English.
+func TestGeminiListen(t *testing.T) {
+	for _, english := range []bool{false, true} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(r.Body)
+			var sent struct {
+				SystemInstruction message   `json:"systemInstruction"`
+				Contents          []message `json:"contents"`
+			}
+			if err := json.Unmarshal(body, &sent); err != nil {
+				t.Error(err)
+				return
+			}
+			audio, task := sent.Contents[0].Parts[0].InlineData, sent.SystemInstruction.Parts[0].Text
+			if audio == nil || audio.MimeType != "audio/wav" || string(audio.Data) != string(wav) || (task == englishPrompt) != english {
+				t.Errorf("audio %+v, task %q", audio, task)
+			}
+			_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"text\":\"for men\"}"}]}}]}`))
+		}))
+		text, err := Gemini{APIKey: "secret-key", URL: server.URL}.Listen(context.Background(), wav, english)
+		server.Close()
+		if err != nil || text != "for men" {
+			t.Fatalf("text %q, error %v", text, err)
+		}
 	}
 }
 
@@ -211,7 +301,7 @@ func TestGeminiRetriesOnceWhenOverloaded(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"name\":\"Gold Round\"}"}]}}]}`))
 		}))
-		_, _, err := Gemini{APIKey: "secret-key", URL: server.URL}.Ask(context.Background(), Question{})
+		_, err := Gemini{APIKey: "secret-key", URL: server.URL}.Ask(context.Background(), Question{})
 		server.Close()
 		if !errors.Is(err, test.want) || calls != test.wantCalls {
 			t.Fatalf("first status %d: %d calls, error %v; want %d calls, %v", test.first, calls, err, test.wantCalls, test.want)
@@ -240,13 +330,13 @@ func TestGeminiFailuresAreSafe(t *testing.T) {
 				_, _ = w.Write([]byte(test.body))
 			}))
 			defer server.Close()
-			_, _, err := Gemini{APIKey: "secret-key", URL: server.URL}.Ask(context.Background(), Question{})
+			_, err := Gemini{APIKey: "secret-key", URL: server.URL}.Ask(context.Background(), Question{})
 			if !errors.Is(err, test.want) || strings.Contains(err.Error(), "secret-key") {
 				t.Fatalf("error = %v, want %v without the key or reply", err, test.want)
 			}
 		})
 	}
-	if _, _, err := (Gemini{}).Ask(context.Background(), Question{}); !errors.Is(err, ErrProvider) {
+	if _, err := (Gemini{}).Ask(context.Background(), Question{}); !errors.Is(err, ErrProvider) {
 		t.Fatalf("no key: error = %v", err)
 	}
 }

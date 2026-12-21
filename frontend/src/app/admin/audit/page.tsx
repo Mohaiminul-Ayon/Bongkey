@@ -85,6 +85,7 @@ const actionNames: Record<string, string> = {
   "POST /lens-quotes/:id/off": "switched off lens code #",
   "POST /products": "added product #",
   "POST /product-autofill": "asked the AI to fill a product",
+  "POST /product-voice": "spoke a product note",
   "PUT /product-presets": "saved a product preset",
   "DELETE /product-presets/:id": "deleted product preset #",
   "PUT /products/:id": "edited product #",
