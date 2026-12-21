@@ -119,6 +119,15 @@ func (s StaffService) Accept(ctx context.Context, token, password, remoteIP stri
 	if token == "" || len(token) > 128 {
 		return "", ErrInviteInvalid
 	}
+	hash, err := hashStaffPassword(password)
+	if err != nil {
+		return "", err
+	}
+	return s.Store.AcceptInvite(ctx, security.SessionTokenHash(token), hash)
+}
+
+// hashStaffPassword applies the staff password rule and returns the hash to store.
+func hashStaffPassword(password string) (string, error) {
 	if len([]rune(password)) < minStaffPassword {
 		return "", ErrStaffPassword
 	}
@@ -126,10 +135,7 @@ func (s StaffService) Accept(ctx context.Context, token, password, remoteIP stri
 	if errors.Is(err, security.ErrWeakPassword) {
 		return "", ErrStaffPassword
 	}
-	if err != nil {
-		return "", err
-	}
-	return s.Store.AcceptInvite(ctx, security.SessionTokenHash(token), hash)
+	return hash, err
 }
 
 // newInvite makes an unguessable link secret and the hash to store.

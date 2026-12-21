@@ -34,7 +34,7 @@ func RenderSlip(order orders.AdminDetail, shop Shop) ([]byte, error) {
 		badge = "PAY " + taka(due) + " BY BKASH BEFORE WE CONFIRM"
 	}
 	d.totals(d.sumRows(order), badge)
-	d.notes()
+	d.notes(order.Tracking)
 	return d.finish()
 }
 

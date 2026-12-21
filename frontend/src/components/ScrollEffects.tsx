@@ -7,15 +7,14 @@ import { SplitText } from "gsap/SplitText";
 
 // Content that rises into view as the visitor scrolls, on every shop page.
 const RISE = [
-  ".home-section > .kicker", ".shelf-head .kicker", ".shelf-tabs", ".shape-tabs", ".shape-row > li", ".product-grid > *",
-  ".home-steps li", ".home-story-copy > :not(h2)", ".perk-strip li", ".ad-film-head > .kicker", ".lookbook-intro > :not(h2)",
+  ".home-section .tab-pills", ".shape-row > li", ".product-grid > *", ".promises li", ".sun-intro > :not(h2)", ".wide-banner .banner-copy > :not(h2)",
 ].join(",");
 // Headings whose words rise out of a line mask and un-blur, one after another. Add data-split to opt any heading in.
 const SPLIT = [
-  ".home-section h2", ".ad-film-head h2", ".lookbook-intro h2", ".home-story-copy h2", ".related-section > h2", ".catalog-intro h1", "[data-split]",
+  ".home-section h2", ".spin h2", ".sun-intro h2", ".wide-banner h2", ".related-section > h2", "[data-split]",
 ].join(",");
-// Photos and films that open from a framed window to full size, tied to the scroll position.
-const UNMASK = ".home-story-media img, [data-unmask] video";
+// Wide banners that open from a framed window to full size, tied to the scroll position.
+const UNMASK = "[data-unmask] .slide-media";
 
 /** ScrollEffects adds the site-wide scroll animations and renders nothing. Products load after the page, so a
  * MutationObserver picks up new matching elements (and new routes) instead of a one-time scan. */

@@ -44,3 +44,15 @@ func TestListOrdersRejectsInvalidCursor(t *testing.T) {
 		}
 	}
 }
+
+// TestSheetCells keeps a customer's text from running as a formula and the phone's first 0 from being dropped.
+func TestSheetCells(t *testing.T) {
+	for value, want := range map[string]string{"=HYPERLINK(1)": "'=HYPERLINK(1)", "+1": "'+1", "@x": "'@x", "Rahim": "Rahim", "": ""} {
+		if got := sheetText(value); got != want {
+			t.Errorf("sheetText(%q) = %q, want %q", value, got, want)
+		}
+	}
+	if got := sheetPhone("01712345678"); got != "01712-345678" {
+		t.Errorf("phone = %q", got)
+	}
+}

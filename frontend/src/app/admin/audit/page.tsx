@@ -89,12 +89,28 @@ const actionNames: Record<string, string> = {
   "POST /products/:id/variants": "added an option to product #",
   "PATCH /products/:id/status": "showed or hid product #",
   "DELETE /products/:id": "deleted product #",
+  "PUT /settings/:id": "changed the shop settings: #",
+  "PUT /password": "changed their own password",
+  "POST /categories": "added a category",
+  "PUT /categories/:id": "edited category #",
+  "DELETE /categories/:id": "deleted category #",
+  "PUT /frame-shapes/:shape": "changed a shape's photo",
+  "POST /lens-packages": "added a lens type",
+  "PUT /lens-packages/:id": "edited lens type #",
+  "POST /uploads/product-image": "uploaded a product photo",
   "PUT /delivery-settings": "changed the delivery charges",
   "POST /coupons": "made a coupon",
   "PUT /coupons/:id": "edited coupon #",
   "DELETE /coupons/:id": "deleted coupon #",
   "POST /courier-cash": "recorded a courier payout",
   "DELETE /courier-cash/:id": "deleted courier payout #",
+  "POST /banners": "added banner #",
+  "PUT /banners/:id": "edited banner #",
+  "DELETE /banners/:id": "deleted banner #",
+  "PUT /banners/order": "changed the order of the banners",
+  "POST /uploads/banner-image": "uploaded a banner photo",
+  "POST /uploads/banner-video": "uploaded a banner video",
+  "PUT /notice": "changed the line above the shop's menu",
   "POST /staff": "added staff account #",
   "POST /staff/:id/link": "made a new link for staff account #",
   "DELETE /staff/:id": "removed staff account #",
@@ -125,7 +141,7 @@ function PeopleLog() {
       {actions?.length === 0 ? <p className="mt-4 text-neutral-600">Nothing recorded yet.</p> : null}
       <ul className="mt-5 grid gap-2 text-sm">
         {actions?.map((entry) => {
-          const text = (actionNames[entry.action] ?? `${entry.action} #`).replace("#", entry.record_id ? `#${entry.record_id}` : "");
+          const text = (actionNames[entry.action] ?? `${entry.action} #`).replace("#", entry.record_id ? `${/^\d/.test(entry.record_id) ? "#" : ""}${entry.record_id}` : "");
           return (
             <li key={entry.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-md border p-3">
               <span className="text-neutral-600">{new Date(entry.created_at).toLocaleString("en-BD", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span>

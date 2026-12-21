@@ -12,6 +12,7 @@ import (
 	"bongkey/backend/internal/mail"
 	"bongkey/backend/internal/orders"
 	"bongkey/backend/internal/returns"
+	"bongkey/backend/internal/shop"
 )
 
 // memoryStore is an in-memory queue whose unique keys behave like the database's.
@@ -153,6 +154,35 @@ func TestOrderNumbersEmail(t *testing.T) {
 	}
 }
 
+// ownerOn is an owner who gets every email.
+func ownerOn(context.Context) (shop.Alerts, error) {
+	return shop.Alerts{Email: "owner@example.com", NewOrders: true}, nil
+}
+
+// TestNewOrderAlert emails the owner once for a website order, with or without a customer email, but not for an order
+// staff typed in or after the owner switched the alert off.
+func TestNewOrderAlert(t *testing.T) {
+	order := sampleOrder()
+	order.CustomerEmail, order.Source = "", orders.SourceWebsite
+	store := newMemoryStore()
+	service := Service{Store: store, Orders: &fixedOrders{order}, SiteURL: "https://shop.example", Alerts: ownerOn}
+	service.OrderPlaced(context.Background(), 160)
+	service.OrderPlaced(context.Background(), 160)
+	out, ok := store.rows["owner_order:160"]
+	if !ok || len(store.rows) != 1 || out.To != "owner@example.com" || !strings.Contains(out.Text, order.CustomerPhone) || !strings.Contains(out.Text, "/admin/orders/160") {
+		t.Fatalf("queued = %+v", store.rows)
+	}
+	quiet := newMemoryStore()
+	service.Store, service.Alerts = quiet, func(context.Context) (shop.Alerts, error) { return shop.Alerts{Email: "owner@example.com"}, nil }
+	service.OrderPlaced(context.Background(), 160)
+	order.Source = "whatsapp"
+	service.Alerts, service.Orders = ownerOn, &fixedOrders{order}
+	service.OrderPlaced(context.Background(), 160)
+	if len(quiet.rows) != 0 {
+		t.Fatalf("queued = %+v", quiet.rows)
+	}
+}
+
 // TestCallbackEmail alerts the owner once per request with the phone, the frame link and the lens needs,
 // and queues nothing when no owner email is set.
 func TestCallbackEmail(t *testing.T) {
@@ -163,7 +193,7 @@ func TestCallbackEmail(t *testing.T) {
 	if len(store.rows) != 0 {
 		t.Fatalf("queued without an owner email: %d", len(store.rows))
 	}
-	service.OwnerEmail = "owner@example.com"
+	service.Alerts = ownerOn
 	service.CallbackRequested(context.Background(), r)
 	service.CallbackRequested(context.Background(), r)
 	out, ok := store.rows["owner_callback:7"]
@@ -180,7 +210,7 @@ func TestCallbackEmail(t *testing.T) {
 // TestReturnEmail alerts the owner once per ticket with the order, the customer's phone and what they wrote.
 func TestReturnEmail(t *testing.T) {
 	store := newMemoryStore()
-	service := Service{Store: store, SiteURL: "https://shop.example", OwnerEmail: "owner@example.com"}
+	service := Service{Store: store, SiteURL: "https://shop.example", Alerts: ownerOn}
 	ticket := returns.Ticket{ID: 4, OrderNumber: "ORD-000200", CustomerName: "Rahim", CustomerPhone: "01712345678", Kind: returns.KindDefect, Message: "left hinge is loose", PhotoCount: 2}
 	service.ReturnRequested(context.Background(), ticket)
 	service.ReturnRequested(context.Background(), ticket)
@@ -267,7 +297,7 @@ func TestPaymentEmails(t *testing.T) {
 	if len(store.rows) != 0 {
 		t.Fatal("owner alert queued without an owner email")
 	}
-	service.OwnerEmail = "owner@example.com"
+	service.Alerts = ownerOn
 	service.PaymentSubmitted(context.Background(), 57)
 	service.PaymentReviewed(context.Background(), 57)
 	owner, customer := store.rows["owner_payment:57"], store.rows["payment_reviewed:57"]
@@ -322,7 +352,7 @@ func TestWorkerRetriesThenFails(t *testing.T) {
 func TestSummaryOncePerDayAfterNine(t *testing.T) {
 	store := newMemoryStore()
 	store.summary = DailySummary{NewOrderCount: 1, NewOrdersTotal: 2420, NewOrders: []SummaryOrder{{"ORD-000160", 2420, "pending"}}, PaymentsWaiting: 1}
-	w := Worker{Store: store, OwnerEmail: "owner@example.com", SiteURL: "https://shop.example"}
+	w := Worker{Store: store, Alerts: ownerOn, SiteURL: "https://shop.example"}
 	beforeNine := time.Date(2026, 11, 7, 14, 59, 0, 0, time.UTC) // 20:59 in Dhaka
 	w.queueSummary(context.Background(), beforeNine)
 	if len(store.rows) != 0 {
