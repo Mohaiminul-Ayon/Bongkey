@@ -42,7 +42,7 @@ export default function AdminAuditPage() {
       <section className="mx-auto max-w-7xl px-4 py-8 md:px-6">
         <AdminNav />
         <div className="rounded-xl bg-white p-6 shadow-sm">
-          <h1 className="text-3xl font-black">Audit log</h1>
+          <h1 className="text-3xl font-black">Activity</h1>
           <div role="tablist" className="mt-4 flex flex-wrap gap-2">
             {([["people", "Who did what"], ["values", "What changed"]] as const).map(([value, label]) => (
               <button key={value} role="tab" aria-selected={view === value} type="button" onClick={() => setView(value)}

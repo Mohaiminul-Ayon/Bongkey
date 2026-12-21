@@ -224,7 +224,7 @@ export function ProductForm({ product }: ProductFormProps) {
         <label className="grid gap-2 text-sm font-black">Description<textarea name="description" className="min-h-28 rounded-md border px-4 py-3 font-normal" defaultValue={product?.description} /></label>
         {aiOn ? <VoiceButton english onText={addToDescription} /> : null}
       </div>
-      <details className="rounded-lg border border-black/10 p-4">
+      <details className="rounded-lg border border-black/10 px-4 py-1">
         <summary className="cursor-pointer font-bold">More details: measurements, SKU, low-stock alert, try-on photo</summary>
         <div className="mt-4 grid items-start gap-4 md:grid-cols-2">
           <Field name="lens_width" label="Lens width" value={product?.lensWidth} placeholder="52 mm" />
@@ -296,7 +296,7 @@ function GalleryEditor({ urls, uploading, onChange, onUpload }: {
           ))}
         </ol>
       ) : null}
-      <label htmlFor="gallery-upload" className={`rounded-md px-4 py-3 text-center text-sm font-black text-white ${uploading || full ? "bg-neutral-500" : "cursor-pointer bg-neutral-950"}`}>
+      <label htmlFor="gallery-upload" className={`justify-self-start rounded-md border px-5 py-2.5 text-center text-sm font-bold ${uploading || full ? "opacity-50" : "cursor-pointer"}`}>
         {uploading ? "Uploading..." : full ? "6 photos added" : "Upload more photos"}
         <input id="gallery-upload" className="hidden" type="file" multiple accept={imageAccept} disabled={uploading || full}
           onChange={(event) => { onUpload(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
@@ -323,7 +323,7 @@ function ImageUpload({ label, helper, url, uploading, inputId, onRemove, onUploa
       </div>
       {url ? <img alt={`${label} preview`} className="max-h-56 w-full rounded-md bg-white object-contain p-3" src={assetUrl(url)} /> : null}
       <div className="flex gap-2">
-        <label htmlFor={inputId} className={`flex-1 cursor-pointer rounded-md px-4 py-3 text-center text-sm font-black text-white ${uploading ? "bg-neutral-500" : "bg-neutral-950"}`}>
+        <label htmlFor={inputId} className={`cursor-pointer rounded-md border px-5 py-2.5 text-center text-sm font-bold ${uploading ? "opacity-50" : ""}`}>
           {uploading ? "Uploading..." : url ? "Change photo" : "Upload photo"}
           <input id={inputId} className="hidden" type="file" accept={imageAccept} disabled={uploading} onChange={(event) => { onUpload(event.target.files?.[0]); event.target.value = ""; }} />
         </label>

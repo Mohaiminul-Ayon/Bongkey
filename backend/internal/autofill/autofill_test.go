@@ -285,17 +285,17 @@ func TestGeminiListen(t *testing.T) {
 	}
 }
 
-// TestGeminiRetriesOnceWhenOverloaded proves a short overload is hidden from staff, and that a used-up quota is not
+// TestGeminiRetriesWhenOverloaded proves a short overload is hidden from staff, and that a used-up quota is not
 // asked again.
-func TestGeminiRetriesOnceWhenOverloaded(t *testing.T) {
+func TestGeminiRetriesWhenOverloaded(t *testing.T) {
 	for _, test := range []struct {
-		first, wantCalls int
-		want             error
-	}{{http.StatusServiceUnavailable, 2, nil}, {http.StatusTooManyRequests, 1, ErrBusy}} {
+		first, failures, wantCalls int
+		want                       error
+	}{{http.StatusServiceUnavailable, 2, 3, nil}, {http.StatusServiceUnavailable, 9, maxTries, ErrBusy}, {http.StatusTooManyRequests, 9, 1, ErrBusy}} {
 		calls := 0
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			calls++
-			if calls == 1 {
+			if calls <= test.failures {
 				w.WriteHeader(test.first)
 				return
 			}
@@ -319,7 +319,6 @@ func TestGeminiFailuresAreSafe(t *testing.T) {
 	}{
 		{"rejected key", http.StatusForbidden, `{"error":{"message":"API key secret-key not valid"}}`, ErrProvider},
 		{"free quota used", http.StatusTooManyRequests, `{"error":{"message":"quota secret-key"}}`, ErrBusy},
-		{"overloaded", http.StatusServiceUnavailable, `{}`, ErrBusy},
 		{"blocked photo", http.StatusOK, `{"promptFeedback":{"blockReason":"OTHER"}}`, ErrProvider},
 		{"not JSON", http.StatusOK, `<html>secret-key`, ErrProvider},
 		{"answer is prose", http.StatusOK, `{"candidates":[{"content":{"parts":[{"text":"secret-key glasses"}]}}]}`, ErrProvider},
