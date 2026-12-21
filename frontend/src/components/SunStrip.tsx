@@ -5,11 +5,12 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Button } from "@/components/Button";
 import { ProductCard } from "@/components/ProductCard";
+import { assetUrl, type ShopSection } from "@/lib/api";
 import type { Product } from "@/lib/products";
 
 /** SunStrip is the sunglasses walk on the home page. On wide screens it pins and scrolls sideways as the visitor scrolls
  * down; phones and reduced-motion visitors swipe it instead. */
-export function SunStrip({ products }: { products: Product[] }) {
+export function SunStrip({ section: words, products }: { section: ShopSection; products: Product[] }) {
   const section = useRef<HTMLElement>(null);
   const count = products.length;
 
@@ -38,11 +39,11 @@ export function SunStrip({ products }: { products: Product[] }) {
       <section ref={section} className="sun-strip" aria-labelledby="sun-title">
         <div className="sun-track">
           <div className="sun-intro">
-            <h2 id="sun-title" className="display">Made for <em>bright days</em></h2>
-            <p>Sunglasses in shapes and tints for the Bangladesh sun.</p>
-            <Button href="/products?type=sunglasses">Shop sunglasses</Button>
+            <h2 id="sun-title" className="display">{words.title} <em>{words.accent}</em></h2>
+            {words.text ? <p>{words.text}</p> : null}
+            {words.button ? <Button href="/products?type=sunglasses">{words.button}</Button> : null}
           </div>
-          <figure className="sun-photo"><img src="/images/banners/look-sharp.jpg" alt="Man in round sunglasses at sunset" loading="lazy" decoding="async" /></figure>
+          {words.image_url ? <figure className="sun-photo"><img src={assetUrl(words.image_url)} alt="" loading="lazy" decoding="async" /></figure> : null}
           {products.map((product) => <ProductCard key={product.slug} product={product} />)}
         </div>
       </section>

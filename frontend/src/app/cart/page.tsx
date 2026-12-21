@@ -9,6 +9,7 @@ import { CheckoutSteps } from "@/components/CheckoutSteps";
 import { fetchPaymentOptions } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/products";
+import { useShop } from "@/lib/shop";
 
 /** paymentNote says how this bag will be paid, matching the server's fixed rules (orders.paymentFor). */
 function paymentNote(hasLens: boolean, bkashOn: boolean) {
@@ -19,6 +20,7 @@ function paymentNote(hasLens: boolean, bkashOn: boolean) {
 
 /** CartPage lets shoppers review the bag, change quantities and go to checkout. */
 export default function CartPage() {
+  const policy = useShop()?.policy;
   const { items, ready, count, subtotal, deliverySettings } = useCart();
   const [bkashOn, setBkashOn] = useState(false);
   const hasLens = items.some((item) => item.lens);
@@ -60,7 +62,7 @@ export default function CartPage() {
             </div>
             <Button className="w-full" variant="now" href="/checkout">Checkout</Button>
             <p className="info-note">{paymentNote(hasLens, bkashOn)}</p>
-            <p className="text-xs text-[var(--muted)]">Frames without lenses can be exchanged within 15 days of delivery. <Link href="/return-policy" className="underline underline-offset-4">Return &amp; exchange policy</Link></p>
+            <p className="text-xs text-[var(--muted)]">{policy?.exchange_days ? `Frames without lenses can be exchanged within ${policy.exchange_days} days of delivery. ` : null}<Link href="/return-policy" className="underline underline-offset-4">Return &amp; exchange policy</Link></p>
           </aside>
         </div>
       )}

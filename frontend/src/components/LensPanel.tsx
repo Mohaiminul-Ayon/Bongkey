@@ -8,7 +8,7 @@ import { useCustomer } from "@/lib/customer";
 import { formatPower, lensFromPackage, lensPrice, lensPriceKnown, maxLensRequest, normalizeLensCode, sphOptions, type CartLens } from "@/lib/lens";
 import { acceptedPrescriptionTypes, keepPrescription, prescriptionProblem } from "@/lib/prescriptionFiles";
 import { formatPrice } from "@/lib/products";
-import { whatsAppLink, whatsAppNumber } from "@/lib/whatsapp";
+import { useWhatsApp } from "@/lib/whatsapp";
 
 type Step = "type" | "package" | "power" | "custom" | "code" | "review";
 type Power = "no_power" | "with_power";
@@ -48,6 +48,7 @@ type LensPanelProps = {
  * one step at a time, over the product page. A custom lens starts as a call-back request; after the call, staff send a
  * lens code whose agreed lens and price go in the bag. */
 export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initialPowers }: LensPanelProps) {
+  const chat = useWhatsApp();
   const [packages, setPackages] = useState<LensPackage[] | null>(null);
   const [steps, setSteps] = useState<Step[]>(["type"]);
   const [power, setPower] = useState<Power>("no_power");
@@ -428,13 +429,13 @@ export function LensPanel({ slug, productName, framePrice, onAdd, onClose, initi
             </>
           ) : null}
 
-          {whatsAppNumber && step === "custom" ? (
+          {chat && step === "custom" ? (
             <a className="site-button button-secondary w-full" target="_blank" rel="noopener noreferrer"
-              href={whatsAppLink(`Hi Bongkey, I'm looking at ${productName} and need a customized lens.${request.trim() ? ` My needs: ${request.trim()}` : ""}`)}>Prefer chat? Message us on WhatsApp</a>
+              href={chat(`Hi Bongkey, I'm looking at ${productName} and need a customized lens.${request.trim() ? ` My needs: ${request.trim()}` : ""}`)}>Prefer chat? Message us on WhatsApp</a>
           ) : null}
-          {whatsAppNumber && step !== "review" && step !== "custom" ? (
+          {chat && step !== "review" && step !== "custom" ? (
             <p className="text-sm text-[var(--muted)]">Not sure which lens? <a className="font-semibold text-[var(--foreground)] underline underline-offset-4" target="_blank" rel="noopener noreferrer"
-              href={whatsAppLink(`Hi Bongkey, I'm looking at ${productName}. Which lens should I choose?`)}>Ask us on WhatsApp</a></p>
+              href={chat(`Hi Bongkey, I'm looking at ${productName}. Which lens should I choose?`)}>Ask us on WhatsApp</a></p>
           ) : null}
         </div>
 

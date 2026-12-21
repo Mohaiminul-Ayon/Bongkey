@@ -2,13 +2,13 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { AdminGuard } from "@/components/AdminGuard";
+import { AdminGuard, OwnerOnly } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 import { OrderContactButtons } from "@/components/OrderContactButtons";
 import { orderSourceLabel } from "@/components/OrderSource";
 import { OrderStatusActions, orderStatusLabel } from "@/components/OrderStatusActions";
 import { RiskFlags } from "@/components/RiskFlags";
-import { adminRequest, updateAdminOrderStatus, type StatusDetails } from "@/lib/api";
+import { adminRequest, downloadOrders, updateAdminOrderStatus, type StatusDetails } from "@/lib/api";
 import { formatPrice } from "@/lib/products";
 
 type OrderRow = {
@@ -115,7 +115,10 @@ export default function AdminOrdersPage() {
         <div className="rounded-xl bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-3xl font-black">Orders</h1>
-            <Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/orders/new">New order</Link>
+            <div className="flex flex-wrap gap-2">
+              <OwnerOnly><button type="button" className="site-button button-secondary" onClick={() => downloadOrders(filterQuery).catch((err: Error) => setError(err.message))}>Download for Excel</button></OwnerOnly>
+              <Link className="rounded-md bg-neutral-950 px-5 py-3 font-black text-white" href="/admin/orders/new">New order</Link>
+            </div>
           </div>
           <form key={`${opened.status}-${opened.queue}`} aria-label="Find orders" className="mt-5 flex flex-wrap items-end gap-3" onSubmit={applyFilter} onReset={clearFilter}>
             <label className="grid gap-1 text-sm font-bold">Order number or phone

@@ -3,8 +3,11 @@ package catalog
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"bongkey/backend/internal/models"
+
+	"github.com/lib/pq"
 )
 
 // PostgresCategoryRepository persists categories in PostgreSQL.
@@ -38,17 +41,32 @@ func (r PostgresCategoryRepository) Save(ctx context.Context, id int, category m
 	}
 	if id == 0 {
 		_, err := r.DB.ExecContext(ctx, `INSERT INTO categories (name, slug, description) VALUES ($1,$2,$3)`, category.Name, category.Slug, category.Description)
-		return err
+		return slugTaken(err)
 	}
 	_, err := r.DB.ExecContext(ctx, `UPDATE categories SET name=$1, slug=$2, description=$3, updated_at=NOW() WHERE id=$4`, category.Name, category.Slug, category.Description, id)
-	return err
+	return slugTaken(err)
 }
 
-// Delete removes one category by ID.
+// Delete removes one category; the check and the delete are one statement, so a product saved meanwhile is noticed.
 func (r PostgresCategoryRepository) Delete(ctx context.Context, id int) error {
 	if r.DB == nil {
 		return ErrUnavailable
 	}
-	_, err := r.DB.ExecContext(ctx, `DELETE FROM categories WHERE id = $1`, id)
+	result, err := r.DB.ExecContext(ctx, `DELETE FROM categories WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM products WHERE category_id = $1)`, id)
+	if err != nil {
+		return err
+	}
+	if count, err := result.RowsAffected(); err != nil || count > 0 {
+		return err
+	}
+	return ErrCategoryInUse
+}
+
+// slugTaken turns the unique-address error into ErrCategoryExists.
+func slugTaken(err error) error {
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+		return ErrCategoryExists
+	}
 	return err
 }

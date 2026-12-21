@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { preconnect } from "react-dom";
-import { startAssistantSession } from "@/lib/api";
+import { fetchAssistantStatus, startAssistantSession } from "@/lib/api";
 import { PageBridge, type CheckoutControl, type LensControl } from "@/lib/assistant/pageBridge";
 import { startLiveSession } from "@/lib/assistant/liveSession";
 import { useShopTools } from "@/lib/assistant/useShopTools";
@@ -13,6 +13,8 @@ export type AssistantMood = "idle" | "listening" | "talking";
 export type ChatLine = { from: "customer" | "assistant"; text: string };
 
 type AssistantState = {
+  /** available is false until the server says the owner has the voice helper switched on. */
+  available: boolean;
   mode: AssistantMode;
   mood: AssistantMood;
   /** live is true while the call is open and the mic is on. */
@@ -42,6 +44,8 @@ export function useAssistant() {
 
 /** AssistantProvider owns the voice conversation for the whole site, so it keeps talking while pages change. */
 export function AssistantProvider({ children }: { children: ReactNode }) {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => { fetchAssistantStatus().then((status) => setAvailable(status.enabled)).catch(() => undefined); }, []);
   const [mode, setMode] = useState<AssistantMode>("closed");
   const [speaking, setSpeaking] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -174,7 +178,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
 
   const mood: AssistantMood = mode === "closed" ? "idle" : speaking ? "talking" : "listening";
   const value: AssistantState = {
-    mode, mood, live: connected, status, lines, sendText,
+    available, mode, mood, live: connected, status, lines, sendText,
     startVoice: () => void startVoice(),
     openChat: () => go("chat"),
     close: () => go("closed"),

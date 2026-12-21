@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { shapePicture, type FrameShape, type ShapeKind } from "@/lib/api";
+import { shapePicture, type FrameShape, type ShapeKind, type ShopSection } from "@/lib/api";
 
 const kinds: { key: ShapeKind; label: string }[] = [
   { key: "eyeglasses", label: "Eyeglasses" },
@@ -12,7 +12,7 @@ const kinds: { key: ShapeKind; label: string }[] = [
 
 /** ShapeShelf shows a scrollable row of all shape tiles for eyeglasses or sunglasses. Every shape shows even without
  * frames (owner's choice); the shop then says none are in yet. */
-export function ShapeShelf({ shapes }: { shapes: FrameShape[] }) {
+export function ShapeShelf({ section, shapes }: { section: ShopSection; shapes: FrameShape[] }) {
   const [kind, setKind] = useState<ShapeKind>("eyeglasses");
   const row = useRef<HTMLUListElement>(null);
   if (shapes.length === 0) return null;
@@ -25,7 +25,7 @@ export function ShapeShelf({ shapes }: { shapes: FrameShape[] }) {
   return (
     // The header's Shapes link jumps here.
     <section id="shapes" className="home-section" aria-labelledby="shape-title">
-      <h2 id="shape-title" className="display section-title">Find your <em>shape</em></h2>
+      <h2 id="shape-title" className="display section-title">{section.title} <em>{section.accent}</em></h2>
       <div className="tab-pills" role="group" aria-label="Show shapes for">
         {kinds.map((item) => (
           <button key={item.key} type="button" aria-pressed={kind === item.key} onClick={() => setKind(item.key)}>{item.label}</button>

@@ -25,6 +25,11 @@ func (s stubTokens) Issue(context.Context) (assistant.Session, error) {
 	return assistant.Session{Token: "auth_tokens/abc"}, s.err
 }
 
+// assistantOn is the owner's switch with 200 conversations a day.
+func assistantOn(on bool) func(context.Context) (bool, int, error) {
+	return func(context.Context) (bool, int, error) { return on, 200, nil }
+}
+
 // TestAssistantStartMapsResults checks every outcome's status code and that the token is never cached.
 func TestAssistantStartMapsResults(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -34,10 +39,10 @@ func TestAssistantStartMapsResults(t *testing.T) {
 		want    int
 	}{
 		{"off", assistant.Service{}, http.StatusServiceUnavailable},
-		{"visitor limit", assistant.Service{Enabled: true, DailyLimit: 200, VisitorLimit: 5, Visitors: countingLimiter{visitor: 6}, Daily: countingLimiter{}, Tokens: stubTokens{}}, http.StatusTooManyRequests},
-		{"daily limit", assistant.Service{Enabled: true, DailyLimit: 200, VisitorLimit: 5, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 201}, Tokens: stubTokens{}}, http.StatusServiceUnavailable},
-		{"provider error", assistant.Service{Enabled: true, DailyLimit: 200, VisitorLimit: 5, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 1}, Tokens: stubTokens{err: assistant.ErrProvider}}, http.StatusBadGateway},
-		{"started", assistant.Service{Enabled: true, DailyLimit: 200, VisitorLimit: 5, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 1}, Tokens: stubTokens{}}, http.StatusOK},
+		{"visitor limit", assistant.Service{HasKey: true, Settings: assistantOn(true), VisitorLimit: 5, Visitors: countingLimiter{visitor: 6}, Daily: countingLimiter{}, Tokens: stubTokens{}}, http.StatusTooManyRequests},
+		{"daily limit", assistant.Service{HasKey: true, Settings: assistantOn(true), VisitorLimit: 5, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 201}, Tokens: stubTokens{}}, http.StatusServiceUnavailable},
+		{"provider error", assistant.Service{HasKey: true, Settings: assistantOn(true), VisitorLimit: 5, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 1}, Tokens: stubTokens{err: assistant.ErrProvider}}, http.StatusBadGateway},
+		{"started", assistant.Service{HasKey: true, Settings: assistantOn(true), VisitorLimit: 5, Visitors: countingLimiter{visitor: 1}, Daily: countingLimiter{daily: 1}, Tokens: stubTokens{}}, http.StatusOK},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			router := gin.New()
@@ -59,7 +64,7 @@ func TestAssistantStatusTellsPagesWhetherToShow(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, enabled := range []bool{true, false} {
 		router := gin.New()
-		router.GET("/api/assistant", AssistantHandler{Service: assistant.Service{Enabled: enabled}}.Status)
+		router.GET("/api/assistant", AssistantHandler{Service: assistant.Service{HasKey: true, Settings: assistantOn(enabled)}}.Status)
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/assistant", nil))
 		var body struct{ Enabled bool }

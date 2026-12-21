@@ -5,13 +5,14 @@ import { ReturnRequestForm } from "@/components/ReturnRequestForm";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requestReturnFromTrack } from "@/lib/api";
-import { whatsAppLink, whatsAppNumber } from "@/lib/whatsapp";
+import { useWhatsApp } from "@/lib/whatsapp";
 
 const linkClass = "font-semibold text-[var(--foreground)] underline underline-offset-4";
 
 /** ReturnRequestPage lets a customer open a return or exchange request with only the order number and the phone
  * used at checkout (the same proof as the Track page); staff then call them. */
 export default function ReturnRequestPage() {
+  const chat = useWhatsApp();
   return (
     <section className="store-flow store-flow--narrow grid gap-6">
       <div className="grid gap-3">
@@ -32,7 +33,7 @@ export default function ReturnRequestPage() {
       </ReturnRequestForm>
       <p className="text-sm text-[var(--muted)]">
         Lost your order number? It is on your order slip and in our order email, or find it on the <Link className={linkClass} href="/track">Track page</Link>.
-        {whatsAppNumber ? <> You can also <a className={linkClass} target="_blank" rel="noopener noreferrer" href={whatsAppLink("Hi Bongkey, I need help with a return or exchange.")}>message us on WhatsApp</a>.</> : null}
+        {chat ? <> You can also <a className={linkClass} target="_blank" rel="noopener noreferrer" href={chat("Hi Bongkey, I need help with a return or exchange.")}>message us on WhatsApp</a>.</> : null}
       </p>
     </section>
   );

@@ -44,8 +44,10 @@ type Session struct {
 
 // Service decides whether a visitor may start a conversation and gets its token.
 type Service struct {
-	Enabled    bool
-	DailyLimit int
+	// HasKey is false when the server has no Gemini key; the assistant then stays off whatever the owner chose.
+	HasKey bool
+	// Settings reads the owner's switch and how many conversations the whole shop may start today.
+	Settings func(context.Context) (on bool, dailyLimit int, err error)
 	// VisitorLimit is how many conversations one visitor may start in the shared 15-minute window.
 	VisitorLimit int
 	Visitors     AttemptCounter
@@ -55,12 +57,31 @@ type Service struct {
 	KeySecret string
 }
 
+// limit returns today's conversation limit, or ErrOff while the assistant is switched off.
+func (s Service) limit(ctx context.Context) (int, error) {
+	if !s.HasKey || s.Settings == nil {
+		return 0, ErrOff
+	}
+	on, daily, err := s.Settings(ctx)
+	if err == nil && !on {
+		err = ErrOff
+	}
+	return daily, err
+}
+
+// On tells the shop pages whether to show the assistant; settings that cannot be read count as off.
+func (s Service) On(ctx context.Context) bool {
+	_, err := s.limit(ctx)
+	return err == nil
+}
+
 // Start checks the per-visitor limit first, so one visitor's retries never use up the shop's daily count, then
 // the daily limit, then asks Gemini. A Gemini failure after the count still counts, which keeps a broken provider
 // from being retried without end.
 func (s Service) Start(ctx context.Context, clientIP string) (Session, error) {
-	if !s.Enabled {
-		return Session{}, ErrOff
+	dailyLimit, err := s.limit(ctx)
+	if err != nil {
+		return Session{}, err
 	}
 	if s.Visitors == nil || s.Daily == nil || s.Tokens == nil || clientIP == "" {
 		return Session{}, errors.New("assistant is not configured")
@@ -76,7 +97,7 @@ func (s Service) Start(ctx context.Context, clientIP string) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	if today > s.DailyLimit {
+	if today > dailyLimit {
 		return Session{}, ErrDailyLimit
 	}
 	return s.Tokens.Issue(ctx)

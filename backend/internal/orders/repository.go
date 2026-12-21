@@ -75,7 +75,7 @@ var orderQueues = map[string]string{"": "true", "late": LateParcelSQL, "stale": 
 // NewAdminOrderFilter validates raw filter text; from and to are inclusive YYYY-MM-DD days.
 func NewAdminOrderFilter(search, status, queue, source, from, to string) (AdminOrderFilter, error) {
 	filter := AdminOrderFilter{Search: strings.TrimSpace(search), Status: status, Queue: queue, Source: source}
-	if utf8.RuneCountInString(filter.Search) > maxOrderSearchLength || (status != "" && !knownOrderStatus(status)) || orderQueues[queue] == "" || (source != "" && source != "website" && !staffSources[source]) {
+	if utf8.RuneCountInString(filter.Search) > maxOrderSearchLength || (status != "" && !knownOrderStatus(status)) || orderQueues[queue] == "" || (source != "" && source != SourceWebsite && !staffSources[source]) {
 		return AdminOrderFilter{}, ErrInvalidOrderFilter
 	}
 	if from != "" {
@@ -131,6 +131,86 @@ func (r PostgresReader) ListAdmin(ctx context.Context, beforeID int, filter Admi
 	return orders, rows.Err()
 }
 
+// exportLimit bounds one spreadsheet file; the owner picks a shorter period beyond it.
+const exportLimit = 5000
+
+// ExportOrder is one row of the owner's order spreadsheet.
+type ExportOrder struct {
+	Number, Name, Phone, Address, City, Source, Status, PaymentStatus, PaymentMethod, Items, Courier, TrackingCode string
+	Subtotal, Discount, DeliveryFee, Total, Paid                                                                   int
+	PlacedAt                                                                                                       time.Time
+}
+
+// Export reads the filtered orders for the spreadsheet, newest first, with their products on one line.
+func (r PostgresReader) Export(ctx context.Context, filter AdminOrderFilter) ([]ExportOrder, error) {
+	rows, err := r.DB.QueryContext(ctx, `
+		SELECT order_number, customer_name, customer_phone, shipping_address, city, source, order_status, payment_status, payment_method,
+			COALESCE((SELECT string_agg(i.product_name || CASE WHEN i.lens_name <> '' THEN ' + ' || i.lens_name ELSE '' END || ' x' || i.quantity, '; ' ORDER BY i.id) FROM order_items i WHERE i.order_id = orders.id), ''),
+			courier_name, tracking_code, subtotal, discount, delivery_fee, total, amount_paid, created_at
+		FROM orders
+		WHERE ($1 = '' OR order_status = $1) AND ($2::timestamptz IS NULL OR created_at >= $2) AND ($3::timestamptz IS NULL OR created_at < $3)
+			AND ($4 = '' OR source = $4)
+			AND ($5 = '' OR position(lower($5) IN lower(order_number)) > 0 OR position($5 IN customer_phone) > 0)
+			AND (`+orderQueues[filter.Queue]+`)
+		ORDER BY id DESC LIMIT $6`, filter.Status, filter.From, filter.Until, filter.Source, filter.Search, exportLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []ExportOrder{}
+	for rows.Next() {
+		var o ExportOrder
+		if err := rows.Scan(&o.Number, &o.Name, &o.Phone, &o.Address, &o.City, &o.Source, &o.Status, &o.PaymentStatus, &o.PaymentMethod, &o.Items,
+			&o.Courier, &o.TrackingCode, &o.Subtotal, &o.Discount, &o.DeliveryFee, &o.Total, &o.Paid, &o.PlacedAt); err != nil {
+			return nil, err
+		}
+		list = append(list, o)
+	}
+	return list, rows.Err()
+}
+
+// Buyer is one phone number that ordered. Orders counts every order; Spent leaves out cancelled, returned and lost ones.
+type Buyer struct {
+	Phone     string    `json:"phone"`
+	Name      string    `json:"name"`
+	City      string    `json:"city"`
+	Orders    int       `json:"orders"`
+	Problems  int       `json:"problems"`
+	Spent     int       `json:"spent"`
+	LastOrder time.Time `json:"last_order"`
+}
+
+// buyerListSize bounds the customer list; the owner searches for the rest.
+const buyerListSize = 100
+
+// Buyers lists customers by their phone, last buyer first. The search matches part of a name or phone.
+func (r PostgresReader) Buyers(ctx context.Context, search string) ([]Buyer, error) {
+	search = strings.TrimSpace(search)
+	if utf8.RuneCountInString(search) > maxOrderSearchLength {
+		return nil, ErrInvalidOrderFilter
+	}
+	rows, err := r.DB.QueryContext(ctx, `
+		SELECT customer_phone, (array_agg(customer_name ORDER BY id DESC))[1], (array_agg(city ORDER BY id DESC))[1], COUNT(*),
+			COUNT(*) FILTER (WHERE order_status IN ('cancelled', 'returned', 'lost')),
+			COALESCE(SUM(total) FILTER (WHERE order_status NOT IN ('cancelled', 'returned', 'lost')), 0), MAX(created_at)
+		FROM orders GROUP BY customer_phone
+		HAVING $1 = '' OR position($1 IN customer_phone) > 0 OR bool_or(position(lower($1) IN lower(customer_name)) > 0)
+		ORDER BY MAX(id) DESC LIMIT $2`, search, buyerListSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []Buyer{}
+	for rows.Next() {
+		var b Buyer
+		if err := rows.Scan(&b.Phone, &b.Name, &b.City, &b.Orders, &b.Problems, &b.Spent, &b.LastOrder); err != nil {
+			return nil, err
+		}
+		list = append(list, b)
+	}
+	return list, rows.Err()
+}
+
 // findOrderSQL is shared by both lookups; only the fixed WHERE clause differs, never user text.
 const findOrderSQL = `
 	SELECT o.id, o.order_number, o.customer_name, o.customer_phone, o.shipping_address,
@@ -145,7 +225,7 @@ const findOrderSQL = `
 		o.advance_mode, o.advance_required, o.amount_paid,
 		o.created_at, o.confirmed_at, o.preparing_at, o.shipped_at, o.delivered_at, o.cancelled_at,
 		o.courier_name, o.tracking_code, o.tracking_url, o.email_confirmed, o.risk_flags, o.staff_note, o.refund_due, o.refund_reference,
-		o.discount, o.coupon_code, o.source, o.discount_reason
+		o.discount, o.coupon_code, o.source, o.discount_reason, o.exchange_days, o.problem_days
 	FROM orders o LEFT JOIN invoices i ON i.order_id = o.id
 	WHERE `
 
@@ -170,7 +250,7 @@ func (r PostgresReader) Find(ctx context.Context, id string) (Record, error) {
 		&record.Tracking.PlacedAt, &record.Tracking.ConfirmedAt, &record.Tracking.PreparingAt, &record.Tracking.ShippedAt,
 		&record.Tracking.DeliveredAt, &record.Tracking.CancelledAt,
 		&record.Tracking.Courier, &record.Tracking.TrackingCode, &record.Tracking.TrackingURL, &record.EmailConfirmed, pq.Array(&record.RiskFlags), &record.StaffNote, &record.RefundDue, &record.RefundReference,
-		&record.Discount, &record.CouponCode, &record.Source, &record.DiscountReason,
+		&record.Discount, &record.CouponCode, &record.Source, &record.DiscountReason, &record.Tracking.ExchangeDays, &record.Tracking.ProblemDays,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Record{}, ErrNotFound
