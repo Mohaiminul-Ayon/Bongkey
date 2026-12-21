@@ -30,9 +30,9 @@ export function BagPanel() {
   return (
     <div className="fixed inset-0 z-50 bg-black/60" onClick={closeBag}>
       <div role="dialog" aria-modal="true" aria-labelledby="bag-panel-title" onClick={(event) => event.stopPropagation()}
-        className="lens-panel absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col rounded-t-lg bg-[var(--background)] sm:inset-y-0 sm:left-auto sm:max-h-none sm:w-[440px] sm:rounded-none">
+        className="lens-panel absolute inset-x-0 bottom-0 flex max-h-[88vh] flex-col bg-[var(--background)] sm:inset-y-0 sm:left-auto sm:max-h-none sm:w-[460px]">
         <header className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-          <h2 id="bag-panel-title" ref={headingRef} tabIndex={-1} className="display text-[22px] outline-none">Your bag ({count})</h2>
+          <h2 id="bag-panel-title" ref={headingRef} tabIndex={-1} className="display outline-none">Your bag ({count})</h2>
           <button type="button" onClick={closeBag} className="grid size-10 place-items-center rounded-full hover:bg-[var(--surface-raised)]" aria-label="Close bag"><X aria-hidden="true" className="size-5" /></button>
         </header>
         {items.length === 0 ? (
@@ -48,7 +48,7 @@ export function BagPanel() {
             <footer className="grid gap-3 border-t border-[var(--border)] p-4">
               <div className="flex justify-between text-base font-semibold"><span>Subtotal</span><span>{formatPrice(subtotal)}</span></div>
               <p className="-mt-2 text-sm text-[var(--muted)]">{cheapestDelivery === null ? "Delivery is added at checkout." : `Delivery from ${formatPrice(cheapestDelivery)}, added at checkout.`}</p>
-              <Link href="/checkout" onClick={closeBag} className="site-button button-primary">Checkout</Link>
+              <Link href="/checkout" onClick={closeBag} className="site-button button-now">Checkout</Link>
               <div className="flex items-center justify-between text-sm">
                 <button type="button" onClick={closeBag} className="inline-flex min-h-11 items-center underline underline-offset-4">Continue shopping</button>
                 <Link href="/cart" onClick={closeBag} className="inline-flex min-h-11 items-center underline underline-offset-4">View bag</Link>

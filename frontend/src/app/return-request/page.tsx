@@ -13,10 +13,9 @@ const linkClass = "font-semibold text-[var(--foreground)] underline underline-of
  * used at checkout (the same proof as the Track page); staff then call them. */
 export default function ReturnRequestPage() {
   return (
-    <section className="mx-auto grid max-w-2xl gap-6 px-4 py-12 md:px-6">
+    <section className="store-flow store-flow--narrow grid gap-6">
       <div className="grid gap-3">
-        <p className="kicker">Help</p>
-        <h1 className="display text-4xl">Return or exchange request</h1>
+        <h1>Return or exchange request</h1>
         <p className="text-[var(--muted)]">Tell us what is wrong and we will call you to sort it out. Please read our <Link className={linkClass} href="/return-policy">return &amp; exchange policy</Link> first.</p>
       </div>
       <ReturnRequestForm send={requestReturnFromTrack}>

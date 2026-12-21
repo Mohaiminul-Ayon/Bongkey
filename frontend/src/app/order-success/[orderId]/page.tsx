@@ -112,17 +112,27 @@ export default function OrderSuccessPage() {
   }, [params.orderId]);
 
   return (
-    <section className="store-flow mx-auto max-w-3xl px-4 py-10 md:px-6">
+    <section className="store-flow store-flow--narrow">
       <div className="rounded-xl bg-white p-6 shadow-sm">
         <CheckoutSteps current={3} />
         <h1 className="mt-2 text-4xl font-black text-neutral-950">Thank you for ordering from Bongkey.</h1>
         {order ? (
           <div className="mt-6 grid gap-3 text-sm">
-            <div className="rounded-md bg-[#f0f7f4] p-4 text-[#173c34]">
+            <div className="rounded-md bg-[var(--surface-raised)] p-4">
               <p className="font-black">Order: {order.order_number}</p>
               <p className="mt-1 font-black">Invoice: {order.invoice_number}</p>
             </div>
-            <p><strong>Name:</strong> {order.customer_name}</p>
+            {/* The payment step comes first: it is what the customer does here. */}
+            {order.lens_order ? (
+              <div className="mt-4 rounded-md bg-amber-50 p-4 font-semibold text-[#7b531c]">
+                <p>{order.lens_agreed ? "Your lens is already agreed. Pay by bKash below and we start making it." : <>Next: we check your prescription{order.lens_price_pending ? " and confirm the final lens price by phone" : ""}, then you pay the advance by bKash below. We start making your lenses only after that.</>}</p>
+                {order.lens_price_pending ? <p className="mt-2">The total shown is an estimate until we confirm the lens price.</p> : null}
+                {whatsAppNumber ? <a className="site-button button-primary mt-3 inline-block" href={orderChatLink(order)} target="_blank" rel="noopener noreferrer">Chat on WhatsApp about order {order.order_number}</a> : <p className="mt-2">We will contact you on your phone number.</p>}
+              </div>
+            ) : null}
+            {accessToken && !["cancelled", "returned", "lost"].includes(order.order_status) ? <BkashPaymentBox orderId={params.orderId} token={accessToken} orderNumber={order.order_number} total={order.total} lensOrder={order.lens_order} /> : null}
+            {!order.pay_in_advance ? <p className="mt-4 rounded-md bg-amber-50 p-4 font-semibold text-[#7b531c]">Payment method: Cash on delivery. We call you to confirm the order; your invoice comes after that.</p> : null}
+            <p className="mt-3"><strong>Name:</strong> {order.customer_name}</p>
             <p><strong>Phone:</strong> {order.customer_phone}</p>
             <p><strong>Address:</strong> {order.shipping_address}, {order.city}</p>
             <div className="mt-3 border-t pt-4">
@@ -131,18 +141,9 @@ export default function OrderSuccessPage() {
               <div className="mt-2 flex justify-between"><span>Delivery</span><strong>{formatPrice(order.delivery_fee)}</strong></div>
               <div className="mt-2 flex justify-between text-xl"><span className="font-black">Total</span><strong>{formatPrice(order.total)}</strong></div>
             </div>
-            {order.lens_order ? (
-              <div className="mt-4 rounded-md bg-amber-50 p-4 font-semibold text-[#7b531c]">
-                <p>{order.lens_agreed ? "Your lens is already agreed. Pay by bKash below and we start making it." : <>Next: we check your prescription{order.lens_price_pending ? " and confirm the final lens price by phone" : ""}, then you pay the advance by bKash below. We start making your lenses only after that.</>}</p>
-                {order.lens_price_pending ? <p className="mt-2">The total shown is an estimate until we confirm the lens price.</p> : null}
-                {whatsAppNumber ? <a className="site-button button-primary mt-3 inline-block" href={orderChatLink(order)} target="_blank" rel="noopener noreferrer">Chat on WhatsApp about order {order.order_number}</a> : <p className="mt-2">We will contact you on your phone number.</p>}
-              </div>
-            ) : null}
             <div className="mt-4"><OrderTimeline status={order.order_status} tracking={order.tracking} /></div>
             {accessToken ? <ReturnRequestForm orderNumber={order.order_number} status={order.order_status} deliveredAt={order.tracking.delivered_at}
               send={(form) => requestReturn(params.orderId, accessToken, form)} /> : null}
-            {accessToken && !["cancelled", "returned", "lost"].includes(order.order_status) ? <BkashPaymentBox orderId={params.orderId} token={accessToken} orderNumber={order.order_number} total={order.total} lensOrder={order.lens_order} /> : null}
-            {!order.pay_in_advance ? <p className="mt-4 rounded-md bg-amber-50 p-4 font-semibold text-[#7b531c]">Payment method: Cash on delivery. We call you to confirm the order; your invoice comes after that.</p> : null}
             <div className="flex flex-wrap gap-3">
               <button type="button" disabled={busy || !accessToken} onClick={() => void saveFile("slip")} className="site-button button-primary w-fit disabled:opacity-50">Download order slip</button>
               {["confirmed", "preparing", "shipped", "delivery_failed", "delivered"].includes(order.order_status) ? (

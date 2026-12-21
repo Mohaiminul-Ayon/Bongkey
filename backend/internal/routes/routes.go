@@ -7,6 +7,7 @@ import (
 	"bongkey/backend/internal/assistant"
 	"bongkey/backend/internal/audit"
 	"bongkey/backend/internal/auth"
+	"bongkey/backend/internal/banners"
 	"bongkey/backend/internal/callbacks"
 	"bongkey/backend/internal/catalog"
 	"bongkey/backend/internal/config"
@@ -110,6 +111,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	lensPackages := handlers.LensHandler{Service: lens.Service{Repository: lens.PostgresRepository{DB: database.DB}}}
 	categories := handlers.CategoryHandler{Service: catalog.CategoryService{Repository: catalog.PostgresCategoryRepository{DB: database.DB}}}
 	shapes := handlers.ShapeHandler{Service: catalog.ShapeService{Store: catalog.PostgresShapeStore{DB: database.DB}}}
+	bannerHandler := handlers.BannerHandler{Service: banners.Service{Store: banners.PostgresStore{DB: database.DB}}}
 	customerService := customers.Service{
 		Store: customers.PostgresStore{DB: database.DB},
 		// shortcut: shares the login limiter's table (HMAC keys with their own "customer-link" kind); split it if limits need separate tuning.
@@ -145,6 +147,7 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	router.POST("/api/assistant/session", assistantHandler.Start)
 	router.GET("/api/categories", categories.ListCategories)
 	router.GET("/api/frame-shapes", shapes.List)
+	router.GET("/api/banners", bannerHandler.Showing)
 	router.GET("/api/delivery-settings", deliverySettings.Get)
 	// OptionalCustomer never blocks checkout; it only lets a signed-in customer's order show in "My orders".
 	router.POST("/api/orders", middleware.OptionalCustomer(customerService), checkout.CreateOrder)
@@ -194,6 +197,14 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	admin.DELETE("/staff/:id", staffAccounts.Remove)
 	admin.POST("/uploads/product-image", uploads.ProductImage)
 	admin.POST("/uploads/try-on-mockup", uploads.TryOnMockup)
+	admin.POST("/uploads/banner-image", uploads.BannerImage)
+	admin.POST("/uploads/banner-video", uploads.BannerVideo)
+	admin.GET("/banners", bannerHandler.AdminList)
+	admin.POST("/banners", bannerHandler.Create)
+	admin.PUT("/banners/order", bannerHandler.Reorder)
+	admin.PUT("/banners/:id", bannerHandler.Update)
+	admin.DELETE("/banners/:id", bannerHandler.Delete)
+	admin.PUT("/notice", bannerHandler.SetNotice)
 	staff.GET("/products", products.AdminListProducts)
 	admin.POST("/products", products.CreateProduct)
 	staff.GET("/products/:id/variants", products.ListVariants)

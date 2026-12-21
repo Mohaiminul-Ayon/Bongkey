@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Check, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/Button";
 import { LensPanel } from "@/components/LensPanel";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductGallery } from "@/components/ProductGallery";
 import { TryOnModal } from "@/components/TryOnModal";
-import { fetchProduct, fetchProducts } from "@/lib/api";
+import { assetUrl, fetchFrameShapes, fetchLensPackages, fetchProduct, fetchProducts, type FrameShape } from "@/lib/api";
 import { useCart } from "@/lib/cart";
-import { discountPercent, formatPrice, type Product } from "@/lib/products";
+import { discountPercent, formatPrice, matchesType, type Product } from "@/lib/products";
 
 /** ProductDetailsPage renders only products returned by the live catalog. */
 export default function ProductDetailsPage() {
@@ -21,6 +22,9 @@ export default function ProductDetailsPage() {
   const router = useRouter();
   const [product, setProduct] = useState<Product | null>(null);
   const [related, setRelated] = useState<Product[]>([]);
+  const [shapes, setShapes] = useState<FrameShape[]>([]);
+  // lensFrom is the cheapest lens that fits this frame, for the button; null until known.
+  const [lensFrom, setLensFrom] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [showTryOn, setShowTryOn] = useState(false);
   const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
@@ -37,12 +41,18 @@ export default function ProductDetailsPage() {
     setRelated([]);
     setError("");
     setSelectedVariantId(null);
+    setLensFrom(null);
     fetchProduct(params.slug)
       .then((item) => { if (active) setProduct(item); })
       .catch(() => { if (active) setError("This product is unavailable right now."); });
     fetchProducts()
-      .then((items) => { if (active) setRelated(items.filter((item) => item.slug !== params.slug).slice(0, 4)); })
+      .then((items) => { if (active) setRelated(items.filter((item) => item.slug !== params.slug)); })
       .catch(() => { if (active) setRelated([]); });
+    fetchLensPackages(params.slug)
+      .then((list) => { if (active && list.length) setLensFrom(Math.min(...list.map((item) => item.price))); })
+      // The button works without the price.
+      .catch(() => undefined);
+    fetchFrameShapes().then((list) => { if (active) setShapes(list); }).catch(() => undefined);
     return () => { active = false; };
   }, [params.slug]);
 
@@ -52,19 +62,34 @@ export default function ProductDetailsPage() {
     if (search.get("lens")) router.replace(`/products/${params.slug}`, { scroll: false });
   }
 
-  if (error) return <p className="mx-auto max-w-7xl px-4 py-12" role="alert">{error}</p>;
-  if (!product || product.slug !== params.slug) return <p className="mx-auto max-w-7xl px-4 py-12" role="status">Loading product...</p>;
+  if (error) return <section className="product-page"><p className="empty-note" role="alert">{error}</p></section>;
+  if (!product || product.slug !== params.slug) return <section className="product-page"><p className="empty-note" role="status">Loading product...</p></section>;
 
   const variant = product.variants?.find((item) => item.id === selectedVariantId) ?? ((product.stockQuantity ?? 0) > 0 ? product : product.variants?.find((item) => (item.stockQuantity ?? 0) > 0) ?? product);
 
+  const options = product.variants?.length ? product.variants : [product];
+  const colours = [...new Set(options.map((item) => item.color))];
+  const sizes = options.filter((item) => item.color === variant.color);
+  const inStock = (item: Product) => (item.stockQuantity ?? 0) > 0;
+  const off = discountPercent(variant.price, variant.oldPrice);
+  const shape = shapes.find((item) => item.key === product.shapes?.[0]);
+  const type = matchesType(product, "sunglasses") ? "sunglasses" : "eyeglasses";
+  // The same kind of frame first, and the same shape before others.
+  const likeness = (item: Product) => Number(matchesType(item, type)) * 2 + Number(item.shapes?.some((key) => product.shapes?.includes(key)) ?? false);
+  const similar = [...related].sort((a, b) => likeness(b) - likeness(a)).slice(0, 4);
+
+  /** pickColour shows a colour in the size on screen when it is in stock, else that colour's first size in stock. */
+  function pickColour(colour: string) {
+    const list = options.filter((item) => item.color === colour);
+    const next = list.find((item) => item.size === variant.size && inStock(item)) ?? list.find(inStock);
+    if (next?.id) setSelectedVariantId(next.id);
+  }
+
+  const measures = [["Lens", product.lensWidth], ["Nose", product.bridgeWidth], ["Arm", product.templeLength]].filter(([, value]) => value);
   const specs = [
-    ["Material", product.material],
-    ["Color", variant.color],
-    ["Frame size", variant.size],
-    ["Lens width", product.lensWidth],
-    ["Bridge width", product.bridgeWidth],
-    ["Temple length", product.templeLength],
-  ];
+    ["Material", product.material], ["Colour", variant.color], ["Frame size", variant.size], ["Shape", shape?.name],
+    ["For", product.gender === "Unisex" ? "Men and women" : product.gender], ["Lens width", product.lensWidth], ["Nose bridge", product.bridgeWidth], ["Arm length", product.templeLength],
+  ].filter(([, value]) => value);
 
   return (
     // data-option names the colour/size on screen, so the shop assistant adds the one the customer is looking at.
@@ -74,51 +99,78 @@ export default function ProductDetailsPage() {
       {showLenses ? <LensPanel slug={product.slug} productName={product.name} framePrice={variant.price} initialPowers={lensPowers}
         key={search.toString()} onAdd={(lens) => { addItem(variant, lens); openBag(); }} onClose={closeLenses} /> : null}
       <div className="product-layout">
-        <div className="product-gallery"><ProductGallery key={variant.id} product={variant} /></div>
+        <div className="product-gallery"><ProductGallery key={variant.id} product={variant} shapes={product.shapes} /></div>
 
         <div className="product-info">
-          <p className="kicker">{product.category}</p>
+          <Link className="product-crumb" href={shape ? `/products?shape=${shape.key}` : `/products?type=${type}`}><ChevronLeft aria-hidden="true" size={18} />{shape ? `${shape.name} frames` : `All ${type}`}</Link>
           <h1 className="display">{product.name}</h1>
-          <p className="product-tags">{product.gender} · {product.frameType} · {product.brandTier}</p>
-          <div className={`product-price${discountPercent(variant.price, variant.oldPrice) ? " on-sale" : ""}`}>
-            <strong>{formatPrice(variant.price)}</strong>
-            {discountPercent(variant.price, variant.oldPrice) ? <><del>{formatPrice(variant.oldPrice ?? 0)}</del><span className="sale-badge">-{discountPercent(variant.price, variant.oldPrice)}%</span></> : null}
-            <span className="pill">Frame only: cash on delivery</span>
+          <div className="product-price">
+            <span><strong>{formatPrice(variant.price)}</strong>{variant.oldPrice && off ? <del>{formatPrice(variant.oldPrice)}</del> : null}</span>
+            {off ? <span className="sale-badge">-{off}%</span> : null}
           </div>
 
-          {(product.variants?.length ?? 0) > 1 ? <div className="product-block grid gap-2"><label htmlFor="variant-select" className="text-[15px] font-semibold">Color and size</label>
-            <select id="variant-select" className="product-select" value={variant.id} onChange={(event) => setSelectedVariantId(Number(event.target.value))}>
-              {product.variants?.map((option) => <option key={option.id} value={option.id} disabled={(option.stockQuantity ?? 0) < 1}>{option.color} · {option.size} · {formatPrice(option.price)}{(option.stockQuantity ?? 0) < 1 ? " (out of stock)" : ""}</option>)}
-            </select>
-            <span className="text-xs text-neutral-600">SKU: {variant.sku} · {variant.stockStatus}</span>
-          </div> : null}
+          <div>
+            <p className="product-choice"><span>Colour: <strong>{variant.color}</strong></span>{colours.length > 1 ? <span>{colours.length} colours</span> : null}</p>
+            {colours.length > 1 ? (
+              <div className="colour-photos" role="group" aria-label="Choose a colour">
+                {colours.map((colour) => {
+                  const list = options.filter((item) => item.color === colour);
+                  const photo = assetUrl(list.find((item) => item.imageUrl)?.imageUrl);
+                  const available = list.some(inStock);
+                  return (
+                    <button key={colour} type="button" aria-pressed={colour === variant.color} aria-label={available ? colour : `${colour}, out of stock`} title={available ? colour : `${colour}, out of stock`} disabled={!available} onClick={() => pickColour(colour)}>
+                      {photo ? <img alt="" src={photo} /> : <span>{colour}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+          {sizes.length > 1 ? (
+            <div>
+              <p className="product-choice"><span>Size: <strong>{variant.size}</strong></span></p>
+              <div className="size-pills" role="group" aria-label="Choose a size">
+                {sizes.map((item) => (
+                  <button key={item.id} type="button" aria-pressed={item.id === variant.id} disabled={!inStock(item)} onClick={() => setSelectedVariantId(item.id ?? null)}>
+                    {item.size}{item.price !== variant.price ? ` · ${formatPrice(item.price)}` : ""}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {measures.length ? <dl className="product-sizes">{measures.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null}
 
           <div className="product-actions">
             {/* Frame only is the default: Buy now and Add to bag take the bare frame; lenses are chosen in the panel. */}
-            {(variant.stockQuantity ?? 0) < 1 ? <Button disabled>Out of stock</Button> : <>
-              <Button onClick={() => { buyNow(variant); router.push("/cart"); }}>Buy now</Button>
+            {!inStock(variant) ? <Button className="wide" disabled>Out of stock</Button> : <>
+              <Button variant="now" onClick={() => { buyNow(variant); router.push("/cart"); }}>Buy now</Button>
               <Button variant="secondary" onClick={() => { addItem(variant); openBag(); }}>Add to bag</Button>
-              <Button variant="secondary" onClick={() => setShowLenses(true)}>{product.shape === "sunglass" ? "With power lenses" : "With lenses"}</Button>
+              <Button className="wide" onClick={() => setShowLenses(true)}>Add lenses{lensFrom !== null ? `, from ${formatPrice(variant.price + lensFrom)}` : ""}</Button>
             </>}
             {/* Try on appears only once the owner adds a try-on mockup for this frame. */}
-            {variant.tryOnImageUrl ? <Button variant="secondary" onClick={() => setShowTryOn(true)}>Try on</Button> : null}
+            {variant.tryOnImageUrl ? <Button className="wide" variant="secondary" onClick={() => setShowTryOn(true)}>Try on</Button> : null}
           </div>
-          <p className="info-note">Exchange a frame without lenses within 15 days of delivery. See our <Link href="/return-policy" className="underline underline-offset-4">return &amp; exchange policy</Link>.</p>
+          <ul className="ticks">
+            <li><Check aria-hidden="true" /><span>Frame only: cash on delivery.</span></li>
+            <li><Check aria-hidden="true" /><span>15 days to exchange a frame without lenses. <Link href="/return-policy">Return &amp; exchange policy</Link></span></li>
+            <li><Check aria-hidden="true" /><span>If we make the wrong power, we remake the lenses free.</span></li>
+          </ul>
+        </div>
 
-          <div className="product-block">
-            <h2>Frame details</h2>
-            <dl className="spec-list">
-              {specs.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            </dl>
-          </div>
+        <div className="product-words">
+          {product.description ? <><h2 className="display">Description</h2><p>{product.description}</p></> : null}
+          <h3>Frame details</h3>
+          <dl className="spec-list">
+            {specs.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
         </div>
       </div>
 
-      {related.length > 0 ? <div className="related-section">
-        <p className="kicker">More to explore</p>
-        <h2 className="display">You may also <em>like</em></h2>
+      {similar.length > 0 ? <div className="related-section">
+        <h2 className="display section-title">You may also <em>like</em></h2>
         <div className="product-grid">
-          {related.map((item) => <ProductCard key={item.slug} product={item} />)}
+          {similar.map((item) => <ProductCard key={item.slug} product={item} />)}
         </div>
       </div> : null}
     </section>

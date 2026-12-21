@@ -192,6 +192,59 @@ export async function setFrameShapeImage(key: string, kind: ShapeKind, imageUrl:
   return adminRequest(`/api/admin/frame-shapes/${key}`, { method: "PUT", body: JSON.stringify({ kind, image_url: imageUrl }) });
 }
 
+/** Banner is one slide or wide banner. The tall pair is an upright version for phones; focus is the spot (0-100) that
+ * stays in view; "" dates mean no limit. */
+export type Banner = {
+  id: number;
+  place: "home" | "mid" | "all" | "eyeglasses" | "sunglasses" | "men" | "women";
+  image_url: string;
+  video_url: string;
+  tall_image_url: string;
+  tall_video_url: string;
+  focus_x: number;
+  focus_y: number;
+  title: string;
+  text: string;
+  button: string;
+  link: string;
+  starts_on: string;
+  ends_on: string;
+  active: boolean;
+};
+
+/** ShopBanners is the notice line above the menu and the banners in display order. */
+export type ShopBanners = { notice: string; banners: Banner[] };
+
+/** fetchBanners reads what customers see today. */
+export async function fetchBanners() {
+  return request<ShopBanners>("/api/banners");
+}
+
+/** fetchAdminBanners reads every banner, hidden and future ones included. */
+export async function fetchAdminBanners() {
+  return adminRequest<ShopBanners>("/api/admin/banners", { cache: "no-store" });
+}
+
+/** saveBanner creates a banner (id 0) or saves an existing one. */
+export async function saveBanner(banner: Banner) {
+  return adminRequest<Banner>(banner.id ? `/api/admin/banners/${banner.id}` : "/api/admin/banners", { method: banner.id ? "PUT" : "POST", body: JSON.stringify(banner) });
+}
+
+/** deleteBanner removes a banner from the shop for good. */
+export async function deleteBanner(id: number) {
+  return adminRequest(`/api/admin/banners/${id}`, { method: "DELETE" });
+}
+
+/** saveBannerOrder saves the order, first to last. */
+export async function saveBannerOrder(ids: number[]) {
+  return adminRequest("/api/admin/banners/order", { method: "PUT", body: JSON.stringify({ ids }) });
+}
+
+/** saveNotice saves the line above the shop's menu; "" hides it. */
+export async function saveNotice(notice: string) {
+  return adminRequest("/api/admin/notice", { method: "PUT", body: JSON.stringify({ notice }) });
+}
+
 /** saveOrderNote replaces the team's private note on an order; an empty note clears it. */
 export async function saveOrderNote(id: number, note: string) {
   return adminRequest(`/api/admin/orders/${id}/note`, { method: "PUT", body: JSON.stringify({ note }) });
@@ -553,11 +606,6 @@ export async function fetchProducts(filter: CatalogFilter = {}) {
   if (filter.sort) params.set("sort", filter.sort);
   const query = params.toString();
   const data = await request<ApiProduct[]>(`/api/products${query ? `?${query}` : ""}`);
-  return data.map(toProduct);
-}
-
-export async function fetchFeaturedProducts() {
-  const data = await request<ApiProduct[]>("/api/products/featured");
   return data.map(toProduct);
 }
 
@@ -1061,10 +1109,10 @@ export function toProduct(product: ApiProduct): Product {
   };
 }
 
-/** assetUrl resolves backend-served upload paths and keeps older absolute image URLs working. */
+/** assetUrl resolves backend-served upload paths and keeps older absolute image URLs and the site's own files working. */
 export function assetUrl(url?: string) {
   if (!url) return "";
-  if (url.startsWith("http")) return url;
+  if (url.startsWith("http") || url.startsWith("/images/")) return url;
   return `${API_URL}${url}`;
 }
 

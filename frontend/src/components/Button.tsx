@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 type ButtonProps = {
   children: ReactNode;
   href?: string;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "now" | "secondary" | "ghost";
   className?: string;
   type?: "button" | "submit";
   onClick?: () => void;
@@ -15,6 +15,8 @@ type ButtonProps = {
 
 const variants = {
   primary: "button-primary",
+  // The yellow step that moves an order forward: Buy now, Checkout, Place order.
+  now: "button-now",
   secondary: "button-secondary",
   ghost: "button-ghost",
 };

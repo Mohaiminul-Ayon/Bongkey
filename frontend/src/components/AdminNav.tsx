@@ -21,6 +21,7 @@ const ownerLinks = [
   ["/admin/products/new", "Add product"],
   ["/admin/categories", "Categories"],
   ["/admin/shapes", "Shapes"],
+  ["/admin/banners", "Banners"],
   ["/admin/lens", "Lens types"],
   ["/admin/coupons", "Coupons"],
   ["/admin/staff", "Staff"],

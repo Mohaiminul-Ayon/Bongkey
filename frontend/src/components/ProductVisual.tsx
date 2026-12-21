@@ -3,18 +3,17 @@ import { assetUrl } from "@/lib/api";
 
 type ProductVisualProps = {
   product: Product;
-  compact?: boolean;
   badge?: string;
 };
 
-/** ProductVisual shows the catalog photo on a soft panel, or a quiet frame outline when no photo exists. */
-export function ProductVisual({ product, compact = false, badge }: ProductVisualProps) {
+/** ProductVisual shows a card's catalog photo on a soft panel, or a quiet frame outline when no photo exists. */
+export function ProductVisual({ product, badge }: ProductVisualProps) {
   const imageSrc = assetUrl(product.imageUrl);
-  // On cards, the frame's next photo waits underneath for the hover swap.
-  const altSrc = compact && imageSrc ? assetUrl(product.galleryUrls?.[0]) : undefined;
+  // The frame's next photo waits underneath for the hover swap.
+  const altSrc = imageSrc ? assetUrl(product.galleryUrls?.[0]) : undefined;
 
   return (
-    <div className={`product-visual ${compact ? "product-visual--compact" : ""}`}>
+    <div className="product-visual">
       {imageSrc ? (
         <img alt={product.name} className="h-full w-full object-cover" src={imageSrc} loading="lazy" decoding="async" />
       ) : (

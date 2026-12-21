@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,7 +14,11 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const maxUploadSize = 5 << 20
+const (
+	maxUploadSize = 5 << 20
+	// maxVideoSize fits a 15-second banner film without making the shop slow on mobile data.
+	maxVideoSize = 20 << 20
+)
 
 var allowedImageTypes = map[string]string{
 	"image/jpeg": ".jpg",
@@ -28,18 +33,56 @@ var allowedImageExtensions = map[string]bool{
 	".webp": true,
 }
 
+var allowedVideoTypes = map[string]string{
+	"video/mp4":  ".mp4",
+	"video/webm": ".webm",
+}
+
+// UploadHandler stores the owner's shop pictures and banner films under the public uploads folder.
 type UploadHandler struct {
 	RootDir string
 }
 
+// ProductImage stores one product photo.
 func (h UploadHandler) ProductImage(c *gin.Context) {
 	h.uploadImage(c, "products")
 }
 
+// TryOnMockup stores one try-on picture.
 func (h UploadHandler) TryOnMockup(c *gin.Context) {
 	h.uploadImage(c, "try-on")
 }
 
+// BannerImage stores one banner photo.
+func (h UploadHandler) BannerImage(c *gin.Context) {
+	h.uploadImage(c, "banners")
+}
+
+// BannerVideo stores one banner film. Its type is read from the content, never from the name.
+func (h UploadHandler) BannerVideo(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxVideoSize+1<<10)
+	file, err := c.FormFile("video")
+	if err != nil || file.Size > maxVideoSize {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "choose an MP4 or WebM video of 20MB or smaller"})
+		return
+	}
+	opened, err := file.Open()
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "could not read the video"})
+		return
+	}
+	defer opened.Close()
+	header := make([]byte, 512)
+	n, _ := opened.Read(header)
+	extension, ok := allowedVideoTypes[http.DetectContentType(header[:n])]
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "only mp4 and webm videos are allowed"})
+		return
+	}
+	h.store(c, opened, "banners", uniqueFilename(file.Filename, extension))
+}
+
+// uploadImage checks one posted picture and stores it in a folder under uploads.
 func (h UploadHandler) uploadImage(c *gin.Context, folder string) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxUploadSize)
 
@@ -77,12 +120,15 @@ func (h UploadHandler) uploadImage(c *gin.Context, folder string) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "only jpg, jpeg, png, and webp images are allowed"})
 		return
 	}
+	h.store(c, opened, folder, uniqueFilename(file.Filename, extension))
+}
+
+// store writes a checked upload from its start and answers with its public path.
+func (h UploadHandler) store(c *gin.Context, opened multipart.File, folder, filename string) {
 	if _, err := opened.Seek(0, 0); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "could not read image"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "could not read the file"})
 		return
 	}
-
-	filename := uniqueFilename(file.Filename, extension)
 	targetDir := filepath.Join(h.RootDir, "backend", "uploads", folder)
 	if err := os.MkdirAll(targetDir, 0755); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not prepare upload folder"})
@@ -92,13 +138,13 @@ func (h UploadHandler) uploadImage(c *gin.Context, folder string) {
 	targetPath := filepath.Join(targetDir, filename)
 	out, err := os.Create(targetPath)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save image"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the file"})
 		return
 	}
 	defer out.Close()
 
 	if _, err := out.ReadFrom(opened); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save image"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save the file"})
 		return
 	}
 
