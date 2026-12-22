@@ -41,7 +41,7 @@ export function ProductForm({ product }: ProductFormProps) {
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
-    fetchFrameShapes().then(setShapeOptions).catch(() => setShapeOptions([]));
+    fetchFrameShapes("reload").then(setShapeOptions).catch(() => setShapeOptions([]));
     fetchAutofillStatus().then((status) => setAiOn(status.enabled)).catch(() => setAiOn(false));
   }, []);
 
