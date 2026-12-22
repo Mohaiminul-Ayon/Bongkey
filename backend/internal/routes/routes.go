@@ -48,7 +48,8 @@ func SetupRouter(cfg config.Config) *gin.Engine {
 	router := gin.New()
 	// Order matters: RequestID first so both read the ID; the logger wraps Recovery so a recovered panic is still logged as a 500.
 	router.Use(middleware.RequestID(), gin.LoggerWithFormatter(logWithoutQuery), middleware.Recovery(gin.DefaultErrorWriter))
-	// Direct deployments must ignore forwarded client IP headers until an exact reverse proxy is configured.
+	// Rate limits count per ClientIP, so only the header named in the config is believed; forwarded lists never are.
+	router.TrustedPlatform = cfg.ClientIPHeader
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic("disable trusted proxies: " + err.Error())
 	}

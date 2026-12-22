@@ -47,6 +47,27 @@ func TestSetupRouterIgnoresForwardedClientIP(t *testing.T) {
 	}
 }
 
+// TestSetupRouterReadsConfiguredClientIPHeader keeps visitors behind one proxy apart, so they do not share rate limits.
+func TestSetupRouterReadsConfiguredClientIPHeader(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for name, tc := range map[string]struct{ setting, want string }{
+		"configured": {"CF-Connecting-IP", "203.0.113.20"},
+		"not set":    {"", "192.0.2.10"},
+	} {
+		router := SetupRouter(config.Config{ClientIPHeader: tc.setting})
+		router.GET("/test-client-ip", func(c *gin.Context) { c.String(http.StatusOK, c.ClientIP()) })
+		request := httptest.NewRequest(http.MethodGet, "/test-client-ip", nil)
+		request.RemoteAddr = "192.0.2.10:4567"
+		request.Header.Set("CF-Connecting-IP", "203.0.113.20")
+		request.Header.Set("X-Forwarded-For", "198.51.100.7, 203.0.113.20")
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Body.String() != tc.want {
+			t.Fatalf("%s: client IP = %q, want %q", name, response.Body.String(), tc.want)
+		}
+	}
+}
+
 // TestDeliverySettingsUpdateRequiresAdmin proves unauthenticated writes stop in middleware.
 func TestDeliverySettingsUpdateRequiresAdmin(t *testing.T) {
 	gin.SetMode(gin.TestMode)

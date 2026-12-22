@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"errors"
-	"net"
 	"net/http"
 
 	"bongkey/backend/internal/emailotp"
@@ -19,7 +18,7 @@ type EmailOTPHandler struct {
 	Service emailotp.Service
 }
 
-// Request sends one code after persistent mailbox and direct-peer IP rate checks.
+// Request sends one code after persistent mailbox and client IP rate checks.
 func (h EmailOTPHandler) Request(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2048)
@@ -28,9 +27,9 @@ func (h EmailOTPHandler) Request(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "valid email is required"})
 		return
 	}
-	// RemoteAddr ignores untrusted forwarded headers until the proxy boundary is configured.
-	ip, _, err := net.SplitHostPort(c.Request.RemoteAddr)
-	if err != nil {
+	// ClientIP follows the one proxy rule set in SetupRouter.
+	ip := c.ClientIP()
+	if ip == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request source"})
 		return
 	}
