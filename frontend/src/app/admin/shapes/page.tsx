@@ -22,7 +22,7 @@ export default function AdminShapesPage() {
   const [kind, setKind] = useState<ShapeKind>("eyeglasses");
 
   useEffect(() => {
-    fetchFrameShapes().then(setShapes).catch(() => setMessage("Could not load shapes. Reload to retry."));
+    fetchFrameShapes("reload").then(setShapes).catch(() => setMessage("Could not load shapes. Reload to retry."));
     adminRequest<ApiProduct[]>("/api/admin/products").then((items) => setProducts(items.map(toProduct))).catch(() => setProducts([]));
   }, []);
 
