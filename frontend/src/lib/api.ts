@@ -175,9 +175,10 @@ export type FrameShape = { key: string; name: string; image_url: string; sunglas
 /** ShapeKind is the home page tab a shape picture belongs to. */
 export type ShapeKind = "eyeglasses" | "sunglasses";
 
-/** fetchFrameShapes reads the eight shapes in display order with their pictures. */
-export async function fetchFrameShapes() {
-  return request<FrameShape[]>("/api/frame-shapes");
+/** fetchFrameShapes reads the eight shapes in display order with their pictures. The browser may reuse an answer for a
+ * minute; admin pages pass "reload" to see a saved picture at once. */
+export async function fetchFrameShapes(cache?: RequestCache) {
+  return request<FrameShape[]>("/api/frame-shapes", { cache });
 }
 
 /** shapePicture is the shape's own picture for a tab, or the site's drawing in /public/shapes. The two tabs are
@@ -655,19 +656,21 @@ export async function openReturnPhoto(id: number, index: number) {
 /** CatalogFilter mirrors the backend's optional price range and sort query values. */
 export type CatalogFilter = { minPrice?: number; maxPrice?: number; sort?: "price_asc" | "price_desc" };
 
-/** fetchProducts asks the backend to filter and sort, so the shop never re-implements those rules. */
-export async function fetchProducts(filter: CatalogFilter = {}) {
+/** fetchProducts asks the backend to filter and sort, so the shop never re-implements those rules.
+ * The browser may reuse an answer for a minute; checkout and admin pages pass "reload" to read the live prices. */
+export async function fetchProducts(filter: CatalogFilter = {}, cache?: RequestCache) {
   const params = new URLSearchParams();
   if (filter.minPrice) params.set("min_price", String(filter.minPrice));
   if (filter.maxPrice) params.set("max_price", String(filter.maxPrice));
   if (filter.sort) params.set("sort", filter.sort);
   const query = params.toString();
-  const data = await request<ApiProduct[]>(`/api/products${query ? `?${query}` : ""}`);
+  const data = await request<ApiProduct[]>(`/api/products${query ? `?${query}` : ""}`, { cache });
   return data.map(toProduct);
 }
 
-export async function fetchProduct(slug: string) {
-  return toProduct(await request<ApiProduct>(`/api/products/${slug}`));
+/** fetchProduct reads one frame with its options; cache works as in fetchProducts. */
+export async function fetchProduct(slug: string, cache?: RequestCache) {
+  return toProduct(await request<ApiProduct>(`/api/products/${slug}`, { cache }));
 }
 
 /** fetchAssistantStatus says whether customers can talk to the voice helper now. */

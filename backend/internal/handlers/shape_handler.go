@@ -19,6 +19,7 @@ func (h ShapeHandler) List(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load shapes"})
 		return
 	}
+	c.Header("Cache-Control", catalogCache)
 	c.JSON(http.StatusOK, shapes)
 }
 

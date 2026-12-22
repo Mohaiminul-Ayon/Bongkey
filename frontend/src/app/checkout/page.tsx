@@ -21,7 +21,7 @@ let volatileCheckoutAttempt: { key: string; signature: string } | null = null;
 /** fetchCartVariants reads live rows for variant cart lines, which the root-only catalog list omits; a missing variant counts as removed. */
 async function fetchCartVariants(items: CartItem[]) {
   const found = await Promise.all(items.filter((item) => item.product.parentProductId).map((item) =>
-    fetchProduct(item.product.slug).catch((error: unknown) => {
+    fetchProduct(item.product.slug, "reload").catch((error: unknown) => {
       if ((error as { status?: number }).status === 404) return null;
       throw error;
     })));
@@ -124,7 +124,7 @@ export default function CheckoutPage() {
     setPriceCheck("checking");
     try {
       // Prices and delivery charges are confirmed together so the summary matches what the server will accept.
-      const [products, variants, lensTypes] = await Promise.all([fetchProducts(), fetchCartVariants(items), fetchCartLensTypes(items), refreshDeliverySettings()]);
+      const [products, variants, lensTypes] = await Promise.all([fetchProducts({}, "reload"), fetchCartVariants(items), fetchCartLensTypes(items), refreshDeliverySettings()]);
       setPriceChanges(refreshProducts([...products, ...variants], lensTypes));
       setPriceCheck("ready");
     } catch {
