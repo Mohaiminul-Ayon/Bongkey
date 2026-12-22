@@ -56,7 +56,7 @@ function BannerEditor() {
       setDraft(shop.banners[0] ?? null);
     }).catch(() => setError("Could not load the banners. Reload to retry."));
     // The button can also open one shape or one frame; without these lists the fixed pages still work.
-    Promise.all([fetchFrameShapes(), fetchProducts()])
+    Promise.all([fetchFrameShapes("reload"), fetchProducts({}, "reload")])
       .then(([shapes, products]) => setLinks([...pages, ...shapes.map((shape): [string, string] => [`/products?shape=${shape.key}`, `${shape.name} frames`]), ...products.map((product): [string, string] => [`/products/${product.slug}`, product.name])]))
       .catch(() => undefined);
   }, []);

@@ -45,6 +45,10 @@ type productRequest struct {
 	SuggestionID int64 `json:"suggestion_id"`
 }
 
+// catalogCache lets the shopper's own browser reuse public catalog answers for a minute. Set it on successful answers
+// only, so an error is never remembered; checkout reads past it and the server prices every order itself.
+const catalogCache = "private, max-age=60"
+
 // ProductHandler maps product HTTP requests to catalog decisions.
 type ProductHandler struct {
 	Service catalog.ProductService
@@ -169,6 +173,10 @@ func (h ProductHandler) listProducts(c *gin.Context, featuredOnly, includeInacti
 		productError(c, err, "could not load products")
 		return
 	}
+	// The staff list has unpublished frames and must show an edit at once, so it keeps AdminAuth's no-store.
+	if !includeInactive {
+		c.Header("Cache-Control", catalogCache)
+	}
 	c.JSON(http.StatusOK, products)
 }
 
@@ -179,6 +187,7 @@ func (h ProductHandler) GetProduct(c *gin.Context) {
 		productError(c, err, "could not load product")
 		return
 	}
+	c.Header("Cache-Control", catalogCache)
 	c.JSON(http.StatusOK, product)
 }
 

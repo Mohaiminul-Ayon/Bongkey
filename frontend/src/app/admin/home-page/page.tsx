@@ -26,7 +26,7 @@ function HomeEditor() {
   const state = useSave();
   useEffect(() => {
     fetchSettings().then((settings) => setHome(settings.home)).catch((problem: Error) => setError(problem.message));
-    fetchFrameShapes().then(setShapes).catch(() => undefined);
+    fetchFrameShapes("reload").then(setShapes).catch(() => undefined);
   }, []);
   // Closing or reloading the tab with unsaved changes asks first.
   useEffect(() => {
