@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"errors"
-	"net"
 	"net/http"
 
 	"bongkey/backend/internal/auth"
@@ -20,7 +19,7 @@ type loginRequest struct {
 	Password string `json:"password"`
 }
 
-// Login parses bounded credentials, passes the direct peer IP for rate limiting, and maps the result to HTTP.
+// Login parses bounded credentials, passes the client IP for rate limiting, and maps the result to HTTP.
 func (h AdminHandler) Login(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4<<10)
 	var req loginRequest
@@ -29,9 +28,9 @@ func (h AdminHandler) Login(c *gin.Context) {
 		return
 	}
 
-	// RemoteAddr ignores untrusted forwarded headers until the proxy boundary is configured.
-	ip, _, err := net.SplitHostPort(c.Request.RemoteAddr)
-	if err != nil {
+	// ClientIP follows the one proxy rule set in SetupRouter.
+	ip := c.ClientIP()
+	if ip == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request source"})
 		return
 	}

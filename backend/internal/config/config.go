@@ -11,8 +11,11 @@ import (
 )
 
 type Config struct {
-	AppEnv           string
-	ServerPort       string
+	AppEnv     string
+	ServerPort string
+	// ClientIPHeader is the header the hosting proxy always overwrites with the visitor's address; empty means visitors
+	// connect directly. Setting it without such a proxy would let anyone fake their address and pass the rate limits.
+	ClientIPHeader   string
 	DatabaseURL      string
 	AdminEmail       string
 	AdminPassword    string
@@ -71,6 +74,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		AppEnv:           getEnv("APP_ENV", "development"),
 		ServerPort:       getEnv("SERVER_PORT", "8080"),
+		ClientIPHeader:   getEnv("CLIENT_IP_HEADER", ""),
 		DatabaseURL:      getEnv("DATABASE_URL", "postgres://bongkey:bongkey_password@localhost:5432/bongkey?sslmode=disable"),
 		AdminEmail:       getEnv("ADMIN_EMAIL", ""),
 		AdminPassword:    getEnv("ADMIN_PASSWORD", ""),
@@ -133,6 +137,10 @@ func (cfg *Config) loadAssistant() error {
 func (cfg Config) validateSecurity() error {
 	if len(cfg.JWTSecret) < 32 || strings.HasPrefix(cfg.JWTSecret, "change-this-secret") {
 		return fmt.Errorf("JWT_SECRET must be a non-template secret of at least 32 characters")
+	}
+	// Proxies add to X-Forwarded-For instead of replacing it, so a visitor could put a fake address in it.
+	if strings.EqualFold(cfg.ClientIPHeader, "X-Forwarded-For") {
+		return fmt.Errorf("CLIENT_IP_HEADER must be a header the proxy overwrites, such as CF-Connecting-IP")
 	}
 	if (cfg.GmailFrom == "") != (cfg.GmailAppPassword == "") {
 		return fmt.Errorf("GMAIL_FROM and GMAIL_APP_PASSWORD must be set together")

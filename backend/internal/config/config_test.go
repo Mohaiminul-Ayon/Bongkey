@@ -22,21 +22,23 @@ func TestValidateSecurityRejectsTemplateSecrets(t *testing.T) {
 	}
 }
 
-// TestMailProviderSettings fails closed on an unknown provider or an incomplete Brevo setup.
-func TestMailProviderSettings(t *testing.T) {
+// TestProviderSettings fails closed on unsafe mail, owner email and proxy header settings.
+func TestProviderSettings(t *testing.T) {
 	const secret = "synthetic-test-secret-at-least-thirty-two-characters"
 	for name, tc := range map[string]struct {
 		cfg Config
 		ok  bool
 	}{
-		"gmail default":       {Config{}, true},
-		"brevo complete":      {Config{MailProvider: "brevo", BrevoAPIKey: "synthetic-key", MailFrom: "orders@example.com"}, true},
-		"brevo without key":   {Config{MailProvider: "brevo", MailFrom: "orders@example.com"}, false},
-		"brevo without from":  {Config{MailProvider: "brevo", BrevoAPIKey: "synthetic-key"}, false},
-		"brevo display name":  {Config{MailProvider: "brevo", BrevoAPIKey: "synthetic-key", MailFrom: "Shop <orders@example.com>"}, false},
-		"unknown provider":    {Config{MailProvider: "sendmail"}, false},
-		"owner email valid":   {Config{OwnerNotifyEmail: "owner@example.com"}, true},
-		"owner email invalid": {Config{OwnerNotifyEmail: "owner@"}, false},
+		"gmail default":         {Config{}, true},
+		"brevo complete":        {Config{MailProvider: "brevo", BrevoAPIKey: "synthetic-key", MailFrom: "orders@example.com"}, true},
+		"brevo without key":     {Config{MailProvider: "brevo", MailFrom: "orders@example.com"}, false},
+		"brevo without from":    {Config{MailProvider: "brevo", BrevoAPIKey: "synthetic-key"}, false},
+		"brevo display name":    {Config{MailProvider: "brevo", BrevoAPIKey: "synthetic-key", MailFrom: "Shop <orders@example.com>"}, false},
+		"unknown provider":      {Config{MailProvider: "sendmail"}, false},
+		"ip header overwritten": {Config{ClientIPHeader: "CF-Connecting-IP"}, true},
+		"ip header forgeable":   {Config{ClientIPHeader: "x-forwarded-for"}, false},
+		"owner email valid":     {Config{OwnerNotifyEmail: "owner@example.com"}, true},
+		"owner email invalid":   {Config{OwnerNotifyEmail: "owner@"}, false},
 	} {
 		tc.cfg.JWTSecret = secret
 		if err := tc.cfg.validateSecurity(); (err == nil) != tc.ok {
