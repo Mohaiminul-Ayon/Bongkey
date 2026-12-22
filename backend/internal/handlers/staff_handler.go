@@ -2,7 +2,6 @@ package handlers
 
 import (
 	"errors"
-	"net"
 	"net/http"
 	"strconv"
 
@@ -85,9 +84,9 @@ func (h StaffHandler) Accept(c *gin.Context) {
 		staffError(c, auth.ErrInviteInvalid)
 		return
 	}
-	// RemoteAddr ignores untrusted forwarded headers until the proxy boundary is configured.
-	ip, _, err := net.SplitHostPort(c.Request.RemoteAddr)
-	if err != nil {
+	// ClientIP follows the one proxy rule set in SetupRouter.
+	ip := c.ClientIP()
+	if ip == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request source"})
 		return
 	}
